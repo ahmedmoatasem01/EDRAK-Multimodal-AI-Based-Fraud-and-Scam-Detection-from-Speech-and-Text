@@ -1,0 +1,35 @@
+# Decisions
+
+What was decided, when, and why. New decisions go at the bottom of the second table.
+
+## Decisions of the plan (24 December 2026)
+
+| # | Decision | Reason |
+|---|---|---|
+| AD-1 | Flutter instead of native Android | C1, section 2 |
+| AD-2 | One repository for app, server, listener and AI package | One contract, one CI, one place |
+| AD-3 | Own accounts with email codes, and Google on Android. No outside account service | User data stays with us (SEC-05) |
+| AD-4 | Email only on iPhone | Q10 |
+| AD-5 | One active phone per account | R1 |
+| AD-6 | The engine runs for both people of a chat | Either person can be the victim |
+| AD-7 | The copied rules stay unchanged as rule pack 1.2; card builder, masking and links get live versions; the engine follows R7 | Phase 6 |
+| AD-8 | The listener is a separate process that connects outwards | The speech model runs on the laptop with the GPU |
+| AD-9 | The listener uses the plain LiveKit client SDK, not LiveKit Agents | We only need the two audio tracks |
+| AD-10 | Ringing uses our own small Kotlin and Swift parts, not a ready call package | The ready package has many open issues, adds camera rights to an audio app, and cannot show our notice |
+| AD-11 | Read ticks, typing, marked words, link places and the ready reason text are part of the phone protocol only | They are in the UI but not in contracts v1.2 |
+| AD-12 | A blocked person is not told | Telling a scammer helps the scammer |
+
+### Documents to update after the team agrees
+
+| Document | What |
+|---|---|
+| Design | A1 (Flutter; the call card has "End call" and "I shared it" instead of "Call the official number"; the public server); A2 (AD-9); A13; §9.1 (missed events come from the queue, not by `seq`); §9.4 (Q7); §9.6 (locked iPhone); the fixes L1 to L10 |
+| M6 | Component C-01, the technology table, the external services list (email, Firebase, Apple), the deployment row, the SLOT key |
+| SRS | NFR-U03 on iPhone; FR-15, US-06 and UC-03 step 3 (they follow a link to its end, while the design never opens links); FR-09 and FR-14 (no part in the design) |
+
+## Decisions made during the work
+
+| Date | Task | Decision | Reason |
+|---|---|---|---|
+| 2026-12-24 | 0.1 | Q2: the main repository stays **public**. The default of the plan was private | The project owner chose it when asked. iPhone builds in CI are then free and `main` can be protected. The ownership question (A15.12) is still open, and everything that is pushed can be read by anyone |
+| 2026-12-24 | 0.1 | The other defaults of section 3A are used as they are | Nobody changed them |

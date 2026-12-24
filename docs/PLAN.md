@@ -73,7 +73,7 @@ Work can start with the defaults. If the team decides something else, change the
 | # | Question | Default used in this plan |
 |---|---|---|
 | Q1 | The team accepts Flutter instead of native Android | Yes |
-| Q2 | Main repository public or private? It is **public** now | **Private** until the team agrees who owns the results (A15.12 is open). Private costs iPhone build minutes: GitHub Free includes 12 USD a month and a Mac costs 0.062 USD a minute, about 190 minutes. Public repositories build for free |
+| Q2 | Main repository public or private? It is **public** now | **Public**, decided on 24 December 2026 (`docs/DECISIONS.md`). The default was private until the team agrees who owns the results (A15.12 is open). Private costs iPhone build minutes: GitHub Free includes 12 USD a month and a Mac costs 0.062 USD a minute, about 190 minutes. Public repositories build for free |
 | Q3 | The palette and the call warning look | Page 1 (black and white), option 5a (ember glow), footer A |
 | Q4 | Hold-to-send for codes (screen 3b) | On |
 | Q5 | The **+** button in the chat box. Files are out of version 1, so it has no job | Hidden. In pilot builds it opens "Test payment" |
