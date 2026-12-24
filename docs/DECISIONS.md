@@ -45,3 +45,4 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-24 | 0.10 | `main` is not protected on GitHub yet. The rule stands in `README.md` | The repository owner said "not now" |
 | 2026-12-25 | 1.1 | Less motion is on when Android's "Remove animations" **or** the iPhone's "Reduce Motion" is on | Flutter reports them as two different flags. Reading only the usual one would ignore the iPhone setting |
 | 2026-12-25 | 1.1 | A shadow keeps the blur number of `tokens.json`, and the app converts it when it paints | The numbers are CSS numbers. The same number in Flutter looks softer |
+| 2026-12-25 | 0.10 | The pull request of phase 0 was merged without a review and before its last iPhone check. This is an exception to the rule in `README.md` | The repository owner decided it. GitHub had no free Mac twice, so the check never started. It had passed on the commit before, and only `docs/PROGRESS.md` changed after that |
