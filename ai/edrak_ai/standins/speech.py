@@ -1,0 +1,67 @@
+"""Stand-ins for speech: words typed by a developer take the place of recognised words.
+
+With nothing typed they recognise nothing, which the app shows as "Not checked".
+"""
+
+from __future__ import annotations
+
+from edrak_ai.interfaces import LiveSegment, LiveStream, SlotKind, Transcript, Word
+
+SECONDS_PER_WORD = 0.4
+NAME = "typed-words"
+
+
+def transcript_of(text: str) -> Transcript:
+    words = tuple(
+        Word(w=w, start_s=round(i * SECONDS_PER_WORD, 3), end_s=round((i + 1) * SECONDS_PER_WORD, 3), conf=1.0)
+        for i, w in enumerate(text.split())
+    )
+    return Transcript(
+        words=words, mean_conf=1.0 if words else None, speech_ratio=1.0 if words else 0.0, recogniser=NAME
+    )
+
+
+class TypedNoteRecogniser:
+    name = NAME
+    kind: SlotKind = "stand-in"
+
+    def __init__(self) -> None:
+        self._next = ""
+
+    def say(self, text: str) -> None:
+        """The words that the next voice note "contains"."""
+        self._next = text
+
+    def recognise(self, pcm: bytes) -> Transcript:
+        text, self._next = self._next, ""
+        return transcript_of(text)
+
+
+class _TypedStream:
+    def __init__(self, speaker: str, waiting: list[tuple[str, bool]]) -> None:
+        self._speaker, self._waiting, self._count = speaker, waiting, 0
+
+    def feed(self, pcm: bytes) -> list[LiveSegment]:
+        found = []
+        while self._waiting:
+            text, final = self._waiting.pop(0)
+            found.append(LiveSegment(f"{self._speaker}-{self._count}", final, transcript_of(text)))
+            self._count += final
+        return found
+
+    def finish(self) -> list[LiveSegment]:
+        return self.feed(b"")
+
+
+class TypedLiveRecogniser:
+    name = NAME
+    kind: SlotKind = "stand-in"
+
+    def __init__(self) -> None:
+        self._waiting: dict[str, list[tuple[str, bool]]] = {}
+
+    def say(self, speaker: str, text: str, *, final: bool = True) -> None:
+        self._waiting.setdefault(speaker, []).append((text, final))
+
+    def start(self, speaker: str) -> LiveStream:
+        return _TypedStream(speaker, self._waiting.setdefault(speaker, []))

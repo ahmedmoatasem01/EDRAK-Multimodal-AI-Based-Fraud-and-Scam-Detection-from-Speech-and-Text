@@ -1,0 +1,16 @@
+[project]
+name = "edrak-listener"
+version = "0.1.0"
+description = "EDRAK listener: hears a call or a voice note and sends text segments to the server"
+requires-python = "==3.12.*"
+dependencies = ["edrak-ai", "livekit==1.4.0", "websockets==17.4"]
+
+[tool.uv.sources]
+edrak-ai = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "edrak_listener"

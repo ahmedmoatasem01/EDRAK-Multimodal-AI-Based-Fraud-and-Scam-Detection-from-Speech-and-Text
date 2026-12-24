@@ -4,6 +4,7 @@ Compares the SHA-256 of the bytes. Also fails when design/ui_handoff/ holds a fi
 
 Usage, from anywhere:  python tools/check_copies.py
 """
+
 import hashlib
 import re
 import sys

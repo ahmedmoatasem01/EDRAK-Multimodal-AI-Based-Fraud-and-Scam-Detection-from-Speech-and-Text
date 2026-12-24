@@ -1,0 +1,46 @@
+# Python workspace: ai, server and listener share one lock file (uv.lock).
+[project]
+name = "edrak"
+version = "0.1.0"
+description = "Workspace of the EDRAK server side"
+requires-python = "==3.12.*"
+dependencies = ["edrak-ai", "edrak-server", "edrak-listener"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+required-version = ">=0.14.0"
+
+[tool.uv.workspace]
+members = ["ai", "server", "listener"]
+
+[tool.uv.sources]
+edrak-ai = { workspace = true }
+edrak-server = { workspace = true }
+edrak-listener = { workspace = true }
+
+[tool.pytest.ini_options]
+# Only these: docs/reference/poc holds a copied test file that must not be collected.
+testpaths = ["ai/tests", "server/tests", "listener/tests"]
+addopts = "--import-mode=importlib --strict-markers"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+# Copied files (contracts/SOURCE.md) are never changed, so they are left out of the style check.
+extend-exclude = [
+    "server/src/edrak_server/engine/reference/edrak_floor.py",
+    "server/src/edrak_server/engine/reference/floor_mutations.py",
+    "server/src/edrak_server/engine/reference/links_poc.py",
+    "ai/edrak_ai/standins/stub_s1.py",
+    "docs/reference",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]       # assert is how tests speak
+"tools/**" = ["S603", "S607"]  # they call git with fixed arguments
