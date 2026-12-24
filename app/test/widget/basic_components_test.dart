@@ -1,4 +1,3 @@
-import 'package:edrak/design/theme.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/avatar.dart';
@@ -15,14 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget host(Widget child, {bool less = false}) => MaterialApp(
-  theme: edrakTheme(),
-  builder: (context, page) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(reduceMotion: less),
-    child: page!,
-  ),
-  home: Material(child: Center(child: child)),
-);
+import 'host.dart';
 
 void main() {
   test('initials', () {
