@@ -58,6 +58,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/icons/
+    - assets/images/
   fonts:
     - family: Readex Pro
       fonts:
