@@ -29,4 +29,16 @@ docs/PROGRESS.md, docs/DECISIONS.md.
 - Secrets only in .env and CI secrets. Never commit data sets, model files, Firebase files or personal data.
 
 ## Commands
-Fill this in during tasks 0.5 to 0.8: run the app, run the server, run all tests, build Android, start services.
+| What | Command | From |
+|---|---|---|
+| Run the app | `flutter run --dart-define-from-file=config/dev.json` | `app/` |
+| Start the services | `docker compose -f infra/docker-compose.dev.yml up -d --wait` | main folder |
+| Run the server | `uv run uvicorn edrak_server.main:app --reload` | main folder |
+| Test the Python side | `uv run pytest` | main folder |
+| Python style | `uv run ruff check .` and `uv run ruff format .` | main folder |
+| Test the app | `flutter analyze` and `flutter test` | `app/` |
+| Test the app on a device | `flutter test integration_test/start_test.dart -d <device>` | `app/` |
+| Build Android | `flutter build apk --debug --dart-define-from-file=config/dev.json` | `app/` |
+| Check copies and folders | `python tools/check_copies.py` and `python tools/check_tree.py` | main folder |
+
+More in README.md: a new computer, real phones on the Wi-Fi, signing.
