@@ -4,8 +4,9 @@ import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import 'gallery_item.dart';
 import 'items_base.dart';
+import 'items_basic.dart';
 
-final gallerySections = <GallerySection>[...baseSections];
+final gallerySections = <GallerySection>[...baseSections, ...basicSections];
 
 /// Every part of the look in every state. Only in the dev build.
 class GalleryScreen extends StatelessWidget {

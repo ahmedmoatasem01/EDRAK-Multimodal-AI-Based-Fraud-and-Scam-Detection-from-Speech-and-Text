@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The text styles of `design/ui_handoff/tokens.json`. The number at the end of
-/// a name is the weight. The colour is chosen where the style is used.
+/// a name is the weight. The letter spacing is always written, because Material
+/// would add its own. The colour is chosen where the style is used.
 abstract final class EdrakType {
   static const family = 'Readex Pro';
 
@@ -14,6 +15,7 @@ abstract final class EdrakType {
     height: 16 / 12,
     fontWeight: FontWeight.w400,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const labelSmall500 = TextStyle(
     fontFamily: family,
@@ -21,6 +23,7 @@ abstract final class EdrakType {
     height: 16 / 12,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Chips, day chip.
@@ -30,6 +33,7 @@ abstract final class EdrakType {
     height: 18 / 13,
     fontWeight: FontWeight.w400,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const label500 = TextStyle(
     fontFamily: family,
@@ -37,6 +41,7 @@ abstract final class EdrakType {
     height: 18 / 13,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Second lines, pills.
@@ -46,6 +51,7 @@ abstract final class EdrakType {
     height: 20 / 14,
     fontWeight: FontWeight.w400,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const note500 = TextStyle(
     fontFamily: family,
@@ -53,6 +59,7 @@ abstract final class EdrakType {
     height: 20 / 14,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Small buttons.
@@ -62,6 +69,7 @@ abstract final class EdrakType {
     height: 20 / 15,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const buttonSmall600 = TextStyle(
     fontFamily: family,
@@ -69,6 +77,7 @@ abstract final class EdrakType {
     height: 20 / 15,
     fontWeight: FontWeight.w600,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Messages, rows, buttons.
@@ -78,6 +87,7 @@ abstract final class EdrakType {
     height: 22 / 16,
     fontWeight: FontWeight.w400,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const body500 = TextStyle(
     fontFamily: family,
@@ -85,6 +95,7 @@ abstract final class EdrakType {
     height: 22 / 16,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const body600 = TextStyle(
     fontFamily: family,
@@ -92,6 +103,7 @@ abstract final class EdrakType {
     height: 22 / 16,
     fontWeight: FontWeight.w600,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Longer lines.
@@ -101,6 +113,7 @@ abstract final class EdrakType {
     height: 24 / 16,
     fontWeight: FontWeight.w400,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// The line under a warning title in a call.
@@ -110,6 +123,7 @@ abstract final class EdrakType {
     height: 26 / 18,
     fontWeight: FontWeight.w400,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
   static const cardLine500 = TextStyle(
     fontFamily: family,
@@ -117,6 +131,7 @@ abstract final class EdrakType {
     height: 26 / 18,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Warning card title.
@@ -126,6 +141,7 @@ abstract final class EdrakType {
     height: 25 / 20,
     fontWeight: FontWeight.w600,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Names in a call, section titles.
@@ -135,6 +151,7 @@ abstract final class EdrakType {
     height: 28 / 22,
     fontWeight: FontWeight.w600,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Arabic name on Welcome.
@@ -144,6 +161,7 @@ abstract final class EdrakType {
     height: 34 / 24,
     fontWeight: FontWeight.w500,
     leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: 0,
   );
 
   /// Screen titles.

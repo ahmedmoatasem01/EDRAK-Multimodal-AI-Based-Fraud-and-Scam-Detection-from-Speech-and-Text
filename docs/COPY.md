@@ -1,7 +1,7 @@
 # Copy table: every text the user sees
 
 This file started as Appendix E of `docs/PLAN.md` and replaces it: change texts here. A new text goes here first and is approved at
-the next stop. Section numbers (E.1 to E.6) are the ones the plan uses.
+the next stop. Section numbers (E.1 to E.6; E.7 was added in task 1.3) are the ones the plan uses.
 
 The server sends a template and facts; the phone
 turns them into these texts. Every warning has a reason and a safe next step (NFR-U01). `{name}` is the claimed company or the saved name.
@@ -161,3 +161,19 @@ They are approved together with their screens at the stop after task 2.22.
 | Delete account | Delete my account / This deletes your account and its data within 7 days. Chats on other people's phones stay. / Delete / Cancel |
 
 "No risk found" is used instead of "Safe": EDRAK never says that a link is safe.
+
+## E.7 Read aloud only, proposed
+
+Phones read these texts to people who cannot see the screen. They are not visible. Most come from the approved screens.
+
+| Place | Text |
+|---|---|
+| The "!" on a picture | Warning |
+| The seal beside a name | Verified |
+| Warning card, the cross | Hide warning |
+| Ticks | Sent / Read |
+| Voice note | Voice note / Voice note. EDRAK marked the part with the request. / Play voice note / Pause voice note |
+| Chat box | Record a voice note / Send / Send. Hold for 1.5 seconds to send a code |
+| Help now, the circle | Mark step {n} as done / Mark step {n} as not done |
+| Footer | New chat / New call / Shield, new alert |
+| Call | Speaker / Mute / End call |

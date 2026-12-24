@@ -92,10 +92,7 @@ void main() {
         expect(ours.height! * size, closeTo(style['line'] as num, 1e-9));
         expect(ours.fontWeight!.value, weight, reason: name);
         final em = style['letter_spacing_em'] as num?;
-        expect(
-          ours.letterSpacing,
-          em == null ? null : closeTo(em * size, 1e-9),
-        );
+        expect(ours.letterSpacing, em == null ? 0 : closeTo(em * size, 1e-9));
       }
     }
     expect(typeTable.keys.toSet(), names);
