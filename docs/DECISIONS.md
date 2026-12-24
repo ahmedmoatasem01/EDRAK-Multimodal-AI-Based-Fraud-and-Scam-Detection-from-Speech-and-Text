@@ -40,3 +40,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-24 | 0.7 | The iPhone job also runs when its own file changes in a pull request | GitHub can start a job by hand only after the file is on `main` |
 | 2026-12-24 | 0.9 | Builds in CI use no key and no Firebase file | This proves on every change that a clone without any secret builds |
 | 2026-12-24 | 0.10 | Commits and pull requests carry no line about Claude | Asked by the repository owner |
+| 2026-12-24 | 0.5 | The app is built against Android 37 (`compileSdk`), and core library desugaring is on. The target stays 36 | `flutter_local_notifications` and `permission_handler` ask for both |
+| 2026-12-24 | 0.5 | Gradle may use 2 GB of memory, not 8 GB as in the Flutter template | On a laptop with 16 GB, Gradle, an emulator and Docker together filled the memory, and the Windows page file then filled the disk |
+| 2026-12-24 | 0.10 | `main` is not protected on GitHub yet. The rule stands in `README.md` | The repository owner said "not now" |

@@ -98,7 +98,8 @@ Without these files everything builds and runs; only push and Google sign-in are
 | `google-services.json` | `app/android/app/` | The team's Firebase project |
 
 The team passes them on privately, never through git or a chat group. Git ignores them. After copying `key.properties`, correct the two
-`storeFile` lines to where the keys are on your computer. CI holds the same files as secrets. Losing the release key means the app can
+`storeFile` lines to where the keys are on your computer. CI holds the keys as the secrets
+`ANDROID_DEBUG_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_BASE64` and `ANDROID_KEY_PROPERTIES`; no workflow uses them yet. Losing the release key means the app can
 never be updated in the store under the same name, so keep a second copy in a safe place.
 
 ## How we work
