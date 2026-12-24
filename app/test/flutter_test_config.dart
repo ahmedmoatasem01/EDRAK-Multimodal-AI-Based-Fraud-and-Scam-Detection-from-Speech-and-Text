@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:alchemist/alchemist.dart';
 import 'package:edrak/design/theme.dart';
+import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,12 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   await AlchemistConfig.runWithConfig(
     config: AlchemistConfig(
       theme: edrakTheme(),
+      // On the ground of the app, and not on the blue of the package.
+      goldenTestTheme: GoldenTestTheme(
+        backgroundColor: EdrakColours.ground,
+        borderColor: EdrakColours.fieldLine,
+        nameTextStyle: EdrakType.label400,
+      ),
       platformGoldensConfig: PlatformGoldensConfig(
         enabled: Platform.isLinux,
         platforms: {HostPlatform.linux},
