@@ -1,0 +1,28 @@
+# Progress
+
+One line per task of `docs/PLAN.md`. A task is finished when its "Done when" check was run and passed.
+
+| Task | State | Result | Date |
+|---|---|---|---|
+| 0.1 | Finished, with less free disk than planned | `flutter doctor` shows no error for Android; uv 0.14.0 answers. Flutter 3.50.4, JDK 21.0.13.1, Developer Mode and long paths are set. The plan asks for 30 GB free; only about 7 GB are free after phase 0 | 2026-12-24 |
+| 0.2 | Finished | `tools/check_tree.py`: 27 folders, 0 problems. It fails when a folder is missing | 2026-12-24 |
+| 0.3 | Finished | `tools/check_copies.py`: 56 files, 0 problems. It fails when one letter in a copy is changed | 2026-12-24 |
+| 0.4 | Finished | All files exist, and every path named in `CLAUDE.md` exists, except `.env` | 2026-12-24 |
+| 0.5 | Finished | A black screen with the logo opens on Android 16 (emulator). An encrypted database opens there: `PRAGMA cipher` is `chacha20`. All packages of Appendix D install together | 2026-12-24 |
+| 0.6 | Finished | 61 tests pass: 113 of 113 golden checks and 34 of 34 mutations caught. `GET /v1/health` answers | 2026-12-24 |
+| 0.7 | In review | Finished when all six jobs of the phase 0 pull request are green: app checks, Android build, server, contracts, secret scan, iPhone simulator | 2026-12-24 |
+| 0.8 | **Open** | One command starts PostgreSQL, LiveKit and Mailpit, all healthy. Not done: a second device on the Wi-Fi opens the health page. The firewall ports are still closed (`infra/open_dev_ports.ps1`). Not tried: LiveKit's Windows program, and the PostgreSQL that is already installed | 2026-12-24 |
+| 0.9 | Finished, except Firebase | The app builds and runs without any secret. With `key.properties` both shared keys are used. The keys are CI secrets. There is no `google-services.json` yet. The fake back end itself comes in task 1.8 | 2026-12-24 |
+| 0.10 | Finished | The rule is in `README.md`. `main` is not protected on GitHub yet: the owner said "not now" | 2026-12-24 |
+
+## Waiting for the team
+
+| What | Needed for |
+|---|---|
+| Open the firewall ports and open the health page on a phone | 0.8 |
+| Free disk space: 30 GB is the plan's number | Android builds, from 1.1 on |
+| A second copy of the shared Android keys in a safe place, and passing them to the members | 0.9 |
+| Yes or no: a message of one or two words in Arabic letters is "Not checked" (`docs/DECISIONS.md`) | 6.1 |
+| A free Firebase project | 1.9 |
+| Two Android phones | 1.5 and 1.9 |
+| A second person reviews the pull request of phase 0 | Before phase 1 |
