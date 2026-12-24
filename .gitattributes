@@ -1,0 +1,8 @@
+# Every text file is stored and checked out with LF, on Windows too: the copies in contracts/SOURCE.md are
+# compared byte by byte.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.jar binary
+*.ico binary
+*.m4a binary

@@ -1,0 +1,57 @@
+# Secrets. They live only in .env and in CI secrets.
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+key.properties
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+service-account*.json
+
+# Data sets, model files and recordings never enter this repository.
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.ckpt
+*.parquet
+/data/
+/models/
+
+# Databases and backups
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+
+# Flutter, Android and iPhone builds (app/ also has its own .gitignore)
+.dart_tool/
+build/
+.gradle/
+local.properties
+Pods/
+DerivedData/
+
+# Editors and systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
