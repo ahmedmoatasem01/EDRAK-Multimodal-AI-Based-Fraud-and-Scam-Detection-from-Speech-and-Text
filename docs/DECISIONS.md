@@ -33,3 +33,10 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 |---|---|---|---|
 | 2026-12-24 | 0.1 | Q2: the main repository stays **public**. The default of the plan was private | The project owner chose it when asked. iPhone builds in CI are then free and `main` can be protected. The ownership question (A15.12) is still open, and everything that is pushed can be read by anyone |
 | 2026-12-24 | 0.1 | The other defaults of section 3A are used as they are | Nobody changed them |
+| 2026-12-24 | 0.6 | `httpx` is 0.28.1, not 0.29.0 as in Appendix D | `firebase-admin` 7.8.0 asks for exactly 0.28.1. HTTP/2 for Apple push works in it too |
+| 2026-12-24 | 0.6 | The language stand-in never calls a message in Arabic letters "checked English", also when it has one or two words. **To confirm by the team:** design 9.3 says that every message of fewer than three words is `en` | "Send the code" is two words in Arabic. As `en` it would look checked, against C8 and C9. For Latin letters the design rule is kept |
+| 2026-12-24 | 0.5 | Gradle comes as the "bin" package with a fixed checksum, not "all" | It is 100 MB smaller. The rest is only source code and documentation |
+| 2026-12-24 | 0.5 | `material_ui` 1.1.0 is added to the app packages | Flutter 3.50 keeps its Material widgets in this package, and `flutter create` adds it |
+| 2026-12-24 | 0.7 | The iPhone job also runs when its own file changes in a pull request | GitHub can start a job by hand only after the file is on `main` |
+| 2026-12-24 | 0.9 | Builds in CI use no key and no Firebase file | This proves on every change that a clone without any secret builds |
+| 2026-12-24 | 0.10 | Commits and pull requests carry no line about Claude | Asked by the repository owner |
