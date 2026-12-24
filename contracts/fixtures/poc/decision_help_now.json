@@ -1,0 +1,156 @@
+{
+ "type": "decision",
+ "decision": {
+  "schema": "edrak.decision/1",
+  "card_id": "C001-03",
+  "revision": 0,
+  "viewer_account": "U",
+  "level": "HELP_NOW",
+  "checked": true,
+  "slots": [
+   {
+    "slot_id": "s1",
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "level": "WARN"
+   }
+  ],
+  "reason": {
+   "template": "help_now:handed_over",
+   "facts": {
+    "objects": [
+     "OTP"
+    ]
+   }
+  },
+  "help": {
+   "template": "help_now:steps",
+   "items": [
+    {
+     "action": null,
+     "object_type": "OTP"
+    }
+   ]
+  },
+  "ui": {
+   "sound": true,
+   "vibrate": true,
+   "full_screen": false,
+   "protection_notice": false,
+   "badges": [
+    "unverified_brand_claim"
+   ],
+   "show_to_other_party": false
+  },
+  "rules": [
+   "P13",
+   "P21",
+   "P4"
+  ],
+  "history_kept": true
+ },
+ "text": "You shared a one-time code. Do this now: call your bank or the app's official number now; change your password; sign out of other devices.",
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "DISCLOSE_SECRET",
+   "object_type": "OTP",
+   "means": null,
+   "opened_by": "O",
+   "opened_card": "C001-02",
+   "last_card": "C001-02",
+   "last_ask_at": 0.016,
+   "status": "pending",
+   "reask_count": 0,
+   "level": "WARN",
+   "max_level": "WARN",
+   "status_at": 0.016
+  }
+ ],
+ "card": {
+  "schema": "edrak.card/1",
+  "card_id": "C001-03",
+  "conversation_id": "C001",
+  "note_id": null,
+  "part": null,
+  "viewer_account": "U",
+  "seq": 3,
+  "revision": 0,
+  "channel": "chat",
+  "sender_role": "U",
+  "call_id": null,
+  "occurred_at": 0.02,
+  "available_at": 0.42000000000000004,
+  "text": {
+   "masked": "ok it is <OTP_1>",
+   "language": {
+    "tag": "en",
+    "supported": true
+   },
+   "source": "typed"
+  },
+  "masks": [
+   {
+    "placeholder": "<OTP_1>",
+    "type": "OTP",
+    "field": "text"
+   }
+  ],
+  "speech": null,
+  "links": [],
+  "contact": {
+   "new_contact": true,
+   "in_contacts": false,
+   "history_days": 0,
+   "verified_business": false,
+   "official_domains": [],
+   "display_name_claims_brand": "Horizon Bank",
+   "name_matches_saved_contact": null
+  },
+  "checks": {
+   "brand_vs_link": []
+  },
+  "block_status": {
+   "text": "present",
+   "speech": "absent",
+   "links": "absent",
+   "contact": "present"
+  },
+  "provenance": [
+   {
+    "module": "card-builder-floor",
+    "version": "1.2",
+    "latency_ms": 3.0
+   }
+  ],
+  "trust": "UNTRUSTED"
+ },
+ "s1_output": {
+  "schema": "edrak.s1_output/2",
+  "card_id": "C001-03",
+  "revision": 0,
+  "read": true,
+  "asks": [],
+  "mentions": [],
+  "updates": [],
+  "tactics": {
+   "AUTHORITY_IMPERSONATION": 0.0,
+   "URGENCY_SCARCITY": 0.0,
+   "FEAR_INTIMIDATION": 0.0,
+   "PHANTOM_RICHES": 0.0,
+   "ISOLATION_SECRECY": 0.0,
+   "ANTI_VERIFICATION": 0.0
+  },
+  "marketing": 0.0,
+  "model": {
+   "name": "stub-s1-keyword-rules",
+   "version": "poc-0.1"
+  },
+  "latency_ms": 0.154
+ },
+ "tracker_events": [],
+ "previous_level": "WARN",
+ "schema_errors": [],
+ "expected": null
+}

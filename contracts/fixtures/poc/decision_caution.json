@@ -1,0 +1,115 @@
+{
+ "type": "decision",
+ "decision": {
+  "schema": "edrak.decision/1",
+  "card_id": "C001-01",
+  "revision": 0,
+  "viewer_account": "U",
+  "level": "CAUTION",
+  "checked": true,
+  "slots": [],
+  "reason": {
+   "template": "caution:early_tip",
+   "facts": {
+    "claims_to_be": "Horizon Bank",
+    "saved_contact": null
+   }
+  },
+  "help": null,
+  "ui": {
+   "sound": false,
+   "vibrate": false,
+   "full_screen": false,
+   "protection_notice": false,
+   "badges": [
+    "unverified_brand_claim"
+   ],
+   "show_to_other_party": false
+  },
+  "rules": [
+   "P13"
+  ],
+  "history_kept": true
+ },
+ "text": "This contact claims to be Horizon Bank and is pushing you; the account is not verified.",
+ "slots": [],
+ "card": {
+  "schema": "edrak.card/1",
+  "card_id": "C001-01",
+  "conversation_id": "C001",
+  "note_id": null,
+  "part": null,
+  "viewer_account": "U",
+  "seq": 1,
+  "revision": 0,
+  "channel": "chat",
+  "sender_role": "O",
+  "call_id": null,
+  "occurred_at": 0.0,
+  "available_at": 0.4,
+  "text": {
+   "masked": "Hello, this is the fraud team at Horizon Bank. Your card will be frozen today.",
+   "language": {
+    "tag": "en",
+    "supported": true
+   },
+   "source": "typed"
+  },
+  "masks": [],
+  "speech": null,
+  "links": [],
+  "contact": {
+   "new_contact": true,
+   "in_contacts": false,
+   "history_days": 0,
+   "verified_business": false,
+   "official_domains": [],
+   "display_name_claims_brand": "Horizon Bank",
+   "name_matches_saved_contact": null
+  },
+  "checks": {
+   "brand_vs_link": []
+  },
+  "block_status": {
+   "text": "present",
+   "speech": "absent",
+   "links": "absent",
+   "contact": "present"
+  },
+  "provenance": [
+   {
+    "module": "card-builder-floor",
+    "version": "1.2",
+    "latency_ms": 3.0
+   }
+  ],
+  "trust": "UNTRUSTED"
+ },
+ "s1_output": {
+  "schema": "edrak.s1_output/2",
+  "card_id": "C001-01",
+  "revision": 0,
+  "read": true,
+  "asks": [],
+  "mentions": [],
+  "updates": [],
+  "tactics": {
+   "AUTHORITY_IMPERSONATION": 0.9,
+   "URGENCY_SCARCITY": 0.0,
+   "FEAR_INTIMIDATION": 0.9,
+   "PHANTOM_RICHES": 0.0,
+   "ISOLATION_SECRECY": 0.0,
+   "ANTI_VERIFICATION": 0.0
+  },
+  "marketing": 0.0,
+  "model": {
+   "name": "stub-s1-keyword-rules",
+   "version": "poc-0.1"
+  },
+  "latency_ms": 11.041
+ },
+ "tracker_events": [],
+ "previous_level": "SAFE",
+ "schema_errors": [],
+ "expected": null
+}

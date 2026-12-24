@@ -1,0 +1,14 @@
+[project]
+name = "edrak-ai"
+version = "0.1.0"
+description = "EDRAK AI slots: interfaces, stand-ins, and later the real models"
+requires-python = "==3.12.*"
+dependencies = ["numpy==2.5.5", "onnxruntime==1.32.0", "tokenizers==1.0.1"]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "edrak_ai"
+module-root = ""

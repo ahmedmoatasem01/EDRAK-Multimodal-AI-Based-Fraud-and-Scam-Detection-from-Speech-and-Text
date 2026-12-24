@@ -1,0 +1,163 @@
+{
+ "type": "decision",
+ "decision": {
+  "schema": "edrak.decision/1",
+  "card_id": "C001-02",
+  "revision": 0,
+  "viewer_account": "U",
+  "level": "WARN",
+  "checked": true,
+  "slots": [
+   {
+    "slot_id": "s1",
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "level": "WARN"
+   }
+  ],
+  "reason": {
+   "template": "warn:request",
+   "facts": {
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "asked_again": 0,
+    "tactics": [
+     "AUTHORITY_IMPERSONATION",
+     "FEAR_INTIMIDATION",
+     "URGENCY_SCARCITY"
+    ],
+    "rule": "P4",
+    "rule_line": "No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+    "claims_to_be": "Horizon Bank"
+   }
+  },
+  "help": null,
+  "ui": {
+   "sound": true,
+   "vibrate": true,
+   "full_screen": false,
+   "protection_notice": false,
+   "badges": [
+    "unverified_brand_claim"
+   ],
+   "show_to_other_party": false
+  },
+  "rules": [
+   "P13",
+   "P4"
+  ],
+  "history_kept": true
+ },
+ "text": "This account claims to be Horizon Bank but is not verified; it is asking you to share a one-time code. They are claiming authority, scaring you and rushing you. No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "DISCLOSE_SECRET",
+   "object_type": "OTP",
+   "means": null,
+   "opened_by": "O",
+   "opened_card": "C001-02",
+   "last_card": "C001-02",
+   "last_ask_at": 0.016,
+   "status": "pending",
+   "reask_count": 0,
+   "level": "WARN",
+   "max_level": "WARN",
+   "status_at": 0.016
+  }
+ ],
+ "card": {
+  "schema": "edrak.card/1",
+  "card_id": "C001-02",
+  "conversation_id": "C001",
+  "note_id": null,
+  "part": null,
+  "viewer_account": "U",
+  "seq": 2,
+  "revision": 0,
+  "channel": "chat",
+  "sender_role": "O",
+  "call_id": null,
+  "occurred_at": 0.016,
+  "available_at": 0.41600000000000004,
+  "text": {
+   "masked": "Send me the 6 digit code we just sent you, quickly.",
+   "language": {
+    "tag": "en",
+    "supported": true
+   },
+   "source": "typed"
+  },
+  "masks": [],
+  "speech": null,
+  "links": [],
+  "contact": {
+   "new_contact": true,
+   "in_contacts": false,
+   "history_days": 0,
+   "verified_business": false,
+   "official_domains": [],
+   "display_name_claims_brand": "Horizon Bank",
+   "name_matches_saved_contact": null
+  },
+  "checks": {
+   "brand_vs_link": []
+  },
+  "block_status": {
+   "text": "present",
+   "speech": "absent",
+   "links": "absent",
+   "contact": "present"
+  },
+  "provenance": [
+   {
+    "module": "card-builder-floor",
+    "version": "1.2",
+    "latency_ms": 3.0
+   }
+  ],
+  "trust": "UNTRUSTED"
+ },
+ "s1_output": {
+  "schema": "edrak.s1_output/2",
+  "card_id": "C001-02",
+  "revision": 0,
+  "read": true,
+  "asks": [
+   {
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "means": null,
+    "p": 0.9
+   }
+  ],
+  "mentions": [],
+  "updates": [],
+  "tactics": {
+   "AUTHORITY_IMPERSONATION": 0.0,
+   "URGENCY_SCARCITY": 0.9,
+   "FEAR_INTIMIDATION": 0.0,
+   "PHANTOM_RICHES": 0.0,
+   "ISOLATION_SECRECY": 0.0,
+   "ANTI_VERIFICATION": 0.0
+  },
+  "marketing": 0.0,
+  "model": {
+   "name": "stub-s1-keyword-rules",
+   "version": "poc-0.1"
+  },
+  "latency_ms": 0.245
+ },
+ "tracker_events": [
+  {
+   "gold": "C001-02-a0",
+   "slot": "s1",
+   "kind": "open"
+  }
+ ],
+ "previous_level": "CAUTION",
+ "schema_errors": [],
+ "expected": null
+}

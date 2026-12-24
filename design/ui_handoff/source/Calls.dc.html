@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EDRAK calls</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap">
+<style>
+.p1{--ground:#000000;--ink:#FFFFFF;--ink-2:#A3A3A3;--ink-3:#8C8C8C;--ink-hi:#D4D4D4;--focus:#FFFFFF;--row-press:rgba(255,255,255,.06);--field:#141414;--field-line:rgba(255,255,255,.07);--btn-soft:#1C1C1C;--chip-ink:#B8B8B8;--accent:#FFFFFF;--accent-ink:#000000;--typing:#FFFFFF;--me-bg:#FFFFFF;--me-ink:#000000;--seal:#FFFFFF;--seal-ink:#000000;--av-1:#2E2E2E;--av-2:#4A4A4A;--av-3:#3A3A3A;--av-4:#5A5A5A;--av-5:#262626;--av-ink:#FFFFFF;--av-line:rgba(255,255,255,.07);--av-unknown:#0E0E0E;--av-unknown-ink:#8C8C8C;--av-unknown-edge:1.5px dashed rgba(255,255,255,.34);--warn:#FF6B1A;--warn-ink:#000000;--warn-text:#FF8A4C;--dot-glow:none;--glass:rgba(24,24,24,.76);--glass-line:rgba(255,255,255,.1);--glass-shadow:0 16px 36px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);--tab-ink:#8C8C8C;--tab-on-ink:#000000;--dot-ring:#1A1A1A;--fade-0:rgba(0,0,0,0);--fade-1:rgba(0,0,0,.92);--bg-chats:#000000}
+.p2{--ground:#0B0F2C;--ink:#ECEEF9;--ink-2:#A9AEDB;--ink-3:#8E94C6;--ink-hi:#C9CDF2;--focus:#8BE6FB;--row-press:rgba(255,255,255,.05);--field:rgba(255,255,255,.06);--field-line:rgba(255,255,255,.08);--btn-soft:rgba(255,255,255,.08);--chip-ink:#C9CDF2;--accent:linear-gradient(135deg,#4743B5,#6C3BBD);--accent-ink:#FFFFFF;--typing:#8BE6FB;--me-bg:linear-gradient(135deg,#0F3B69,#088CB4);--me-ink:#FFFFFF;--seal:#33C6EA;--seal-ink:#0B0F2C;--av-1:linear-gradient(135deg,#1E286A,#4743B5);--av-2:linear-gradient(135deg,#311869,#6C3BBD);--av-3:linear-gradient(135deg,#16306A,#256FB8);--av-4:linear-gradient(135deg,#0F3B69,#088CB4);--av-5:linear-gradient(135deg,#17425D,#4E61BA);--av-ink:#ECEEF9;--av-line:rgba(255,255,255,.1);--av-unknown:#161B47;--av-unknown-ink:#A9AEDB;--av-unknown-edge:1.5px dashed rgba(169,174,219,.45);--warn:#FF5C7C;--warn-ink:#FFFFFF;--warn-text:#FF8DA2;--dot-glow:0 0 8px rgba(255,92,124,.8);--glass:rgba(22,27,71,.78);--glass-line:rgba(255,255,255,.1);--glass-shadow:0 16px 36px rgba(4,6,24,.55),inset 0 1px 0 rgba(255,255,255,.06);--tab-ink:#A9AEDB;--tab-on-ink:#FFFFFF;--dot-ring:#161B47;--fade-0:rgba(11,15,44,0);--fade-1:rgba(11,15,44,.94);--bg-chats:radial-gradient(90% 28% at 50% 0%,rgba(71,67,181,.34),rgba(71,67,181,0) 80%),#0B0F2C}
+.p3{--ground:#060912;--ink:#FFFFFF;--ink-2:#9EA7C2;--ink-3:#7E89A8;--ink-hi:#CDD3E6;--focus:#8FA3FF;--row-press:rgba(255,255,255,.05);--field:#10152A;--field-line:rgba(255,255,255,.06);--btn-soft:#161C33;--chip-ink:#C3CAE0;--accent:#2F54FF;--accent-ink:#FFFFFF;--typing:#8FA3FF;--me-bg:#2F54FF;--me-ink:#FFFFFF;--seal:#5B7BFF;--seal-ink:#FFFFFF;--av-1:#1A2140;--av-2:#2A3766;--av-3:#212C52;--av-4:#33437A;--av-5:#182038;--av-ink:#FFFFFF;--av-line:rgba(255,255,255,.07);--av-unknown:#0B0F1E;--av-unknown-ink:#7E89A8;--av-unknown-edge:1.5px dashed rgba(158,167,194,.42);--warn:#FF6B1A;--warn-ink:#000000;--warn-text:#FF8A4C;--dot-glow:none;--glass:rgba(18,24,46,.76);--glass-line:rgba(255,255,255,.1);--glass-shadow:0 16px 36px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);--tab-ink:#8E98B6;--tab-on-ink:#FFFFFF;--dot-ring:#141A31;--fade-0:rgba(6,9,18,0);--fade-1:rgba(6,9,18,.92);--bg-chats:#060912}
+body{margin:0;background:#000}
+a{color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+input::placeholder{color:var(--ink-3)}
+@keyframes swap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes hop{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.swap{animation:swap .28s cubic-bezier(.2,.8,.2,1)}
+.dots{display:inline-flex;align-items:center;gap:3px}
+.dots i{width:4px;height:4px;border-radius:50%;background:currentColor;animation:hop 1.2s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+.press{transition:transform .15s ease}.press:active{transform:scale(.95)}
+.row{transition:background-color .2s ease}.row:active{background-color:var(--row-press)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.swap,.dots i{animation:none}.tab *,.chips *{transition:none!important}.press:active{transform:none}}
+</style>
+</helmet>
+<div id="top" class="{{pal}}" style="position:relative;overflow:hidden;width:390px;height:844px;color:var(--ink);font-family:'Readex Pro','Segoe UI',system-ui,sans-serif;background:var(--bg-chats)">
+
+<header style="position:relative;padding:56px 20px 0;display:flex;align-items:center;justify-content:space-between">
+<h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.01em">{{title}}</h1>
+<button aria-label="Your profile" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--me-bg);color:var(--me-ink);font-size:15px;font-weight:600">NH</button>
+</header>
+
+<label style="position:relative;margin:16px 20px 8px;height:48px;box-sizing:border-box;border-radius:999px;background:var(--field);border:1px solid var(--field-line);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--ink-3)">
+<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+<input aria-label="Search" placeholder="Search" style="flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:inherit;font-size:15px">
+</label>
+
+<sc-if value="{{isChats}}" hint-placeholder-val="{{true}}">
+<div class="chips" role="group" aria-label="Show" style="position:relative;display:flex;gap:8px;padding:6px 20px 6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="3">
+<button class="press" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="position:relative;height:34px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:{{f.ink}};background:var(--field);box-shadow:inset 0 0 0 1px var(--field-line);transition:color .25s ease,transform .15s ease">
+<span aria-hidden="true" style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:{{f.op}};transform:scale({{f.scale}});transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<sc-if value="{{f.dot}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:relative;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:var(--dot-glow)"></span></sc-if>
+<span style="position:relative">{{f.label}}</span>
+</button>
+</sc-for>
+</div>
+<div class="swap" style="position:relative;display:flex;flex-direction:column">
+<sc-for list="{{chats}}" as="c" hint-placeholder-count="7">
+<a class="row" href="{{c.href}}" style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px;text-decoration:none;color:var(--ink)">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:{{c.bg}};color:{{c.ink}};border:{{c.edge}};box-shadow:inset 0 0 0 1px var(--av-line)">{{c.initials}}</span>
+<sc-if value="{{c.warn}}" hint-placeholder-val="{{false}}"><span style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--warn);color:var(--warn-ink);box-shadow:0 0 0 3px var(--ground)"><svg viewBox="0 0 24 24" width="12" height="12" role="img" aria-label="Warning" fill="currentColor"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg></span></sc-if>
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="display:flex;align-items:center;gap:6px;min-width:0"><span style="font-size:16px;line-height:22px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.name}}</span><sc-if value="{{c.verified}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="Verified" style="flex:none"><circle cx="12" cy="12" r="9" style="fill:var(--seal)"></circle><path d="M8 12.3l2.7 2.7L16.2 9.5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--seal-ink)"></path></svg></sc-if></span>
+<sc-if value="{{c.typing}}" hint-placeholder-val="{{false}}"><span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;color:var(--typing)">typing<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></span></sc-if>
+<sc-if value="{{c.still}}" hint-placeholder-val="{{true}}"><span style="display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;line-height:20px;color:{{c.previewInk}}"><sc-if value="{{c.voice}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="flex:none"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></sc-if><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.preview}}</span></span></sc-if>
+</span>
+<span style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+<span style="font-size:12px;line-height:16px;color:{{c.timeInk}}">{{c.time}}</span>
+<sc-if value="{{c.unread}}" hint-placeholder-val="{{false}}"><span style="min-width:20px;height:20px;box-sizing:border-box;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600">{{c.unread}}</span></sc-if>
+</span>
+</a>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isCalls}}" hint-placeholder-val="{{false}}">
+<div class="chips" role="group" aria-label="Show" style="position:relative;display:flex;gap:8px;padding:6px 20px 6px">
+<sc-for list="{{cfilters}}" as="f" hint-placeholder-count="3">
+<button class="press" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="position:relative;height:34px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:{{f.ink}};background:var(--field);box-shadow:inset 0 0 0 1px var(--field-line);transition:color .25s ease,transform .15s ease">
+<span aria-hidden="true" style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:{{f.op}};transform:scale({{f.scale}});transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<sc-if value="{{f.dot}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:relative;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:var(--dot-glow)"></span></sc-if>
+<span style="position:relative">{{f.label}}</span>
+</button>
+</sc-for>
+</div>
+<div class="swap" style="position:relative;display:flex;flex-direction:column">
+<sc-for list="{{calls}}" as="k" hint-placeholder-count="5">
+<div style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:{{k.bg}};color:{{k.ink}};border:{{k.edge}};box-shadow:inset 0 0 0 1px var(--av-line)">{{k.initials}}</span>
+<sc-if value="{{k.warn}}" hint-placeholder-val="{{false}}"><span style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--warn);color:var(--warn-ink);box-shadow:0 0 0 3px var(--ground)"><svg viewBox="0 0 24 24" width="12" height="12" role="img" aria-label="Warning" fill="currentColor"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg></span></sc-if>
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="font-size:16px;line-height:22px;font-weight:500">{{k.name}}</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:{{k.weight}};color:{{k.detailInk}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="{{k.dir}}"></path></svg>{{k.detail}}</span>
+</span>
+<a class="press" href="Call.dc.html" aria-label="Call {{k.name}}" style="flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--btn-soft)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:140px;background:linear-gradient(180deg,var(--fade-0),var(--fade-1) 75%);pointer-events:none"></div>
+
+<nav aria-label="Main" class="tab" style="position:absolute;left:20px;bottom:24px;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)">
+<button onClick="{{goChats}}" aria-label="Chats" style="position:relative;height:48px;padding:0 14px;border-radius:999px;display:flex;align-items:center;color:{{chatsInk}};transition:color .3s ease">
+<span style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:{{chatsOn}};transform:scale({{chatsScale}});transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="position:relative;flex:none"><path d="M20 11.5c0 4.1-3.6 7.5-8 7.5-1.1 0-2.2-.2-3.1-.6L4 19.5l1.2-3.6C4.4 14.7 4 13.2 4 11.5 4 7.4 7.6 4 12 4s8 3.4 8 7.5z"></path></svg>
+<span style="position:relative;overflow:hidden;white-space:nowrap;max-width:{{chatsLabelW}};margin-left:{{chatsGap}};opacity:{{chatsOn}};font-size:14px;font-weight:500;transition:max-width .45s cubic-bezier(.3,1.3,.5,1),margin-left .45s cubic-bezier(.3,1.3,.5,1),opacity .25s ease">Chats</span>
+</button>
+<button onClick="{{goCalls}}" aria-label="Calls" style="position:relative;height:48px;padding:0 14px;border-radius:999px;display:flex;align-items:center;color:{{callsInk}};transition:color .3s ease">
+<span style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:{{callsOn}};transform:scale({{callsScale}});transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="position:relative;flex:none"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg>
+<span style="position:relative;overflow:hidden;white-space:nowrap;max-width:{{callsLabelW}};margin-left:{{callsGap}};opacity:{{callsOn}};font-size:14px;font-weight:500;transition:max-width .45s cubic-bezier(.3,1.3,.5,1),margin-left .45s cubic-bezier(.3,1.3,.5,1),opacity .25s ease">Calls</span>
+</button>
+<a href="Shield.dc.html" aria-label="Shield, 1 new alert" style="position:relative;height:48px;padding:0 14px;border-radius:999px;display:flex;align-items:center;color:var(--tab-ink);text-decoration:none"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6l7-3z"></path></svg><span style="position:absolute;top:11px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--dot-ring)"></span></a>
+</nav>
+<button class="press" aria-label="{{fabLabel}}" style="position:absolute;right:20px;bottom:24px;width:60px;height:60px;border-radius:50%;color:var(--ink);background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:18px;top:18px;opacity:{{penOp}};transform:rotate({{penRot}}) scale({{penScale}});transition:opacity .2s ease,transform .45s cubic-bezier(.3,1.4,.5,1)"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M14 8l2.5 2.5"></path></svg><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor" style="position:absolute;left:18px;top:18px;opacity:{{padOp}};transform:rotate({{padRot}}) scale({{padScale}});transition:opacity .2s ease,transform .45s cubic-bezier(.3,1.4,.5,1)"><circle cx="6" cy="5" r="1.6"></circle><circle cx="12" cy="5" r="1.6"></circle><circle cx="18" cy="5" r="1.6"></circle><circle cx="6" cy="11" r="1.6"></circle><circle cx="12" cy="11" r="1.6"></circle><circle cx="18" cy="11" r="1.6"></circle><circle cx="6" cy="17" r="1.6"></circle><circle cx="12" cy="17" r="1.6"></circle><circle cx="18" cy="17" r="1.6"></circle><circle cx="12" cy="22" r="1.4"></circle></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"palette":{"editor":"enum","options":["Black and white","Earlier colours","Black and cobalt"],"default":"Black and white"}}'>
+class Component extends DCLogic {
+  state = { filter: 'all', cfilter: 'all' };
+  renderVals() {
+    const PAL = { 'Black and white': 'p1', 'Earlier colours': 'p2', 'Black and cobalt': 'p3' };
+    const pal = PAL[this.props.palette ?? 'Black and white'] || 'p1';
+    const s = this.state || {};
+    const t = s.tab || 'calls';
+    const f = s.filter || 'all';
+    const chip = (k, label, dot) => ({
+      label, dot: !!dot, on: f === k, op: f === k ? 1 : 0, scale: f === k ? 1 : 0.6,
+      ink: f === k ? 'var(--accent-ink)' : 'var(--chip-ink)', pick: () => this.setState({ filter: k })
+    });
+    const A = { a1: 'var(--av-1)', a2: 'var(--av-2)', a3: 'var(--av-3)', a4: 'var(--av-4)', a5: 'var(--av-5)', unknown: 'var(--av-unknown)' };
+    const person = (o) => Object.assign({ edge: '0 solid transparent', ink: 'var(--av-ink)', previewInk: 'var(--ink-2)', timeInk: 'var(--ink-3)', detailInk: 'var(--ink-2)', weight: 400, href: '#top', typing: false, still: !o.typing }, o);
+    const tab = (k) => ({
+      on: t === k ? 1 : 0, scale: t === k ? 1 : 0.6, w: t === k ? '64px' : '0px',
+      gap: t === k ? '8px' : '0px', ink: t === k ? 'var(--tab-on-ink)' : 'var(--tab-ink)'
+    });
+    const c1 = tab('chats'), c2 = tab('calls');
+    const IN = 'M17 7L7 17M15 17H7V9', OUT = 'M7 17L17 7M9 7h8v8', MISS = 'M4 8l6 6 4-4 6 6';
+    const keep = (c) => f === 'all' || (f === 'unread' && !!c.unread) || (f === 'flagged' && !!c.warn);
+    const cf = s.cfilter || 'all';
+    const cchip = (k, label, dot) => ({
+      label, dot: !!dot, on: cf === k, op: cf === k ? 1 : 0, scale: cf === k ? 1 : 0.6,
+      ink: cf === k ? 'var(--accent-ink)' : 'var(--chip-ink)', pick: () => this.setState({ cfilter: k })
+    });
+    const ckeep = (c) => cf === 'all' || (cf === 'missed' && !!c.missed) || (cf === 'flagged' && !!c.warn);
+    const calls = t === 'calls';
+    return {
+      pal,
+      filters: [chip('all', 'All'), chip('unread', 'Unread'), chip('flagged', 'Flagged', true)],
+      cfilters: [cchip('all', 'All'), cchip('missed', 'Missed'), cchip('flagged', 'Flagged', true)],
+      fabLabel: calls ? 'New call' : 'New chat',
+      penOp: calls ? 0 : 1, penRot: calls ? '-90deg' : '0deg', penScale: calls ? 0.5 : 1,
+      padOp: calls ? 1 : 0, padRot: calls ? '0deg' : '90deg', padScale: calls ? 1 : 0.5,
+      title: t === 'calls' ? 'Calls' : 'Chats',
+      isChats: t === 'chats', isCalls: t === 'calls',
+      chatsOn: c1.on, chatsScale: c1.scale, chatsLabelW: c1.w, chatsGap: c1.gap, chatsInk: c1.ink,
+      callsOn: c2.on, callsScale: c2.scale, callsLabelW: c2.w, callsGap: c2.gap, callsInk: c2.ink,
+      goChats: () => this.setState({ tab: 'chats' }),
+      goCalls: () => this.setState({ tab: 'calls' }),
+      chats: [
+        person({ name: 'Horizon Bank', initials: 'HB', bg: A.unknown, edge: 'var(--av-unknown-edge)', ink: 'var(--av-unknown-ink)', preview: 'Send me the 6 digit code, quickly.', previewInk: 'var(--ink-hi)', time: '9:41', timeInk: 'var(--warn-text)', warn: true, href: 'Chat.dc.html' }),
+        person({ name: 'Mariam Adel', initials: 'MA', bg: A.a2, preview: 'See you at 7!', typing: true, time: '9:12', timeInk: 'var(--ink-hi)', unread: 2 }),
+        person({ name: 'Mama', initials: 'M', bg: A.a4, preview: '0:42', voice: true, time: '8:55', timeInk: 'var(--ink-hi)', unread: 1 }),
+        person({ name: 'Youssef Samir', initials: 'YS', bg: A.a3, preview: 'Haha exactly', time: 'Yesterday' }),
+        person({ name: 'Horizon Bank', initials: 'HB', bg: A.a5, preview: 'Your statement is ready.', time: 'Mon', verified: true }),
+        person({ name: 'Sara Fathy', initials: 'SF', bg: A.a1, preview: 'Lecture link?', time: 'Mon' }),
+        person({ name: 'Karim Nabil', initials: 'KN', bg: A.a2, preview: 'Thanks!', time: 'Sun' })
+      ].filter(keep),
+      calls: [
+        person({ name: 'Horizon Bank', initials: 'HB', bg: A.unknown, edge: 'var(--av-unknown-edge)', ink: 'var(--av-unknown-ink)', dir: IN, detail: 'Warned, 9:44', detailInk: 'var(--warn-text)', warn: true }),
+        person({ name: 'Mama', initials: 'M', bg: A.a4, dir: OUT, detail: '12 min' }),
+        person({ name: 'Mariam Adel', initials: 'MA', bg: A.a2, dir: MISS, detail: 'Missed, 8:10', detailInk: 'var(--ink)', weight: 500, missed: true }),
+        person({ name: 'Youssef Samir', initials: 'YS', bg: A.a3, dir: IN, detail: '3 min' }),
+        person({ name: 'Karim Nabil', initials: 'KN', bg: A.a1, dir: OUT, detail: '1 min' })
+      ].filter(ckeep)
+    };
+  }
+}
+</script>
+</body>
+</html>

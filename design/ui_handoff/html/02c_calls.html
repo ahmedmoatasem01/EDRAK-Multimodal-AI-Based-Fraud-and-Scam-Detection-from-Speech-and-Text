@@ -1,0 +1,140 @@
+<!doctype html><html><head><style>@font-face{font-family:'Readex Pro';src:url('../fonts/ReadexPro-Variable.ttf') format('truetype');font-weight:160 700}html,body{margin:0;background:#000}</style><meta charset="utf-8"><style>*{animation-delay:0s!important;animation-duration:0s!important;animation-iteration-count:1!important;transition:none!important}</style></head><body style="margin:0">
+
+
+<style>
+.p1{--ground:#000000;--ink:#FFFFFF;--ink-2:#A3A3A3;--ink-3:#8C8C8C;--ink-hi:#D4D4D4;--focus:#FFFFFF;--row-press:rgba(255,255,255,.06);--field:#141414;--field-line:rgba(255,255,255,.07);--btn-soft:#1C1C1C;--chip-ink:#B8B8B8;--accent:#FFFFFF;--accent-ink:#000000;--typing:#FFFFFF;--me-bg:#FFFFFF;--me-ink:#000000;--seal:#FFFFFF;--seal-ink:#000000;--av-1:#2E2E2E;--av-2:#4A4A4A;--av-3:#3A3A3A;--av-4:#5A5A5A;--av-5:#262626;--av-ink:#FFFFFF;--av-line:rgba(255,255,255,.07);--av-unknown:#0E0E0E;--av-unknown-ink:#8C8C8C;--av-unknown-edge:1.5px dashed rgba(255,255,255,.34);--warn:#FF6B1A;--warn-ink:#000000;--warn-text:#FF8A4C;--dot-glow:none;--glass:rgba(24,24,24,.76);--glass-line:rgba(255,255,255,.1);--glass-shadow:0 16px 36px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);--tab-ink:#8C8C8C;--tab-on-ink:#000000;--dot-ring:#1A1A1A;--fade-0:rgba(0,0,0,0);--fade-1:rgba(0,0,0,.92);--bg-chats:#000000}
+body{margin:0;background:#000}
+a{color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+input::placeholder{color:var(--ink-3)}
+@keyframes swap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes hop{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.swap{animation:swap .28s cubic-bezier(.2,.8,.2,1)}
+.dots{display:inline-flex;align-items:center;gap:3px}
+.dots i{width:4px;height:4px;border-radius:50%;background:currentColor;animation:hop 1.2s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+.press{transition:transform .15s ease}.press:active{transform:scale(.95)}
+.row{transition:background-color .2s ease}.row:active{background-color:var(--row-press)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.swap,.dots i{animation:none}.tab *,.chips *{transition:none!important}.press:active{transform:none}}
+</style>
+
+<div id="top" class="p1" style="position:relative;overflow:hidden;width:390px;height:844px;color:var(--ink);font-family:&#x27;Readex Pro&#x27;,&#x27;Segoe UI&#x27;,system-ui,sans-serif;background:var(--bg-chats)">
+
+<header style="position:relative;padding:56px 20px 0;display:flex;align-items:center;justify-content:space-between">
+<h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.01em">Calls</h1>
+<button aria-label="Your profile" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--me-bg);color:var(--me-ink);font-size:15px;font-weight:600">NH</button>
+</header>
+
+<label style="position:relative;margin:16px 20px 8px;height:48px;box-sizing:border-box;border-radius:999px;background:var(--field);border:1px solid var(--field-line);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--ink-3)">
+<svg viewbox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+<input aria-label="Search" placeholder="Search" style="flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:inherit;font-size:15px">
+</label>
+
+
+
+
+<div class="chips" role="group" aria-label="Show" style="position:relative;display:flex;gap:8px;padding:6px 20px 6px">
+
+<button class="press" aria-pressed="true" style="position:relative;height:34px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--accent-ink);background:var(--field);box-shadow:inset 0 0 0 1px var(--field-line);transition:color .25s ease,transform .15s ease">
+<span aria-hidden="true" style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:1;transform:scale(1);transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+
+<span style="position:relative">All</span>
+</button>
+
+<button class="press" aria-pressed="false" style="position:relative;height:34px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--chip-ink);background:var(--field);box-shadow:inset 0 0 0 1px var(--field-line);transition:color .25s ease,transform .15s ease">
+<span aria-hidden="true" style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:0;transform:scale(0.6);transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+
+<span style="position:relative">Missed</span>
+</button>
+
+<button class="press" aria-pressed="false" style="position:relative;height:34px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--chip-ink);background:var(--field);box-shadow:inset 0 0 0 1px var(--field-line);transition:color .25s ease,transform .15s ease">
+<span aria-hidden="true" style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:0;transform:scale(0.6);transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<span aria-hidden="true" style="position:relative;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:var(--dot-glow)"></span>
+<span style="position:relative">Flagged</span>
+</button>
+
+</div>
+<div class="swap" style="position:relative;display:flex;flex-direction:column">
+
+<div style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:var(--av-unknown);color:var(--av-unknown-ink);border:var(--av-unknown-edge);box-shadow:inset 0 0 0 1px var(--av-line)">HB</span>
+<span style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--warn);color:var(--warn-ink);box-shadow:0 0 0 3px var(--ground)"><svg viewbox="0 0 24 24" width="12" height="12" role="img" aria-label="Warning" fill="currentColor"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg></span>
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="font-size:16px;line-height:22px;font-weight:500">Horizon Bank</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:400;color:var(--warn-text)"><svg viewbox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M17 7L7 17M15 17H7V9"></path></svg>Warned, 9:44</span>
+</span>
+<a class="press" href="Call.dc.html" aria-label="Call Horizon Bank" style="flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--btn-soft)"><svg viewbox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+</div>
+
+<div style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:var(--av-4);color:var(--av-ink);border:0 solid transparent;box-shadow:inset 0 0 0 1px var(--av-line)">M</span>
+
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="font-size:16px;line-height:22px;font-weight:500">Mama</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:400;color:var(--ink-2)"><svg viewbox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M7 17L17 7M9 7h8v8"></path></svg>12 min</span>
+</span>
+<a class="press" href="Call.dc.html" aria-label="Call Mama" style="flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--btn-soft)"><svg viewbox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+</div>
+
+<div style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:var(--av-2);color:var(--av-ink);border:0 solid transparent;box-shadow:inset 0 0 0 1px var(--av-line)">MA</span>
+
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="font-size:16px;line-height:22px;font-weight:500">Mariam Adel</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:500;color:var(--ink)"><svg viewbox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M4 8l6 6 4-4 6 6"></path></svg>Missed, 8:10</span>
+</span>
+<a class="press" href="Call.dc.html" aria-label="Call Mariam Adel" style="flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--btn-soft)"><svg viewbox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+</div>
+
+<div style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:var(--av-3);color:var(--av-ink);border:0 solid transparent;box-shadow:inset 0 0 0 1px var(--av-line)">YS</span>
+
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="font-size:16px;line-height:22px;font-weight:500">Youssef Samir</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:400;color:var(--ink-2)"><svg viewbox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M17 7L7 17M15 17H7V9"></path></svg>3 min</span>
+</span>
+<a class="press" href="Call.dc.html" aria-label="Call Youssef Samir" style="flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--btn-soft)"><svg viewbox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+</div>
+
+<div style="display:flex;align-items:center;gap:14px;height:72px;padding:0 20px">
+<span style="position:relative;flex:none;width:48px;height:48px">
+<span style="width:48px;height:48px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;background:var(--av-1);color:var(--av-ink);border:0 solid transparent;box-shadow:inset 0 0 0 1px var(--av-line)">KN</span>
+
+</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="font-size:16px;line-height:22px;font-weight:500">Karim Nabil</span>
+<span style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:400;color:var(--ink-2)"><svg viewbox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M7 17L17 7M9 7h8v8"></path></svg>1 min</span>
+</span>
+<a class="press" href="Call.dc.html" aria-label="Call Karim Nabil" style="flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--btn-soft)"><svg viewbox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+</div>
+
+</div>
+
+
+<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:140px;background:linear-gradient(180deg,var(--fade-0),var(--fade-1) 75%);pointer-events:none"></div>
+
+<nav aria-label="Main" class="tab" style="position:absolute;left:20px;bottom:24px;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)">
+<button aria-label="Chats" style="position:relative;height:48px;padding:0 14px;border-radius:999px;display:flex;align-items:center;color:var(--tab-ink);transition:color .3s ease">
+<span style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:0;transform:scale(0.6);transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<svg viewbox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="position:relative;flex:none"><path d="M20 11.5c0 4.1-3.6 7.5-8 7.5-1.1 0-2.2-.2-3.1-.6L4 19.5l1.2-3.6C4.4 14.7 4 13.2 4 11.5 4 7.4 7.6 4 12 4s8 3.4 8 7.5z"></path></svg>
+<span style="position:relative;overflow:hidden;white-space:nowrap;max-width:0px;margin-left:0px;opacity:0;font-size:14px;font-weight:500;transition:max-width .45s cubic-bezier(.3,1.3,.5,1),margin-left .45s cubic-bezier(.3,1.3,.5,1),opacity .25s ease">Chats</span>
+</button>
+<button aria-label="Calls" style="position:relative;height:48px;padding:0 14px;border-radius:999px;display:flex;align-items:center;color:var(--tab-on-ink);transition:color .3s ease">
+<span style="position:absolute;inset:0;border-radius:999px;background:var(--accent);opacity:1;transform:scale(1);transition:opacity .25s ease,transform .45s cubic-bezier(.3,1.45,.5,1)"></span>
+<svg viewbox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="position:relative;flex:none"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg>
+<span style="position:relative;overflow:hidden;white-space:nowrap;max-width:64px;margin-left:8px;opacity:1;font-size:14px;font-weight:500;transition:max-width .45s cubic-bezier(.3,1.3,.5,1),margin-left .45s cubic-bezier(.3,1.3,.5,1),opacity .25s ease">Calls</span>
+</button>
+<a href="Shield.dc.html" aria-label="Shield, 1 new alert" style="position:relative;height:48px;padding:0 14px;border-radius:999px;display:flex;align-items:center;color:var(--tab-ink);text-decoration:none"><svg viewbox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6l7-3z"></path></svg><span style="position:absolute;top:11px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--dot-ring)"></span></a>
+</nav>
+<button class="press" aria-label="New call" style="position:absolute;right:20px;bottom:24px;width:60px;height:60px;border-radius:50%;color:var(--ink);background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)"><svg viewbox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:18px;top:18px;opacity:0;transform:rotate(-90deg) scale(0.5);transition:opacity .2s ease,transform .45s cubic-bezier(.3,1.4,.5,1)"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M14 8l2.5 2.5"></path></svg><svg viewbox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor" style="position:absolute;left:18px;top:18px;opacity:1;transform:rotate(0deg) scale(1);transition:opacity .2s ease,transform .45s cubic-bezier(.3,1.4,.5,1)"><circle cx="6" cy="5" r="1.6"></circle><circle cx="12" cy="5" r="1.6"></circle><circle cx="18" cy="5" r="1.6"></circle><circle cx="6" cy="11" r="1.6"></circle><circle cx="12" cy="11" r="1.6"></circle><circle cx="18" cy="11" r="1.6"></circle><circle cx="6" cy="17" r="1.6"></circle><circle cx="12" cy="17" r="1.6"></circle><circle cx="18" cy="17" r="1.6"></circle><circle cx="12" cy="22" r="1.4"></circle></svg></button>
+</div>
+</body></html>

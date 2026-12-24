@@ -5,6 +5,7 @@ laptop would be missing in a fresh clone.
 
 Usage, from anywhere:  python tools/check_tree.py
 """
+
 import subprocess
 import sys
 from pathlib import Path
@@ -15,21 +16,52 @@ FOLDERS = [
     ".github/workflows",
     "docs/reference",
     "design/ui_handoff",
-    "contracts/fixtures", "contracts/golden",
-    "app/config", "app/lib", "app/lib/design", "app/packages", "app/packages/edrak_calls", "app/assets", "app/test",
-    "app/integration_test", "app/android", "app/ios",
-    "ai/edrak_ai", "ai/tests",
-    "server/src", "server/data", "server/migrations", "server/tests",
-    "listener/src", "listener/tests",
-    "infra/caddy", "infra/livekit", "infra/backup",
+    "contracts/fixtures",
+    "contracts/golden",
+    "app/config",
+    "app/lib",
+    "app/lib/design",
+    "app/packages",
+    "app/packages/edrak_calls",
+    "app/assets",
+    "app/test",
+    "app/integration_test",
+    "app/android",
+    "app/ios",
+    "ai/edrak_ai",
+    "ai/tests",
+    "server/src",
+    "server/data",
+    "server/migrations",
+    "server/tests",
+    "listener/src",
+    "listener/tests",
+    "infra/caddy",
+    "infra/livekit",
+    "infra/backup",
     "tools",
 ]
 FILES = [".gitignore", ".gitattributes", ".editorconfig", ".env.example"]
 # Everything that may stand at the top level. A new name here needs a change of Appendix A first.
 TOP_LEVEL = {
-    ".github", "docs", "design", "contracts", "app", "ai", "server", "listener", "infra", "tools",
-    "CLAUDE.md", "README.md", ".env.example", ".gitignore", ".gitattributes", ".editorconfig",
-    "pyproject.toml", "uv.lock",
+    ".github",
+    "docs",
+    "design",
+    "contracts",
+    "app",
+    "ai",
+    "server",
+    "listener",
+    "infra",
+    "tools",
+    "CLAUDE.md",
+    "README.md",
+    ".env.example",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+    "pyproject.toml",
+    "uv.lock",
 }
 LINE_ENDS = "* text=auto eol=lf"
 

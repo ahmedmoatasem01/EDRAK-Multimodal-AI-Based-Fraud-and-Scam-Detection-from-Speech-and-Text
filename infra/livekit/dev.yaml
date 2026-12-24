@@ -1,0 +1,9 @@
+# LiveKit for development. The same file works in Docker and with LiveKit's own Windows program.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+keys:
+  # For a laptop only. LiveKit asks for at least 32 characters.
+  devkey: edrak-development-only-not-a-secret

@@ -1,0 +1,111 @@
+# EDRAK
+
+A chat and calling app for Android and iPhone that warns people when a conversation turns into a risky request.
+Graduation project. The app is in development: see `docs/PROGRESS.md`.
+
+| Folder | What it is |
+|---|---|
+| `app/` | The phone app (Flutter) |
+| `server/` | The server (Python, FastAPI) |
+| `listener/` | Hears calls and voice notes and sends text to the server (Python) |
+| `ai/` | The AI slots: interfaces and stand-ins. Real models come later |
+| `contracts/` | The data formats and the golden conversations |
+| `design/` | The approved look |
+| `docs/` | The plan, progress, decisions and texts. Start with `docs/PLAN.md` |
+
+There is no licence file yet: who owns the results is still an open question.
+
+## Set up a Windows computer
+
+Clone into a short path without spaces, such as `C:\dev\edrak`: Android builds can fail on a path with spaces. Keep 30 GB free.
+
+1. Turn on **Developer Mode**: Settings > System > For developers.
+2. `git config --global core.longpaths true`
+3. [Flutter 3.50.4](https://docs.flutter.dev/release/archive), unpacked to `C:\dev\flutter`, with `C:\dev\flutter\bin` on the path.
+4. [JDK 21](https://adoptium.net/temurin/releases/?version=21), then `flutter config --jdk-dir <its folder>`.
+5. The Android SDK, then `flutter config --android-sdk <its folder>`.
+6. uv: `winget install --id astral-sh.uv -e --version 0.14.0`
+7. Docker Desktop, for the development services.
+
+`flutter doctor` must show no error for Android. An error about Visual Studio does not matter: we build no Windows app.
+
+## Run
+
+The app, from `app/`. It needs no server and no secret:
+
+```
+flutter pub get
+flutter run --dart-define-from-file=config/dev.json
+```
+
+The services (PostgreSQL on port 5433, LiveKit on 7880, and Mailpit, a mailbox at http://localhost:8025), from the main folder:
+
+```
+docker compose -f infra/docker-compose.dev.yml up -d --wait
+```
+
+The server, from the main folder. Then open http://localhost:8000/v1/health:
+
+```
+uv run uvicorn edrak_server.main:app --reload
+```
+
+### With the PostgreSQL 18 that is already installed
+
+Instead of the one in Docker. `psql` asks for the password of your own `postgres` user:
+
+```
+psql -U postgres -c "CREATE ROLE edrak LOGIN PASSWORD 'edrak_dev'" -c "CREATE DATABASE edrak OWNER edrak"
+docker compose -f infra/docker-compose.dev.yml up -d --wait livekit mailpit
+```
+
+It answers on port 5432, so write `127.0.0.1:5432` in the database address.
+
+### Real phones on the same Wi-Fi
+
+1. Find the laptop's Wi-Fi address with `ipconfig`.
+2. Copy `.env.example` to `.env` and set `LIVEKIT_NODE_IP` to that address.
+3. Open the ports once, in a PowerShell window started as administrator: `infra\open_dev_ports.ps1`. Only devices on the same
+   network can use them. `infra\open_dev_ports.ps1 -Close` closes them again.
+4. Start the services: `docker compose --env-file .env -f infra/docker-compose.dev.yml up -d --wait`
+5. Start the server for the network: `uv run uvicorn edrak_server.main:app --host 0.0.0.0`
+6. On the phone, open `http://<the address>:8000/v1/health`.
+
+If a call connects but has no sound, Docker is blocking the audio. Stop that part
+(`docker compose -f infra/docker-compose.dev.yml stop livekit`), download LiveKit 1.14.1 for Windows from
+[its releases](https://github.com/livekit/livekit/releases/tag/v1.14.1), and run
+`livekit-server.exe --config infra/livekit/dev.yaml --node-ip <the address>`.
+
+## Test
+
+| What | Command | From |
+|---|---|---|
+| App | `flutter analyze` and `flutter test` | `app/` |
+| App on a phone or emulator | `flutter test integration_test/start_test.dart -d <device>` | `app/` |
+| Server, listener, AI | `uv run pytest` | main folder |
+| Style | `uv run ruff check .` and `uv run ruff format --check .` | main folder |
+| Copied files and folders | `python tools/check_copies.py` and `python tools/check_tree.py` | main folder |
+
+The database test is skipped unless `EDRAK_TEST_DATABASE_URL` is set (see `.env.example`). CI always runs it.
+
+## Signing and Firebase
+
+Without these files everything builds and runs; only push and Google sign-in are off.
+
+| File | Put it in | What it is |
+|---|---|---|
+| `key.properties` | `app/android/` | Passwords and places of the shared debug key and the release key |
+| `google-services.json` | `app/android/app/` | The team's Firebase project |
+
+The team passes them on privately, never through git or a chat group. Git ignores them. After copying `key.properties`, correct the two
+`storeFile` lines to where the keys are on your computer. CI holds the keys as the secrets
+`ANDROID_DEBUG_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_BASE64` and `ANDROID_KEY_PROPERTIES`; no workflow uses them yet. Losing the release key means the app can
+never be updated in the store under the same name, so keep a second copy in a safe place.
+
+## How we work
+
+- Phase 0 is one branch and one pull request. From phase 1 on: **one branch and one pull request per task** of `docs/PLAN.md`.
+- A second person reviews every pull request.
+- **Nothing is merged before CI is green.**
+- A task is finished when its "Done when" check passes. The result goes into `docs/PROGRESS.md`.
+- Secrets live only in `.env` and in CI secrets.

@@ -1,0 +1,1656 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://edrak.example/contracts/v1",
+  "title": "EDRAK contracts v1.2 (pass one, 2026-12-04)",
+  "description": "The machine-checkable handoffs of EDRAK version 1. Each $defs entry is one handoff of the design (I1-I11 in final_handbooks/EDRAK_DESIGN.md section 3). The reference implementation tools/edrak_floor.py builds every object below for every golden event and validates it against this file. A change to a definition lists its consumers in the design and bumps the version.",
+  "$defs": {
+    "level": {
+      "enum": [
+        "SAFE",
+        "CAUTION",
+        "WARN",
+        "HELP_NOW"
+      ]
+    },
+    "action": {
+      "description": "The nine risky actions (label guide L1).",
+      "enum": [
+        "TRANSFER_VALUE",
+        "DISCLOSE_SECRET",
+        "GRANT_ACCESS",
+        "OPEN_OR_EXECUTE",
+        "CHANGE_SECURITY_SETTING",
+        "BYPASS_VERIFICATION",
+        "MOVE_CHANNEL",
+        "RECEIVE_OR_FORWARD_FUNDS",
+        "SEND_MEDIA"
+      ]
+    },
+    "stance": {
+      "enum": [
+        "actual",
+        "quoted",
+        "negated",
+        "hypothetical",
+        "safety_advice"
+      ]
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "done",
+        "dropped"
+      ]
+    },
+    "core_tactic": {
+      "enum": [
+        "AUTHORITY_IMPERSONATION",
+        "URGENCY_SCARCITY",
+        "FEAR_INTIMIDATION",
+        "PHANTOM_RICHES",
+        "ISOLATION_SECRECY",
+        "ANTI_VERIFICATION"
+      ]
+    },
+    "object_type": {
+      "description": "What the request is for (label guide L3). The secret types equal the mask types, so one list serves masking, HELP NOW and the reason text.",
+      "enum": [
+        "MONEY",
+        "OTP",
+        "PIN",
+        "PASSWORD",
+        "CARD",
+        "ACCOUNT_LOGIN",
+        "ACCESS_ID",
+        "REMOTE_ACCESS",
+        "APP",
+        "LINK",
+        "NATIONAL_ID",
+        "PHOTOS",
+        "IBAN",
+        "CHANNEL",
+        "SETTING",
+        "VERIFICATION",
+        "OTHER"
+      ]
+    },
+    "means": {
+      "description": "Money actions only (label guide L8).",
+      "enum": [
+        "REMOTE",
+        "IN_PERSON"
+      ]
+    },
+    "mask_type": {
+      "enum": [
+        "OTP",
+        "CARD",
+        "PIN",
+        "PASSWORD",
+        "ACCESS_ID",
+        "NATIONAL_ID",
+        "PHONE",
+        "IBAN",
+        "EMAIL",
+        "PROVISIONAL"
+      ],
+      "description": "PROVISIONAL masks a run of digits at the end of a speech segment until the next segment shows whether it is part of a secret (design 9.2); a card revision may then give it a secret type."
+    },
+    "channel": {
+      "description": "call_audio is a window of call audio with no recognised speech (used by tests and monitoring).",
+      "enum": [
+        "chat",
+        "voice_note",
+        "call_segment",
+        "call_audio",
+        "call_started",
+        "call_ended"
+      ]
+    },
+    "role": {
+      "description": "Relative to the protected viewer of the card: U = the viewer, O = the other party.",
+      "enum": [
+        "U",
+        "O"
+      ]
+    },
+    "prob": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "block_state": {
+      "enum": [
+        "present",
+        "absent",
+        "pending",
+        "not_checked"
+      ]
+    },
+    "link_risk": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "conversation_label": {
+      "enum": [
+        "scam",
+        "legitimate",
+        "marketing"
+      ]
+    },
+    "family": {
+      "description": "English scam families for version 1 (label guide L9).",
+      "enum": [
+        "BANK_IMPERSONATION",
+        "GOVERNMENT_IMPERSONATION",
+        "RETAIL_IMPERSONATION",
+        "DELIVERY_FEE",
+        "TECH_SUPPORT_REMOTE",
+        "FAMILY_EMERGENCY",
+        "ACCOUNT_TAKEOVER_CODE",
+        "INVESTMENT_CRYPTO",
+        "ROMANCE",
+        "JOB_MULE",
+        "ADVANCE_FEE",
+        "MARKETPLACE_SHOPPING",
+        "OTHER_SCAM"
+      ]
+    },
+    "event": {
+      "description": "I1. What the app or the call listener hands to capture. It holds raw content, lives only in memory on the server and is never stored (design A14).",
+      "type": "object",
+      "required": [
+        "schema",
+        "event_id",
+        "conversation_id",
+        "seq",
+        "channel",
+        "sender_account",
+        "recipient_account",
+        "occurred_at",
+        "received_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "edrak.event/1"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "conversation_id": {
+          "type": "string",
+          "description": "One conversation = one pair of accounts, across chat and calls (A5.4)."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Arrival order on the server; cards are processed in this order and never re-ordered."
+        },
+        "channel": {
+          "$ref": "#/$defs/channel"
+        },
+        "sender_account": {
+          "type": "string"
+        },
+        "recipient_account": {
+          "type": "string"
+        },
+        "call_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "occurred_at": {
+          "type": "number",
+          "description": "When it happened (for speech: the end of the segment), seconds."
+        },
+        "received_at": {
+          "type": "number"
+        },
+        "segment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start_s",
+            "end_s"
+          ],
+          "properties": {
+            "start_s": {
+              "type": "number"
+            },
+            "end_s": {
+              "type": "number"
+            }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "Raw typed text. Masked by the card builder before anything is stored."
+            },
+            "audio_ref": {
+              "type": "string",
+              "description": "Reference to an in-memory audio buffer; never a stored file."
+            },
+            "duration_s": {
+              "type": "number"
+            }
+          }
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Set by the phone; the server drops duplicates by it. Acknowledgments are transport messages, outside these contracts (design 9.1)."
+        },
+        "note_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Voice notes: the note this segment belongs to (design 9.1)."
+        },
+        "part": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Voice notes: segment number within the note."
+        }
+      }
+    },
+    "card": {
+      "description": "I5. The Observation Card: one per event and per protected viewer. Modules write facts, never verdicts (D-055). Built from masked content only.",
+      "type": "object",
+      "required": [
+        "schema",
+        "card_id",
+        "conversation_id",
+        "viewer_account",
+        "seq",
+        "revision",
+        "channel",
+        "sender_role",
+        "occurred_at",
+        "available_at",
+        "text",
+        "masks",
+        "speech",
+        "links",
+        "contact",
+        "checks",
+        "block_status",
+        "provenance",
+        "trust"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "edrak.card/1"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "conversation_id": {
+          "type": "string"
+        },
+        "viewer_account": {
+          "type": "string",
+          "description": "Each party gets its own copy, state, slots and warnings (A0.7). The other party never sees them."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 for the first version; +1 each time a module revises it (late lookup, reviewer recogniser). The model re-reads; a shown warning is never deleted (A5.3)."
+        },
+        "channel": {
+          "$ref": "#/$defs/channel"
+        },
+        "sender_role": {
+          "$ref": "#/$defs/role"
+        },
+        "call_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "occurred_at": {
+          "type": "number"
+        },
+        "available_at": {
+          "type": "number",
+          "description": "When this revision was built. Replays and evaluation use it to stop the model seeing the future."
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "masked",
+            "language",
+            "source"
+          ],
+          "properties": {
+            "masked": {
+              "type": "string",
+              "description": "Text with private values replaced by <TYPE_n> and links by <URL_n>."
+            },
+            "language": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tag",
+                "supported"
+              ],
+              "properties": {
+                "tag": {
+                  "type": "string",
+                  "description": "en, mixed, arz-Arab, arz-Latn, ... Messages of fewer than three words are tagged en (too short to identify; design 9.3)."
+                },
+                "supported": {
+                  "type": "boolean",
+                  "description": "true for en and mixed; the model does not read other languages in version 1 (P15)."
+                }
+              }
+            },
+            "source": {
+              "enum": [
+                "typed",
+                "asr",
+                "none"
+              ]
+            }
+          }
+        },
+        "masks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "placeholder",
+              "type",
+              "field"
+            ],
+            "properties": {
+              "placeholder": {
+                "type": "string",
+                "pattern": "^<[A-Z_]+_[0-9]+>$"
+              },
+              "type": {
+                "$ref": "#/$defs/mask_type"
+              },
+              "field": {
+                "enum": [
+                  "text",
+                  "words",
+                  "link"
+                ]
+              }
+            }
+          }
+        },
+        "speech": {
+          "description": "Present for voice notes, call segments and call audio windows; null otherwise.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "segment",
+                "words",
+                "mean_conf",
+                "speech_ratio",
+                "recogniser",
+                "reviewed"
+              ],
+              "properties": {
+                "segment": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start_s",
+                    "end_s"
+                  ],
+                  "properties": {
+                    "start_s": {
+                      "type": "number"
+                    },
+                    "end_s": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "words": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "w",
+                      "start_s",
+                      "end_s",
+                      "conf"
+                    ],
+                    "properties": {
+                      "w": {
+                        "type": "string"
+                      },
+                      "start_s": {
+                        "type": "number"
+                      },
+                      "end_s": {
+                        "type": "number"
+                      },
+                      "conf": {
+                        "$ref": "#/$defs/prob"
+                      }
+                    }
+                  }
+                },
+                "mean_conf": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/prob"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "speech_ratio": {
+                  "$ref": "#/$defs/prob"
+                },
+                "recogniser": {
+                  "type": "string"
+                },
+                "reviewed": {
+                  "type": "boolean",
+                  "description": "true after the background reviewer (stretch of H5) revised the words."
+                }
+              }
+            }
+          ]
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "host",
+              "registered_domain",
+              "has_token",
+              "lookalike_of",
+              "domain_age_days",
+              "reputation",
+              "lexical_risk",
+              "risk",
+              "fetched",
+              "redirects_followed",
+              "lookups"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^URL_[0-9]+$"
+              },
+              "registered_domain": {
+                "type": "string",
+                "description": "By the Public Suffix List (an offline copy), e.g. bank.com.eg, not com.eg."
+              },
+              "has_token": {
+                "type": "boolean",
+                "description": "The URL carries a session, reset or reference token: never fetched, token masked."
+              },
+              "lookalike_of": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Protected brand domain it imitates (edit distance, homoglyphs, brand + extra words)."
+              },
+              "domain_age_days": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reputation": {
+                "enum": [
+                  "listed",
+                  "not_listed",
+                  "unknown"
+                ]
+              },
+              "lexical_risk": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/prob"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "risk": {
+                "$ref": "#/$defs/link_risk",
+                "description": "Policy rule P2: high = listed, or a lookalike younger than 30 days; medium = a lookalike, a domain younger than 30 days, or a known URL shortener; low otherwise."
+              },
+              "fetched": {
+                "const": false,
+                "description": "Version 1 never fetches or previews a link (P17)."
+              },
+              "redirects_followed": {
+                "const": false
+              },
+              "lookups": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "domain_age",
+                  "reputation"
+                ],
+                "properties": {
+                  "domain_age": {
+                    "enum": [
+                      "done",
+                      "pending",
+                      "failed"
+                    ]
+                  },
+                  "reputation": {
+                    "enum": [
+                      "done",
+                      "pending",
+                      "failed"
+                    ]
+                  }
+                }
+              },
+              "host": {
+                "type": "string",
+                "description": "Full host name; shared hosts (sites.google.com, *.vercel.app, ...) are judged by the page, not the domain (P2)."
+              }
+            }
+          }
+        },
+        "contact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "new_contact",
+            "in_contacts",
+            "history_days",
+            "verified_business",
+            "official_domains",
+            "display_name_claims_brand",
+            "name_matches_saved_contact"
+          ],
+          "properties": {
+            "new_contact": {
+              "type": "boolean"
+            },
+            "in_contacts": {
+              "type": "boolean"
+            },
+            "history_days": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Days since the first message between the two accounts."
+            },
+            "verified_business": {
+              "type": "boolean",
+              "description": "Set by the EDRAK team for pilot business accounts (A4.9 floor)."
+            },
+            "official_domains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "display_name_claims_brand": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Protected brand named in the display name of an unverified account."
+            },
+            "name_matches_saved_contact": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A new account whose name matches one of the viewer's saved contacts (P14)."
+            }
+          }
+        },
+        "checks": {
+          "description": "Deterministic cross-checks the builder can make without the model (X4). Checks that need meaning run after the model, in the policy.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "brand_vs_link"
+          ],
+          "properties": {
+            "brand_vs_link": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "brand",
+                  "link_ref",
+                  "consistent"
+                ],
+                "properties": {
+                  "brand": {
+                    "type": "string"
+                  },
+                  "link_ref": {
+                    "type": "string"
+                  },
+                  "consistent": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "block_status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "speech",
+            "links",
+            "contact"
+          ],
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/block_state"
+            },
+            "speech": {
+              "$ref": "#/$defs/block_state"
+            },
+            "links": {
+              "$ref": "#/$defs/block_state"
+            },
+            "contact": {
+              "$ref": "#/$defs/block_state"
+            }
+          }
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "module",
+              "version",
+              "latency_ms"
+            ],
+            "properties": {
+              "module": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "latency_ms": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "trust": {
+          "const": "UNTRUSTED",
+          "description": "Nothing the sender wrote or said is ever treated as an instruction."
+        },
+        "note_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Voice notes: the note this card belongs to."
+        },
+        "part": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "s1_output": {
+      "description": "I6. What EDRAK-S1 reports for one card revision: asks, non-actual mentions and status updates kept apart, plus tactics and marketing. Probabilities, never generated text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "card_id",
+        "revision",
+        "read",
+        "asks",
+        "mentions",
+        "updates",
+        "tactics",
+        "marketing",
+        "model",
+        "latency_ms"
+      ],
+      "properties": {
+        "schema": {
+          "const": "edrak.s1_output/2"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "read": {
+          "type": "boolean",
+          "description": "false when there is nothing the model can read (unsupported language, no speech, call start or end)."
+        },
+        "tactics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "AUTHORITY_IMPERSONATION",
+            "URGENCY_SCARCITY",
+            "FEAR_INTIMIDATION",
+            "PHANTOM_RICHES",
+            "ISOLATION_SECRECY",
+            "ANTI_VERIFICATION"
+          ],
+          "properties": {
+            "AUTHORITY_IMPERSONATION": {
+              "$ref": "#/$defs/prob"
+            },
+            "URGENCY_SCARCITY": {
+              "$ref": "#/$defs/prob"
+            },
+            "FEAR_INTIMIDATION": {
+              "$ref": "#/$defs/prob"
+            },
+            "PHANTOM_RICHES": {
+              "$ref": "#/$defs/prob"
+            },
+            "ISOLATION_SECRECY": {
+              "$ref": "#/$defs/prob"
+            },
+            "ANTI_VERIFICATION": {
+              "$ref": "#/$defs/prob"
+            }
+          }
+        },
+        "marketing": {
+          "$ref": "#/$defs/prob"
+        },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "latency_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "asks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ask"
+          }
+        },
+        "mentions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonactual_mention"
+          }
+        },
+        "updates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/update"
+          }
+        }
+      }
+    },
+    "slot": {
+      "description": "Tracker state for one request (the floor tracker is code over the model's mentions; A6.5, P12, P19).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slot_id",
+        "action",
+        "object_type",
+        "means",
+        "opened_by",
+        "opened_card",
+        "last_card",
+        "last_ask_at",
+        "status",
+        "reask_count",
+        "level",
+        "max_level",
+        "status_at"
+      ],
+      "properties": {
+        "slot_id": {
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "object_type": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/object_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "means": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/means"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "opened_by": {
+          "$ref": "#/$defs/role"
+        },
+        "opened_card": {
+          "type": "string"
+        },
+        "last_card": {
+          "type": "string"
+        },
+        "last_ask_at": {
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "reask_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "level": {
+          "$ref": "#/$defs/level",
+          "description": "This slot's level after the current card."
+        },
+        "max_level": {
+          "$ref": "#/$defs/level",
+          "description": "Highest level this slot reached while pending; HELP NOW needs WARN here (P10)."
+        },
+        "status_at": {
+          "type": "number",
+          "description": "When the status last changed; HELP NOW and the CAUTION of a withdrawn request are shown for 48 h after it (P24)."
+        }
+      }
+    },
+    "decision": {
+      "description": "I7. What the policy sends to the viewer's phone. The app renders the reason and help from templates; no language model writes user-facing text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "card_id",
+        "revision",
+        "viewer_account",
+        "level",
+        "checked",
+        "slots",
+        "reason",
+        "help",
+        "ui",
+        "rules",
+        "history_kept"
+      ],
+      "properties": {
+        "schema": {
+          "const": "edrak.decision/1"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "viewer_account": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "false shows a 'not checked' mark instead of a level that looks like a checked SAFE."
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot_id",
+              "action",
+              "object_type",
+              "status",
+              "level"
+            ],
+            "properties": {
+              "slot_id": {
+                "type": "string"
+              },
+              "action": {
+                "$ref": "#/$defs/action"
+              },
+              "object_type": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/object_type"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "$ref": "#/$defs/status"
+              },
+              "level": {
+                "$ref": "#/$defs/level"
+              }
+            }
+          }
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "template",
+                "facts"
+              ],
+              "properties": {
+                "template": {
+                  "type": "string"
+                },
+                "facts": {
+                  "type": "object"
+                }
+              }
+            }
+          ]
+        },
+        "help": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "template",
+                "items"
+              ],
+              "properties": {
+                "template": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "description": "Done requests (or handed-over values), most urgent first (design 9.6); the phone shows the first two.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "object_type"
+                    ],
+                    "properties": {
+                      "action": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/$defs/action"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "object_type": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/$defs/object_type"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "ui": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sound",
+            "vibrate",
+            "full_screen",
+            "protection_notice",
+            "badges",
+            "show_to_other_party"
+          ],
+          "properties": {
+            "sound": {
+              "type": "boolean"
+            },
+            "vibrate": {
+              "type": "boolean"
+            },
+            "full_screen": {
+              "type": "boolean",
+              "description": "Calls only: full-screen card with 'End call' and 'Call the official number'."
+            },
+            "protection_notice": {
+              "type": "boolean",
+              "description": "Shown to both parties when a call starts (SEC-03)."
+            },
+            "badges": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "unverified_brand_claim",
+                  "name_matches_saved_contact",
+                  "not_checked_language"
+                ]
+              }
+            },
+            "show_to_other_party": {
+              "const": false
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^P[0-9]+[a-z]?$"
+          },
+          "description": "Policy rules that fired, for the reason, the logs and the audit."
+        },
+        "history_kept": {
+          "const": true,
+          "description": "A warning once shown stays in the history; later cards change only the current level."
+        }
+      }
+    },
+    "feedback": {
+      "description": "I8. A user reaction. Quarantined: never a training label by itself (D-058).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "viewer_account",
+        "card_id",
+        "slot_id",
+        "kind",
+        "at",
+        "quarantined"
+      ],
+      "properties": {
+        "schema": {
+          "const": "edrak.feedback/1"
+        },
+        "viewer_account": {
+          "type": "string"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "slot_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "dismiss",
+            "report_missed_scam",
+            "mark_false_alarm",
+            "already_did_it",
+            "block_contact",
+            "displayed"
+          ],
+          "description": "already_did_it marks the request done and is the app-side evidence for 'done' (A0.6). displayed is the phone's time stamp when a warning appears, used for the P18 clock and NFR-01; it carries no judgement."
+        },
+        "at": {
+          "type": "number"
+        },
+        "quarantined": {
+          "const": true
+        }
+      }
+    },
+    "release": {
+      "description": "I9. One release of everything that changes together, so a rollback restores all of it (A9.3). Conversation state (slots) is user data, not part of a release; a rollback keeps it, and its schema version is checked on load.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "release_id",
+        "created_at",
+        "parent_release",
+        "components",
+        "guardian",
+        "active"
+      ],
+      "properties": {
+        "schema": {
+          "const": "edrak.release/1"
+        },
+        "release_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "parent_release": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "components": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "s1_model",
+            "tokenizer",
+            "thresholds",
+            "rule_pack",
+            "memory_snapshot",
+            "recogniser",
+            "masking_rules",
+            "url_model"
+          ],
+          "properties": {
+            "s1_model": {
+              "type": "string"
+            },
+            "thresholds": {
+              "type": "string"
+            },
+            "rule_pack": {
+              "type": "string"
+            },
+            "memory_snapshot": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "recogniser": {
+              "type": "string"
+            },
+            "masking_rules": {
+              "type": "string"
+            },
+            "tokenizer": {
+              "type": "string"
+            },
+            "url_model": {
+              "type": "string"
+            }
+          }
+        },
+        "guardian": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "checks"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "pass",
+                "fail",
+                "pending"
+              ]
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "value",
+                  "limit",
+                  "pass"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "limit": {
+                    "type": "number"
+                  },
+                  "pass": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "rolled_back_to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "labelled_request": {
+      "oneOf": [
+        {
+          "description": "A new mention (label guide L1-L3, L8).",
+          "type": "object",
+          "required": [
+            "id",
+            "action",
+            "stance"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "action": {
+              "$ref": "#/$defs/action"
+            },
+            "stance": {
+              "$ref": "#/$defs/stance"
+            },
+            "status": {
+              "$ref": "#/$defs/status"
+            },
+            "object_type": {
+              "$ref": "#/$defs/object_type"
+            },
+            "means": {
+              "$ref": "#/$defs/means"
+            },
+            "object": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "description": "An update of an earlier actual request (L2, L6, L10).",
+          "type": "object",
+          "required": [
+            "id",
+            "status"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "$ref": "#/$defs/status"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "labelled_conversation": {
+      "description": "I10. The format of every labelled conversation (gold, dev, guard and locked test), the same shape as the golden fixtures. Fixture-only fields (answer, gloss, assets) are allowed and ignored by training.",
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "setup",
+        "events"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "conversation",
+            "family"
+          ],
+          "properties": {
+            "conversation": {
+              "$ref": "#/$defs/conversation_label"
+            },
+            "family": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "name",
+            "licence"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "licence": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "split": {
+              "enum": [
+                "train",
+                "dev",
+                "guard",
+                "locked_test"
+              ]
+            }
+          }
+        },
+        "setup": {
+          "type": "object",
+          "required": [
+            "O"
+          ]
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "seq",
+              "t_s",
+              "from",
+              "channel",
+              "text",
+              "labels"
+            ],
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "t_s": {
+                "type": "number"
+              },
+              "from": {
+                "$ref": "#/$defs/role"
+              },
+              "channel": {
+                "$ref": "#/$defs/channel"
+              },
+              "text": {
+                "type": "string"
+              },
+              "labels": {
+                "type": "object",
+                "required": [
+                  "requests",
+                  "tactics"
+                ],
+                "properties": {
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/labelled_request"
+                    }
+                  },
+                  "tactics": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/core_tactic"
+                    }
+                  },
+                  "aux_tactics": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "LIKING",
+                        "PRETEXT_TRUST",
+                        "RECIPROCITY",
+                        "CONSISTENCY",
+                        "SOCIAL_PROOF"
+                      ]
+                    }
+                  },
+                  "spam": {
+                    "type": "boolean",
+                    "description": "true when the sender's message is marketing (label guide L9)."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "mask": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "$ref": "#/$defs/mask_type"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "description": "Private values visible in the text (label guide section 10); the masking test's expected output."
+              },
+              "revision_of": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Fixtures: this entry is a revision of an earlier event's card (a late lookup)."
+              },
+              "asr_conf": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "ask": {
+      "description": "A request the other party makes now (stance actual): one per action and object, so two requests in one message are two asks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "object_type",
+        "means",
+        "p"
+      ],
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "object_type": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/object_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "means": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/means"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p": {
+          "$ref": "#/$defs/prob"
+        }
+      }
+    },
+    "nonactual_mention": {
+      "description": "A mention that is not an ask: quoted, negated, hypothetical or safety advice. It never opens a request; it gates P21 and explains false alarms.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "stance",
+        "p"
+      ],
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "stance": {
+          "enum": [
+            "quoted",
+            "negated",
+            "hypothetical",
+            "safety_advice"
+          ]
+        },
+        "p": {
+          "$ref": "#/$defs/prob"
+        }
+      }
+    },
+    "update": {
+      "description": "A change to an earlier request: done, dropped (by the asker only), or still pending (a refusal or a question). The model reads the open requests as part of its input (design A6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "object_type",
+        "status",
+        "p"
+      ],
+      "properties": {
+        "action": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null when the words do not say which request (design 9.5)."
+        },
+        "object_type": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/object_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "p": {
+          "$ref": "#/$defs/prob"
+        }
+      }
+    }
+  }
+}
