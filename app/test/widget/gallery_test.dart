@@ -52,5 +52,13 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(GalleryScreen), findsOneWidget);
     expect(find.text(gallerySections.first.name), findsOneWidget);
+    // Down to the end, so that every part is built with its movements.
+    await tester.scrollUntilVisible(
+      find.text(gallerySections.last.items.last.name),
+      600,
+      maxScrolls: 200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

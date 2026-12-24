@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../texts.dart';
+import 'tokens.dart';
+
 /// The icons of the approved screens, copied from `design/ui_handoff/html`.
 /// All are drawn on a 24 x 24 grid.
 enum EdrakIcons {
@@ -121,4 +124,43 @@ class EdrakIcon extends StatelessWidget {
     semanticsLabel: label,
     excludeFromSemantics: label == null,
   );
+}
+
+/// The white seal beside a name. Only for people whose name was checked.
+class EdrakSeal extends StatelessWidget {
+  const EdrakSeal({this.size = 16, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: Texts.verified,
+    child: CustomPaint(size: Size.square(size), painter: const _Seal()),
+  );
+}
+
+class _Seal extends CustomPainter {
+  const _Seal();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..scale(size.width / 24)
+      ..drawCircle(const Offset(12, 12), 9, Paint()..color = EdrakColours.seal)
+      ..drawPath(
+        Path()
+          ..moveTo(8, 12.3)
+          ..lineTo(10.7, 15)
+          ..lineTo(16.2, 9.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = EdrakColours.sealInk,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Seal old) => false;
 }

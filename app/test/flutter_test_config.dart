@@ -21,7 +21,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       platformGoldensConfig: PlatformGoldensConfig(
         enabled: Platform.isLinux,
         platforms: {HostPlatform.linux},
-        filePathResolver: (name, _) => 'goldens/$name.png',
+        filePathResolver: (name, _) => 'pictures/$name.png',
       ),
       ciGoldensConfig: const CiGoldensConfig(enabled: false),
     ),

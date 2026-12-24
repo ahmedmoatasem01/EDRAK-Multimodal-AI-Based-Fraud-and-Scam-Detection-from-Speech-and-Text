@@ -52,6 +52,15 @@ final baseSections = [
     _icon(EdrakIcons.pause, 16, null, 0, 0, _ink, _soft),
     _icon(EdrakIcons.send, 20, '03b_chat_hold_to_send', 355, 798, _black, _ink),
     _icon(EdrakIcons.flag, 18, '07_shield', 139, 596, _ink, _black),
+    GalleryItem(
+      'verified',
+      (_) => const SizedBox.square(
+        dimension: 40,
+        child: Center(child: EdrakSeal()),
+      ),
+      width: 40,
+      approved: const Approved('02_chats', 181, 515, 40, 40),
+    ),
   ]),
 ];
 
