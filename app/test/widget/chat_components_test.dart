@@ -6,6 +6,7 @@ import 'package:edrak/design/widgets/chat_box.dart';
 import 'package:edrak/design/widgets/hold_button.dart';
 import 'package:edrak/design/widgets/listening_bars.dart';
 import 'package:edrak/design/widgets/marked_text.dart';
+import 'package:edrak/design/widgets/ring.dart';
 import 'package:edrak/design/widgets/voice_bubble.dart';
 import 'package:edrak/design/widgets/warning_card.dart';
 import 'package:flutter_test/flutter_test.dart';

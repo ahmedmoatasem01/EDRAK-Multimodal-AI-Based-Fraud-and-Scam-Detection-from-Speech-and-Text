@@ -18,6 +18,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 1.2 | Finished | 25 icons, the logo, the wallpaper and the app icon stand beside their approved pictures in the comparison sheet and look the same. Three icons are in no picture and wait for the approval at 1.6 with the gallery | 2026-12-25 |
 | 1.3 | Built. The picture tests wait for their first run on Linux | 9 components with 33 states. Those with an approved picture look the same beside it. 246 tests pass on Windows: every state fits at 100 % and 200 % text, every tap area is at least 48 x 48, keyboard and screen reader work | 2026-12-25 |
 | 1.4 | Built. The picture tests wait for their first run on Linux | 9 components with 30 states. Those with an approved picture look the same beside it. The tests also check: the hold button sends only after 1.5 seconds and never after a tap, a short hold or a finger that slides away; the ring opens twice; own and Arabic messages | 2026-12-25 |
+| 1.5 | Built. Two checks are open: the first run of the picture tests on Linux, and "no visible bands" on a real phone | Footer and dock look the same beside their pictures. The light of the call differs from the pictures by 1 to 2 of 255 (middle value), and neighbouring points never differ by more than 1, so there are no hard steps on the computer | 2026-12-25 |
 
 ## Waiting for the team
 

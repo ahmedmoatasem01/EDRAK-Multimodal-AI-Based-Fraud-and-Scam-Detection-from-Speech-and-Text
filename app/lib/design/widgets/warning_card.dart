@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 
 import '../../texts.dart';
@@ -10,6 +8,7 @@ import '../typography.dart';
 import 'enter.dart';
 import 'pill_button.dart';
 import 'press.dart';
+import 'ring.dart';
 
 /// The orange card. In a chat it grows from the message below the last one, in
 /// a call it comes from the top.
@@ -175,75 +174,5 @@ class _Words extends StatelessWidget {
       // The place of the cross.
       const SizedBox(width: 36),
     ],
-  );
-}
-
-/// A ring that opens around a round part twice, and then stands still. With
-/// less motion it does not show.
-class EdrakRing extends StatefulWidget {
-  const EdrakRing({
-    required this.colour,
-    required this.child,
-    this.spread = 14,
-    super.key,
-  });
-
-  final Color colour;
-  final double spread;
-  final Widget child;
-
-  @override
-  State<EdrakRing> createState() => _EdrakRingState();
-}
-
-class _EdrakRingState extends State<EdrakRing>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: EdrakMotions.warningRing.duration,
-  );
-  Timer? _wait;
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started || reduceMotionOf(context)) return;
-    _started = true;
-    // After the card has come in.
-    _wait = Timer(EdrakMotions.cardIn.duration, () {
-      unawaited(_controller.repeat(count: EdrakMotions.warningRingTimes));
-    });
-  }
-
-  @override
-  void dispose() {
-    _wait?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    child: widget.child,
-    builder: (context, child) {
-      final value = EdrakMotions.warningRing.curve.transform(_controller.value);
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            if (_controller.isAnimating)
-              BoxShadow(
-                color: widget.colour.withValues(
-                  alpha: widget.colour.a * (1 - value),
-                ),
-                spreadRadius: widget.spread * value,
-              ),
-          ],
-        ),
-        child: child,
-      );
-    },
   );
 }
