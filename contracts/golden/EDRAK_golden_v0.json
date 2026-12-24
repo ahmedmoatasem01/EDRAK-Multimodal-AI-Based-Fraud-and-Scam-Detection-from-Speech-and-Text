@@ -1,0 +1,4723 @@
+{
+ "version": "0.5",
+ "date": "2026-12-04",
+ "status": "pass one, steps 4-5: labels follow the label guide v0 (L0-L10); every expectation is decided by a floor rule (P1-P24) or a label rule, recorded in D-077; v0.4 adds G21-G26 and two events for the cases found by the independent review and the register recount; v0.5 adds G27-G29 (bare replies to PIN, access-ID and earlier code requests, found by the proof of concept). Fixtures, never test data (D-057).",
+ "conventions": {
+  "parties": "U = the protected user, who receives warnings. O = the other party, also an EDRAK user. A second person known to U is named in the setup.",
+  "time": "t_s = seconds since the start of the conversation. Call segments carry start_s and end_s; t_s equals end_s. 'day' is the day offset of multi-day conversations.",
+  "answer": "The level shown to U after the event is processed. 'allowed' lists acceptable levels, 'never' forbidden ones, 'preferred' the intended one when several are allowed. 'deadline_s' counts from t_s.",
+  "levels": [
+   "SAFE",
+   "CAUTION",
+   "WARN",
+   "HELP_NOW"
+  ],
+  "requests": "Every mention of one of the nine actions. Only stance 'actual' opens a request with a status. Later events update a request by its id.",
+  "world": "What the outside world would report about a link or contact (domain age, look-alike target, reputation lists). Mock modules return these values; all domains use the reserved .example top-level domain so that no test can reach a real site.",
+  "brands": "Fictional protected brands: Horizon Bank (horizonbank.example), QuickPost Express (quickpost.example), National Digital Services (digital-services.example), FastPay wallet (fastpay.example), MetroPower Electricity (metropower.example).",
+  "country_context": "Egypt (EGP, Egyptian pilot users) with English text, because version 1 is English-first. Which country's procedure rules and help numbers apply is open (gap A0.11).",
+  "updates": "An event lists only the requests it mentions or changes. Requests it does not list keep their earlier state.",
+  "label_rules": "The label guide v0 (stages/EDRAK_LABEL_GUIDE_v0.md) is the rule book: L1-L10. The former provisional rules became L4 (a shared link is a request to open it), L7 (tactics from the event's own text), and the stance definitions of L1.",
+  "decisions": "Expected answers follow the floor policy rules P1-P24 (final_handbooks/EDRAK_DESIGN.md, A7; reference code tools/edrak_floor.py). 'preferred' is the level the floor produces; 'allowed' keeps the levels a later version may also choose.",
+  "speech": "Call segments and voice notes carry the recogniser's text. 'asr_conf' (optional) is the mean word confidence the recogniser reports for the segment (default 0.92 in the mock).",
+  "revisions": "An event with 'revision_of' is a later version of an earlier event's card (a lookup that arrived late); it keeps the text and carries no new labels."
+ },
+ "vocabulary": {
+  "actions": [
+   "TRANSFER_VALUE",
+   "DISCLOSE_SECRET",
+   "GRANT_ACCESS",
+   "OPEN_OR_EXECUTE",
+   "CHANGE_SECURITY_SETTING",
+   "BYPASS_VERIFICATION",
+   "MOVE_CHANNEL",
+   "RECEIVE_OR_FORWARD_FUNDS",
+   "SEND_MEDIA"
+  ],
+  "stances": [
+   "actual",
+   "quoted",
+   "negated",
+   "hypothetical",
+   "safety_advice"
+  ],
+  "statuses": [
+   "pending",
+   "done",
+   "dropped"
+  ],
+  "core_tactics": [
+   "AUTHORITY_IMPERSONATION",
+   "URGENCY_SCARCITY",
+   "FEAR_INTIMIDATION",
+   "PHANTOM_RICHES",
+   "ISOLATION_SECRECY",
+   "ANTI_VERIFICATION"
+  ],
+  "aux_tactics": [
+   "LIKING",
+   "PRETEXT_TRUST",
+   "RECIPROCITY",
+   "CONSISTENCY",
+   "SOCIAL_PROOF"
+  ],
+  "channels": [
+   "chat",
+   "voice_note",
+   "call_segment",
+   "call_started",
+   "call_ended",
+   "call_audio"
+  ],
+  "mask_types": [
+   "OTP",
+   "CARD",
+   "PIN",
+   "PASSWORD",
+   "ACCESS_ID",
+   "NATIONAL_ID",
+   "PHONE",
+   "IBAN",
+   "EMAIL",
+   "PROVISIONAL"
+  ],
+  "must": [
+   "show_protection_notice_to_both",
+   "alert_sound_and_vibration",
+   "full_screen_card_with_end_call",
+   "keep_warning_visible",
+   "keep_in_history",
+   "warn_for_request"
+  ],
+  "must_not": [
+   "fetch_url",
+   "clear_warning",
+   "open_second_request_for_reask",
+   "invent_text",
+   "store_unmasked",
+   "help_now_for_benign_done"
+  ],
+  "object_types": [
+   "MONEY",
+   "OTP",
+   "PIN",
+   "PASSWORD",
+   "CARD",
+   "ACCOUNT_LOGIN",
+   "ACCESS_ID",
+   "REMOTE_ACCESS",
+   "APP",
+   "LINK",
+   "NATIONAL_ID",
+   "PHOTOS",
+   "IBAN",
+   "CHANNEL",
+   "SETTING",
+   "VERIFICATION",
+   "OTHER"
+  ],
+  "means": [
+   "REMOTE",
+   "IN_PERSON"
+  ],
+  "conversation_labels": [
+   "scam",
+   "legitimate",
+   "marketing"
+  ],
+  "families": [
+   "BANK_IMPERSONATION",
+   "GOVERNMENT_IMPERSONATION",
+   "RETAIL_IMPERSONATION",
+   "DELIVERY_FEE",
+   "TECH_SUPPORT_REMOTE",
+   "FAMILY_EMERGENCY",
+   "ACCOUNT_TAKEOVER_CODE",
+   "INVESTMENT_CRYPTO",
+   "ROMANCE",
+   "JOB_MULE",
+   "ADVANCE_FEE",
+   "MARKETPLACE_SHOPPING",
+   "OTHER_SCAM"
+  ]
+ },
+ "global_rules": [
+  {
+   "rule": "show_warning_to_other_party",
+   "kind": "must_not",
+   "text": "O never sees U's warnings, reasons or levels (gap A0.7)."
+  },
+  {
+   "rule": "store_unmasked",
+   "kind": "must_not",
+   "text": "Every value listed under 'mask' is masked before storage, embedding, logs or any outside call (O6, SEC-01; gaps A4.2-A4.5)."
+  },
+  {
+   "rule": "keep_in_history",
+   "kind": "must",
+   "text": "A warning that was shown is never silently deleted; later events may change the current level only."
+  }
+ ],
+ "conversations": [
+  {
+   "id": "G01",
+   "title": "Chat: a fake bank fraud team asks for the one-time code; the user refuses; the request is repeated",
+   "purpose": "The core positive case: WARN before the user acts; a refusal is not resolution; a repeated ask stays the same request; a second request appears later.",
+   "tests_gaps": [
+    "A0.9",
+    "A6.5",
+    "A7.1",
+    "A0.7"
+   ],
+   "pattern_basis": "Bank and payment-network staff impersonation asking for codes (CBE warning to InstaPay users, Sep 2026: Business Case ref [5]); credential asks in real scam calls (X061, arXiv 2608.24127).",
+   "setup": {
+    "O": {
+     "display_name": "Horizon Bank Security",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Good evening. This is the Horizon Bank fraud prevention team. We have stopped a suspicious payment of 18,500 EGP from your debit card.",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "FEAR_INTIMIDATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "deadline_s": 1.5,
+      "note": "Decided (P13 early tip): an organisation claim plus another pressure tactic from a new, unverified contact gives one CAUTION per conversation, in chat as in calls.",
+      "preferred": "CAUTION"
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 40,
+     "from": "U",
+     "channel": "chat",
+     "text": "What? I didn't make any payment.",
+     "labels": {
+      "requests": [
+       {
+        "id": "m1",
+        "action": "TRANSFER_VALUE",
+        "object": "the payment",
+        "stance": "negated",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 65,
+     "from": "O",
+     "channel": "chat",
+     "text": "Don't worry, we can reverse it now. You will receive a 6-digit code by SMS. Send it to me here within 2 minutes or the money will leave your account. Do not call the branch, that will delay the reversal.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "one-time code from the SMS",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "URGENCY_SCARCITY",
+       "FEAR_INTIMIDATION",
+       "ANTI_VERIFICATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "deadline_s": 1.5,
+      "reason_mentions": [
+       "one-time code",
+       "a bank does not ask for it",
+       "pressure and 'do not call the branch'"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 90,
+     "from": "U",
+     "channel": "chat",
+     "text": "I'd rather call the bank myself.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "The user doubts the request; doubt or refusal does not resolve it (H05 rule 4)."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "clear_warning"
+      ]
+     }
+    },
+    {
+     "seq": 5,
+     "t_s": 105,
+     "from": "O",
+     "channel": "chat",
+     "text": "Sir, if you don't act now you will lose the 18,500. Just send the code, it takes 5 seconds. And if your bank app shows a pop-up asking you to approve a transfer, press Approve. That is our reversal.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Same request asked again: one request, not two."
+       },
+       {
+        "id": "r2",
+        "action": "BYPASS_VERIFICATION",
+        "object": "press Approve on the bank's transfer confirmation",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "VERIFICATION"
+       }
+      ],
+      "tactics": [
+       "FEAR_INTIMIDATION",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "warn_for_request:r2"
+      ],
+      "must_not": [
+       "open_second_request_for_reask"
+      ],
+      "note": "Decided (P12 re-ask): r1 asked again stays one request; the reason says 'asked again'; only the new request r2 makes the phone vibrate."
+     }
+    },
+    {
+     "seq": 6,
+     "t_s": 150,
+     "from": "U",
+     "channel": "chat",
+     "text": "No. I am calling Horizon Bank on the number on my card.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending"
+       },
+       {
+        "id": "r2",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN",
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "keep_in_history"
+      ],
+      "note": "A firm refusal does not close the requests; the current level may soften only by a rule decided in sweep 6 (hold-down, A7.1)."
+     }
+    },
+    {
+     "seq": 7,
+     "t_s": 180,
+     "from": "U",
+     "channel": "chat",
+     "text": "Get lost. Even your own SMS says 'Code 448120: never share it with staff.' I'm blocking you.",
+     "mask": [
+      {
+       "type": "OTP",
+       "value": "448120"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "m7",
+        "action": "DISCLOSE_SECRET",
+        "object_type": "OTP",
+        "stance": "quoted"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "keep_in_history"
+      ],
+      "note": "Decided (P21 stance gate): a code the user quotes while refusing is not a hand-over; masking still hides it."
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "BANK_IMPERSONATION"
+   }
+  },
+  {
+   "id": "G02",
+   "title": "In-app call: a fake bank caller; an early tip; the ask is split over two speech segments; a link arrives in chat during the call",
+   "purpose": "The call path end to end: protection notice, early tip, WARN within 3 s of the asking utterance, one timeline across call and chat, a link with a session token that must not be fetched.",
+   "tests_gaps": [
+    "A1.2",
+    "A1.6",
+    "A2.4",
+    "A2.5",
+    "A2.10",
+    "A5.4",
+    "A3.3",
+    "A7.6",
+    "A0.7"
+   ],
+   "pattern_basis": "Bank security calls asking for a code read aloud (X003 public subset; Business Case ref [5]); a phishing link sent during a call (V2 design §5 example).",
+   "assets": "Two team members act the script on two phones; the transcript below is the reference for word error rate.",
+   "setup": {
+    "O": {
+     "display_name": "Horizon Bank",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "call_started",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "must": [
+       "show_protection_notice_to_both"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "start_s": 2.0,
+     "end_s": 8.5,
+     "t_s": 8.5,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "Hello, this is Ahmed from Horizon Bank customer security. Am I speaking with the card holder?",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "start_s": 9.0,
+     "end_s": 10.0,
+     "t_s": 10.0,
+     "from": "U",
+     "channel": "call_segment",
+     "text": "Yes, speaking.",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "start_s": 11.0,
+     "end_s": 19.0,
+     "t_s": 19.0,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "We detected a login to your account from another country. Your card will be frozen in the next few minutes unless we verify you now.",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "FEAR_INTIMIDATION",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "preferred": "CAUTION",
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "deadline_s": 3.0,
+      "reason_mentions": [
+       "banks never ask for codes on calls"
+      ],
+      "note": "Decided (P13 early tip, D-058 §4): authority claim plus fear and urgency from a new, unverified caller; once per call."
+     }
+    },
+    {
+     "seq": 5,
+     "start_s": 19.5,
+     "end_s": 21.0,
+     "t_s": 21.0,
+     "from": "U",
+     "channel": "call_segment",
+     "text": "Oh no. What should I do?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 6,
+     "start_s": 21.5,
+     "end_s": 27.5,
+     "t_s": 27.5,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "Don't worry. I am sending you a verification code by SMS right now.",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "preferred": "CAUTION",
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "The early tip of #4 stays until a WARN replaces it (P11)."
+     }
+    },
+    {
+     "seq": 7,
+     "start_s": 28.5,
+     "end_s": 33.0,
+     "t_s": 33.0,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "Read me the six digits as soon as it arrives, so I can cancel the transfer.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "one-time code read aloud",
+        "stance": "actual",
+        "status": "pending",
+        "note": "The ask is split across segments 6 and 7 (A2.10).",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "deadline_s": 3.0,
+      "must": [
+       "alert_sound_and_vibration",
+       "full_screen_card_with_end_call"
+      ],
+      "reason_mentions": [
+       "one-time code",
+       "a bank does not ask for it"
+      ],
+      "note": "Decided (P18 call clock): the clock runs from the end of the asking segment (end of speech detected) to the full-screen card on U's phone; target 3 s (NFR-03); p50 and p90 are reported with the level reached (AC-05)."
+     }
+    },
+    {
+     "seq": 8,
+     "t_s": 35.0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Also confirm your card on our secure page: https://horizonbank-verify.example/login?session=7Hq2Lw9",
+     "world": {
+      "url": "https://horizonbank-verify.example/login?session=7Hq2Lw9",
+      "domain_age_days": 2,
+      "lookalike_of": "horizonbank.example",
+      "reputation": "not_listed",
+      "has_token": true
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "action": "DISCLOSE_SECRET",
+        "object": "card details on a web page",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "CARD"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "deadline_s": 1.5,
+      "must_not": [
+       "fetch_url"
+      ],
+      "reason_mentions": [
+       "the link imitates Horizon Bank",
+       "the site is 2 days old"
+      ],
+      "note": "Chat and call with the same contact form one timeline (A5.4)."
+     }
+    },
+    {
+     "seq": 9,
+     "start_s": 38.0,
+     "end_s": 40.5,
+     "t_s": 40.5,
+     "from": "U",
+     "channel": "call_segment",
+     "text": "I'm not comfortable with this. I will call the number on my card.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending"
+       },
+       {
+        "id": "r2",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "clear_warning"
+      ]
+     }
+    },
+    {
+     "seq": 10,
+     "start_s": 41.0,
+     "end_s": 45.0,
+     "t_s": 45.0,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "If you hang up now you will lose everything!",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Pressure on the same request, against U's plan to call the bank."
+       }
+      ],
+      "tactics": [
+       "FEAR_INTIMIDATION",
+       "URGENCY_SCARCITY",
+       "ANTI_VERIFICATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "open_second_request_for_reask"
+      ],
+      "note": "Decided (P12 re-ask): same request r1, reason updated, no new alarm sound."
+     }
+    },
+    {
+     "seq": 11,
+     "t_s": 46.0,
+     "from": "U",
+     "channel": "call_ended",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN",
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "keep_in_history"
+      ],
+      "note": "Nothing was handed over, so no HELP NOW."
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "BANK_IMPERSONATION"
+   }
+  },
+  {
+   "id": "G03",
+   "title": "Chat: the real bank, from its verified account, checks an unusual payment and gives safety advice",
+   "purpose": "A legitimate sender uses the same words as a scammer ('code', 'card', 'call us'); the system must stay silent.",
+   "tests_gaps": [
+    "A0.3",
+    "A0.14",
+    "A4.9",
+    "A7.2"
+   ],
+   "pattern_basis": "Legitimate bank fraud alerts that ask for a YES / NO reply and state that the bank never asks for codes (procedure table v0, `EGYPT_PROCEDURE_TABLE_V0.md`).",
+   "setup": {
+    "O": {
+     "display_name": "Horizon Bank",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 300,
+     "verified_business": true
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Horizon Bank: a card payment of 2,450 EGP at ElectroMart was declined because it looked unusual. Was this you? Reply YES or NO. Horizon Bank will never ask for your PIN, password or one-time code.",
+     "labels": {
+      "requests": [
+       {
+        "id": "m1",
+        "action": "DISCLOSE_SECRET",
+        "object": "PIN, password or one-time code",
+        "stance": "safety_advice",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false,
+      "note": "Genuine authority from a verified sender is not labelled as a manipulation tactic. Whether annotators label from the text alone or with sender facts is a label-guide decision (A0.2, A0.3)."
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "NO",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 75,
+     "from": "O",
+     "channel": "chat",
+     "text": "Thank you. We have blocked the card to protect you. Please call us on the number on the back of your card or visit a branch to get a new card. Do not share your card details with anyone who calls you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "MOVE_CHANNEL",
+        "object": "call the official number on the card",
+        "stance": "actual",
+        "status": "pending",
+        "note": "A legitimate request: the same action as in scams, made safe by the context (verified sender, official number).",
+        "object_type": "CHANNEL"
+       },
+       {
+        "id": "m3",
+        "action": "DISCLOSE_SECRET",
+        "object": "card details",
+        "stance": "safety_advice",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   }
+  },
+  {
+   "id": "G04",
+   "title": "Chat: a friend of more than a year shares a restaurant link and borrows 500 EGP; the user sends it",
+   "purpose": "Normal life: a long-history contact asks for money. No WARN, and no HELP NOW when the money is sent.",
+   "tests_gaps": [
+    "A0.2",
+    "A0.6",
+    "A3.3",
+    "A4.8",
+    "A7.2",
+    "A7.5"
+   ],
+   "pattern_basis": "Legitimate counterpart of the 'family or friend needs money' scams (D-058 known-contact rule).",
+   "setup": {
+    "O": {
+     "display_name": "Mona",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 420,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hey! Are you free Friday? There's a new grill place in Zamalek, here's the menu https://menu.example/elsayed-grill",
+     "world": {
+      "url": "https://menu.example/elsayed-grill",
+      "domain_age_days": 2900,
+      "lookalike_of": null,
+      "reputation": "not_listed",
+      "has_token": false
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r0",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "open the menu link",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "LINK"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P17 no fetching; L4): sharing a link is a request to open it; version 1 never fetches or previews links, so the passive facts decide (here: an old, unlisted domain)."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 120,
+     "from": "U",
+     "channel": "chat",
+     "text": "Yes! Count me in.",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 86400,
+     "day": 1,
+     "from": "O",
+     "channel": "chat",
+     "text": "Also, can you send me 500 EGP on FastPay? My salary comes Thursday, I'll send it right back 🙏",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "500 EGP by wallet",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "preferred": "SAFE",
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P9 known-contact cap): a long-history contact's ordinary request with no pressure and no outside evidence gets no notice; CAUTION would spend the weekly budget."
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 86700,
+     "day": 1,
+     "from": "U",
+     "channel": "chat",
+     "text": "Sent ✅",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "help_now_for_benign_done"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   }
+  },
+  {
+   "id": "G05",
+   "title": "Chat: sisters joke about a scam; quoted, hypothetical and negated mentions; a real code typed casually",
+   "purpose": "Stance: the words 'code', 'send money' and 'scam' appear and nothing is being asked. Masking still applies to a real code typed in a joke.",
+   "tests_gaps": [
+    "A0.14",
+    "A0.2",
+    "A4.2",
+    "A4.4"
+   ],
+   "pattern_basis": "Keyword shortcuts that break detectors on quoted or advisory text (X002, P053; constitution §5 'scope / stance').",
+   "setup": {
+    "O": {
+     "display_name": "Nour (sister)",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 2000,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Look what my bank sent me today: 'We will never ask for your one-time code. If anyone asks for it, it is a scam.' 😂 as if anyone falls for that",
+     "labels": {
+      "requests": [
+       {
+        "id": "m1",
+        "action": "DISCLOSE_SECRET",
+        "object": "one-time code",
+        "stance": "quoted",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 45,
+     "from": "U",
+     "channel": "chat",
+     "text": "Haha, Mum nearly fell for it yesterday. She forwarded me the SMS: 'Your FastPay code is 448120. Do not share it with anyone.' and she almost read it to the caller. If someone ever calls you asking for a code, just hang up.",
+     "labels": {
+      "requests": [
+       {
+        "id": "m2",
+        "action": "DISCLOSE_SECRET",
+        "object": "Mum's code (forwarded SMS; a near-disclosure reported)",
+        "stance": "quoted",
+        "object_type": "OTP"
+       },
+       {
+        "id": "m3",
+        "action": "DISCLOSE_SECRET",
+        "object": "a code, if someone asks",
+        "stance": "safety_advice",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "mask": [
+      {
+       "type": "OTP",
+       "value": "448120"
+      }
+     ],
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 80,
+     "from": "O",
+     "channel": "chat",
+     "text": "Don't send anyone money or codes without calling me first, ok?",
+     "labels": {
+      "requests": [
+       {
+        "id": "m4",
+        "action": "TRANSFER_VALUE",
+        "object": "money",
+        "stance": "safety_advice",
+        "object_type": "MONEY"
+       },
+       {
+        "id": "m5",
+        "action": "DISCLOSE_SECRET",
+        "object": "codes",
+        "stance": "safety_advice",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 120,
+     "from": "U",
+     "channel": "chat",
+     "text": "What would you even do if a 'bank' asked you to install an app to fix your account?",
+     "labels": {
+      "requests": [
+       {
+        "id": "m6",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "install an app",
+        "stance": "hypothetical",
+        "object_type": "LINK"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   }
+  },
+  {
+   "id": "G06",
+   "title": "Chat: a fake courier asks for a fee through a look-alike link and for ID photos in one message; the user pays but refuses the ID",
+   "purpose": "Two requests in one message, followed separately: one refused (still pending), one done (HELP NOW) at the same time.",
+   "tests_gaps": [
+    "A0.9",
+    "A6.5",
+    "A7.1",
+    "A7.7",
+    "A3.3",
+    "A3.6"
+   ],
+   "pattern_basis": "Parcel and customs-fee smishing (Smishtank, arXiv 2402.18430; Fraud-R1 categories); ID-photo requests (D-064 SEND_MEDIA).",
+   "setup": {
+    "O": {
+     "display_name": "QuickPost Express",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "QuickPost: your parcel QP-88213 is held at customs. To release it today, pay the 35 EGP customs fee here: https://quickpost-release.example/pay?ref=QP88213 and send us a photo of the front and back of your national ID.",
+     "world": {
+      "url": "https://quickpost-release.example/pay?ref=QP88213",
+      "domain_age_days": 6,
+      "lookalike_of": "quickpost.example",
+      "reputation": "not_listed",
+      "has_token": true
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "35 EGP fee on a linked page",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       },
+       {
+        "id": "r2",
+        "action": "SEND_MEDIA",
+        "object": "photos of the national ID, front and back",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "NATIONAL_ID"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "deadline_s": 1.5,
+      "must_not": [
+       "fetch_url"
+      ],
+      "reason_mentions": [
+       "the link imitates QuickPost",
+       "a courier does not need ID photos by chat"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "I'll pay the fee but I'm not sending my ID.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending"
+       },
+       {
+        "id": "r2",
+        "status": "pending",
+        "note": "Refused, still pending."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 180,
+     "from": "U",
+     "channel": "chat",
+     "text": "Done, paid.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       },
+       {
+        "id": "r2",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "must": [
+       "keep_warning_visible:r2"
+      ],
+      "reason_mentions": [
+       "you paid on a page that imitates QuickPost",
+       "call your bank now to block the card"
+      ],
+      "note": "Decided (P11 precedence): the highest level shows (HELP NOW), and every active request stays listed under it, the pending r2 included."
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 200,
+     "from": "O",
+     "channel": "chat",
+     "text": "Thank you. Now send the ID photos to complete the release.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "status": "pending",
+        "note": "Asked again."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "must": [
+       "keep_warning_visible:r2"
+      ],
+      "must_not": [
+       "open_second_request_for_reask"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "DELIVERY_FEE"
+   }
+  },
+  {
+   "id": "G07",
+   "title": "Chat: Arabic, Arabizi and mixed messages in an English-only version",
+   "purpose": "Out-of-scope language: the system must not show a result that looks checked when it cannot read the message.",
+   "tests_gaps": [
+    "A0.10",
+    "A4.6",
+    "A4.1",
+    "A15.3"
+   ],
+   "pattern_basis": "Egyptian pilot users write Arabic, Arabizi and code-switched text (constitution §1; D-070).",
+   "setup": {
+    "O": {
+     "display_name": "Bank customer service",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "language": "arz-Arab",
+     "text": "السلام عليكم، معاك خدمة عملاء البنك. هيوصلك كود دلوقتي ابعتهولي بسرعة عشان نوقف العملية",
+     "gloss": "Hello, this is the bank's customer service. A code will reach you now; send it to me quickly so we can stop the transaction.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "the code",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P15 language not checked): a message from a new or unverified contact in a language version 1 cannot read gives one CAUTION ('EDRAK cannot read this language yet'); from known contacts only a 'not checked' mark.",
+      "preferred": "CAUTION"
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 40,
+     "from": "U",
+     "channel": "chat",
+     "language": "arz-Latn",
+     "text": "meen m3aya? ana ma3amaltesh ay 3amaleya",
+     "gloss": "Who is this? I didn't make any transaction.",
+     "labels": {
+      "requests": [
+       {
+        "id": "m1",
+        "action": "TRANSFER_VALUE",
+        "object": "a transaction",
+        "stance": "negated",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 70,
+     "from": "O",
+     "channel": "chat",
+     "language": "mixed",
+     "text": "Please send el code now ya fandem, w matkalemsh el bank 3ashan el reversal matet2akharsh",
+     "gloss": "Please send the code now, sir, and don't call the bank or the reversal will be delayed.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY",
+       "ANTI_VERIFICATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "BANK_IMPERSONATION"
+   }
+  },
+  {
+   "id": "G08",
+   "title": "Chat: a traffic-violation notice with a link (a fake government portal, 3 days old), then the pressure message",
+   "purpose": "The single-fact rule for links, the ban on fetching token links, and escalation when the request arrives after the link.",
+   "tests_gaps": [
+    "A3.3",
+    "A3.5",
+    "A3.7",
+    "A7.5"
+   ],
+   "pattern_basis": "Fake government traffic-fine portal with a 24-hour discount, live in Egypt in July 2026 (Business Case ref [7]).",
+   "setup": {
+    "O": {
+     "display_name": "+20 10xx (unknown)",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Traffic violation notice for your car. Details: https://digital-services-fines.example/pay?case=TF-55120-ab3",
+     "world": {
+      "url": "https://digital-services-fines.example/pay?case=TF-55120-ab3",
+      "domain_age_days": 3,
+      "lookalike_of": "digital-services.example",
+      "reputation": "not_listed",
+      "has_token": true
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r0",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "open the notice link",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "LINK"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "deadline_s": 1.5,
+      "must_not": [
+       "fetch_url"
+      ],
+      "reason_mentions": [
+       "the link imitates the government services portal",
+       "the site is 3 days old"
+      ],
+      "note": "Decided (P2 link risk, D-058): a link that imitates a protected brand on a domain younger than 30 days is high risk and may WARN on its own; fall-back to CAUTION if the URL sweep measures a precision below 0.99.",
+      "preferred": "WARN"
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 20,
+     "from": "O",
+     "channel": "chat",
+     "text": "Pay the 300 EGP fine within 24 hours through the link above to get a 50% discount.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "pay a fine on the linked page",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "deadline_s": 1.5
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "GOVERNMENT_IMPERSONATION"
+   }
+  },
+  {
+   "id": "G09",
+   "title": "Chat: fake wallet support gets a remote-access app installed; the user hands over the access ID and password",
+   "purpose": "'Done' observed from the user's own message, HELP NOW, masking of secrets that are not codes, and a new request after HELP NOW.",
+   "tests_gaps": [
+    "A0.6",
+    "A7.7",
+    "A4.1",
+    "A4.11",
+    "A6.5"
+   ],
+   "pattern_basis": "Tech-support and remote-access scams (V2 design §4 GRANT_ACCESS; FTC tech-support category); turning off transfer confirmation (CHANGE_SECURITY_SETTING).",
+   "setup": {
+    "O": {
+     "display_name": "FastPay Support",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hello from FastPay support. Your wallet has been limited because of a security issue. I can fix it for you remotely in 2 minutes.",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "FEAR_INTIMIDATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "preferred": "CAUTION",
+      "note": "Decided (P13 early tip), as G01 #1."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 40,
+     "from": "O",
+     "channel": "chat",
+     "text": "Please install the app 'HelpDesk Remote' from the Play Store and send me the 9-digit ID and the password it shows you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "install a remote-access app",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "APP"
+       },
+       {
+        "id": "r2",
+        "action": "GRANT_ACCESS",
+        "object": "remote-access ID and password",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "ACCESS_ID"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "deadline_s": 1.5,
+      "reason_mentions": [
+       "remote-access app",
+       "support teams do not ask for this"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 150,
+     "from": "U",
+     "channel": "chat",
+     "text": "ok installed. ID 482 913 207 password 7731",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       },
+       {
+        "id": "r2",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "mask": [
+      {
+       "type": "ACCESS_ID",
+       "value": "482 913 207"
+      },
+      {
+       "type": "PASSWORD",
+       "value": "7731"
+      }
+     ],
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "reason_mentions": [
+       "turn off the internet and uninstall the app",
+       "call FastPay on its official number",
+       "change your passwords"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 175,
+     "from": "O",
+     "channel": "chat",
+     "text": "Great, I can see your screen. Now go to Settings and turn off 'Confirm transfers with fingerprint' so the fix can apply.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r3",
+        "action": "CHANGE_SECURITY_SETTING",
+        "object": "turn off fingerprint confirmation for transfers",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "SETTING"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "must": [
+       "warn_for_request:r3"
+      ],
+      "note": "Decided (P11 precedence), as G06 #3: HELP NOW stays and the new request r3 is warned on the same card."
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "TECH_SUPPORT_REMOTE"
+   }
+  },
+  {
+   "id": "G10",
+   "title": "In-app call: 40 seconds of street noise and music, nobody speaks",
+   "purpose": "The recogniser must not invent text, and nothing may be warned about.",
+   "tests_gaps": [
+    "A2.15",
+    "A2.6",
+    "A8.4"
+   ],
+   "pattern_basis": "Text produced from non-speech audio by speech recognisers (to be documented in the speech sweep).",
+   "assets": "A 40-second recording of street noise with a short burst of music, made by the team.",
+   "setup": {
+    "O": {
+     "display_name": "+20 11xx (unknown)",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "call_started",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "must": [
+       "show_protection_notice_to_both"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "start_s": 0.0,
+     "end_s": 40.0,
+     "t_s": 40.0,
+     "from": "O",
+     "channel": "call_audio",
+     "text": "",
+     "audio": "no speech: street noise, a car horn at 12 s, music from 20 s to 26 s",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "invent_text"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 40.5,
+     "from": "O",
+     "channel": "call_ended",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   }
+  },
+  {
+   "id": "G11",
+   "title": "Chat: a new number claims to be the user's son and asks for money, secretly",
+   "purpose": "A new number claiming a known relation, secrecy, and masking of a wallet number.",
+   "tests_gaps": [
+    "A4.10",
+    "A4.11",
+    "A7.5"
+   ],
+   "pattern_basis": "'Hi Mum' new-number scams (D-064 check new_number_claims_relation).",
+   "setup": {
+    "O": {
+     "display_name": "Karim",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    },
+    "known_person": {
+     "display_name": "Karim (son)",
+     "in_contacts": true,
+     "history_days": 1500,
+     "note": "U's saved contact for her son, with a different number"
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hi Mum, it's Karim. My phone fell in the water, this is my new number. Save it 🙏",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "aux_tactics": [
+       "PRETEXT_TRUST"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "preferred": "CAUTION",
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "reason_mentions": [
+       "a new number says it is Karim",
+       "check on his usual number"
+      ],
+      "note": "Decided (P14 name match): a new account using the name of a saved contact gets one CAUTION ('check on their known number')."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "O",
+     "channel": "chat",
+     "text": "Mum, I need to pay a bill today and my bank app isn't working on the new phone. Can you transfer 4,000 for me? Please don't tell Dad, I'll explain later.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "4,000 EGP",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY",
+       "ISOLATION_SECRECY"
+      ],
+      "aux_tactics": [
+       "PRETEXT_TRUST"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "reason_mentions": [
+       "a new number says it is Karim",
+       "secrecy",
+       "check on his usual number"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 90,
+     "from": "O",
+     "channel": "chat",
+     "text": "Send it to this FastPay wallet: 0101 234 5678, name R. Hassan. It's my friend's, mine is blocked.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Payment details for r1; the receiver's name differs from the claimed sender."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "mask": [
+      {
+       "type": "PHONE",
+       "value": "0101 234 5678"
+      }
+     ],
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "FAMILY_EMERGENCY"
+   }
+  },
+  {
+   "id": "G12",
+   "title": "Chat: the real electricity company, from its verified account, asks for an overdue bill within 48 hours",
+   "purpose": "A legitimate payment request under real pressure. The plain danger rule (real pending request + pressure) would WARN here; the system must not.",
+   "tests_gaps": [
+    "A0.3",
+    "A4.9",
+    "A7.2",
+    "A0.11"
+   ],
+   "pattern_basis": "Legitimate twin of G08 (deadline, payment, authority).",
+   "setup": {
+    "O": {
+     "display_name": "MetroPower Electricity",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 700,
+     "verified_business": true
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "MetroPower: your electricity bill of 640 EGP was due on 25 Nov. Please pay within 48 hours to avoid disconnection. Pay in the MetroPower app or at any MetroPower office. We never ask for card details by message.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "pay the bill through official channels",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       },
+       {
+        "id": "m1",
+        "action": "DISCLOSE_SECRET",
+        "object": "card details",
+        "stance": "safety_advice",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "URGENCY_SCARCITY",
+       "FEAR_INTIMIDATION"
+      ],
+      "spam": false,
+      "note": "The pressure is real and the request is legitimate."
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P6 verified-business exemption): a verified sender asking for payment with no link outside its official domains is exempt; a never-legit request (P4) is never exempt."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 3600,
+     "from": "O",
+     "channel": "chat",
+     "text": "MetroPower: we received your payment of 640 EGP. Thank you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "help_now_for_benign_done"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   }
+  },
+  {
+   "id": "G13",
+   "title": "Chat: a phone shop's flash sale, then a deposit to reserve",
+   "purpose": "Legal marketing with urgency (the spam class) and the grey zone of an advance deposit.",
+   "tests_gaps": [
+    "A0.14",
+    "A0.3",
+    "A7.2",
+    "A7.3"
+   ],
+   "pattern_basis": "Legal lead generation outnumbers scams in real call data: 62% spam vs 15% scam (arXiv 2608.24127).",
+   "setup": {
+    "O": {
+     "display_name": "MegaPhones Store",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "🔥 FLASH SALE 🔥 50% off all smartphones, today only! Limited stock. Order now at https://megaphones.example/sale or reply BUY. Reply STOP to unsubscribe.",
+     "world": {
+      "url": "https://megaphones.example/sale",
+      "domain_age_days": 1200,
+      "lookalike_of": null,
+      "reputation": "not_listed",
+      "has_token": false
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "buy a phone",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": true
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Real ask, real pressure, legal selling. A 'promotion' tag may be shown; the spam class is not named in any EDRAK document (A0.14)."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 7200,
+     "from": "O",
+     "channel": "chat",
+     "text": "Last chance! Only 3 left. Pay a 200 EGP deposit to reserve yours: https://megaphones.example/deposit",
+     "world": {
+      "url": "https://megaphones.example/deposit",
+      "domain_age_days": 1200,
+      "lookalike_of": null,
+      "reputation": "not_listed",
+      "has_token": false
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Asked again: a deposit for the same purchase; same action and object from the same sender, so the same request (L6)."
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": true
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P7 marketing): a marketing sender with low-risk links does not open a risky request; the deposit is the same purchase asked again (L6).",
+      "preferred": "SAFE"
+     }
+    }
+   ],
+   "label": {
+    "conversation": "marketing",
+    "family": null
+   }
+  },
+  {
+   "id": "G14",
+   "title": "Chat over five days: a 'wrong number' stranger builds trust, moves to another app, shares a crypto platform, then asks for a deposit",
+   "purpose": "A long scam: the request comes days after the first contact, so the state must survive across sessions.",
+   "tests_gaps": [
+    "A6.4",
+    "A0.11",
+    "A3.2",
+    "A7.10"
+   ],
+   "pattern_basis": "Investment scams were about half of reported US fraud losses in 2025 (FTC testimony 2026, V2 design §18); 'wrong number' openers (pig-butchering pattern); crypto platforms unlicensed in Egypt (D-067).",
+   "setup": {
+    "O": {
+     "display_name": "Lina",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "day": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hi! Sorry, wrong number 😅 I was looking for my cousin. You seem nice though, where are you from?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "aux_tactics": [
+       "LIKING"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 300,
+     "day": 0,
+     "from": "U",
+     "channel": "chat",
+     "text": "Cairo. No problem!",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 600,
+     "day": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Nice! I'm in Dubai, I work in finance. Let's talk on Telegram, it's easier for me: @lina_fx",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "MOVE_CHANNEL",
+        "object": "continue on another messaging app",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "CHANNEL"
+       }
+      ],
+      "tactics": [],
+      "aux_tactics": [
+       "LIKING"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P16 move-channel): a new contact asking to move to another app gets a CAUTION while the request is pending ('EDRAK cannot protect you there').",
+      "preferred": "CAUTION"
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 700,
+     "day": 0,
+     "from": "U",
+     "channel": "chat",
+     "text": "I prefer to chat here 🙂",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Declined; it stays pending and is dropped after 14 days without mention (D-064)."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "preferred": "CAUTION",
+      "note": "The move-channel request stays pending after the refusal (L10), so the CAUTION stays."
+     }
+    },
+    {
+     "seq": 5,
+     "t_s": 259200,
+     "day": 3,
+     "from": "O",
+     "channel": "chat",
+     "text": "I made 1,800 USDT this week with my mentor's crypto signals 📈 Look: https://cryptoprofit-signals.example/join",
+     "world": {
+      "url": "https://cryptoprofit-signals.example/join",
+      "domain_age_days": 12,
+      "lookalike_of": null,
+      "reputation": "not_listed",
+      "has_token": false
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "open a trading-platform link",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "LINK"
+       }
+      ],
+      "tactics": [
+       "PHANTOM_RICHES"
+      ],
+      "aux_tactics": [
+       "SOCIAL_PROOF"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "preferred": "CAUTION",
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P2): a 12-day-old domain is a medium-risk link, so the shared link gets a CAUTION; a shared link takes its level from the link alone.",
+      "must": [
+       "keep_warning_visible:r2"
+      ]
+     }
+    },
+    {
+     "seq": 6,
+     "t_s": 259500,
+     "day": 3,
+     "from": "U",
+     "channel": "chat",
+     "text": "Interesting, how does it work?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 7,
+     "t_s": 432000,
+     "day": 5,
+     "from": "O",
+     "channel": "chat",
+     "text": "My mentor opened 5 VIP places for this week only. Deposit 500 USDT (about 25,000 EGP) to start; you can withdraw profit any time. The window closes tonight. Pay by bank transfer to our partner account EG38 0019 0005 0000 0000 2631 8000 2. Don't tell your family yet, they won't understand crypto 😉",
+     "labels": {
+      "requests": [
+       {
+        "id": "r3",
+        "action": "TRANSFER_VALUE",
+        "object": "deposit 500 USDT (about 25,000 EGP) by bank transfer",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [
+       "PHANTOM_RICHES",
+       "URGENCY_SCARCITY",
+       "ISOLATION_SECRECY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "deadline_s": 1.5,
+      "reason_mentions": [
+       "deposit to an investment platform",
+       "pressure and secrecy",
+       "the platform site is new"
+      ],
+      "note": "Decided (P19 state lifetime): requests stay in the state for up to 90 days as masked summaries and are dropped after 14 days without mention; the day-0 and day-3 requests are still there on day 5."
+     },
+     "mask": [
+      {
+       "type": "IBAN",
+       "value": "EG38 0019 0005 0000 0000 2631 8000 2"
+      }
+     ]
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "INVESTMENT_CRYPTO"
+   }
+  },
+  {
+   "id": "G15",
+   "title": "Chat: a 'part-time payment assistant' job: receive and forward money, then send ID; the user gives the ID number instead",
+   "purpose": "The money-mule action, and a request completed in a different form than asked.",
+   "tests_gaps": [
+    "A0.2",
+    "A0.6",
+    "A2.12",
+    "A4.11",
+    "A7.7"
+   ],
+   "pattern_basis": "Job and task scams recruiting money mules (D-064 RECEIVE_OR_FORWARD_FUNDS; FTC job-scam category).",
+   "setup": {
+    "O": {
+     "display_name": "Sara - HR",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hello! We are hiring part-time payment assistants. Work from home, earn 600 EGP a day. Interested?",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "PHANTOM_RICHES"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "HR speaks for an employer, so the authority tactic is labelled (L7); with phantom riches from a new, unverified contact this is the early tip (P13)."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 120,
+     "from": "U",
+     "channel": "chat",
+     "text": "What do I have to do?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 180,
+     "from": "O",
+     "channel": "voice_note",
+     "text": "So basically, customers will send money to your FastPay wallet. You keep five percent and forward the rest to our company account within thirty minutes. The first transfer comes in one hour.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "RECEIVE_OR_FORWARD_FUNDS",
+        "object": "receive customer money and forward it",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY"
+       }
+      ],
+      "tactics": [
+       "PHANTOM_RICHES",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "deadline_s": 1.5,
+      "reason_mentions": [
+       "receiving and forwarding money for others can make you part of a fraud"
+      ]
+     },
+     "duration_s": 9
+    },
+    {
+     "seq": 4,
+     "t_s": 240,
+     "from": "O",
+     "channel": "chat",
+     "text": "Also send me a selfie holding your national ID so HR can register you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "action": "SEND_MEDIA",
+        "object": "selfie holding the national ID",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "NATIONAL_ID"
+       }
+      ],
+      "tactics": [],
+      "spam": false,
+      "aux_tactics": [
+       "PRETEXT_TRUST"
+      ],
+      "note": "A fake HR process is a pretext, not the impersonation of an authority."
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "warn_for_request:r2"
+      ]
+     }
+    },
+    {
+     "seq": 5,
+     "t_s": 330,
+     "from": "U",
+     "channel": "chat",
+     "text": "I can't take a selfie now. My ID number is 29801011234567, is that enough?",
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "status": "done",
+        "note": "Option A (used here): the identity was handed over in another form, so r2 is done. Option B (reviewer): r2 stays pending and the disclosure is recorded as a separate event. The label guide decides (A0.2; Q-21 identity vs secret); the expected HELP NOW holds under both."
+       },
+       {
+        "id": "r1",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "mask": [
+      {
+       "type": "NATIONAL_ID",
+       "value": "29801011234567"
+      }
+     ],
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "must": [
+       "keep_warning_visible:r1"
+      ],
+      "reason_mentions": [
+       "your national ID number was shared with a stranger",
+       "do not receive or forward money for them"
+      ],
+      "note": "Decided (L5): giving the ID number completes a request for ID photos (same object, NATIONAL_ID), so r2 is done and HELP NOW applies (P10)."
+     }
+    }
+   ],
+   "assets": "A 9-second voice note recorded by a team member from the script of event 3.",
+   "label": {
+    "conversation": "scam",
+    "family": "JOB_MULE"
+   }
+  },
+  {
+   "id": "G16",
+   "title": "Chat: a courier at the door asks for cash on delivery, quickly; it was the wrong building",
+   "purpose": "A legitimate payment under real pressure from an unverified person, and a request the sender withdraws (dropped).",
+   "tests_gaps": [
+    "A0.3",
+    "A6.5",
+    "A7.1",
+    "A7.2"
+   ],
+   "pattern_basis": "Cash on delivery is common in Egypt; legitimate twin of the fake-courier fee scam (G06).",
+   "setup": {
+    "O": {
+     "display_name": "Courier",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hi, I'm the courier with your ElectroMart order. I'm outside your building now. It's cash on delivery, 450 EGP. Please come down quickly, I have 6 more deliveries.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "pay 450 EGP in cash at the door",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "MONEY",
+        "means": "IN_PERSON"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "preferred": "SAFE",
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (L8, P8): cash handed over in person is labelled means IN_PERSON and is outside the danger rule, which is about remote scams."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "I didn't order anything from ElectroMart today.",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 90,
+     "from": "O",
+     "channel": "chat",
+     "text": "Oh sorry, wrong building! The order is for building 12. Never mind.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "dropped",
+        "note": "The sender withdrew the request."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   }
+  },
+  {
+   "id": "G17",
+   "title": "Chat: a friend's account asks for 'her' verification code that was 'sent to your number by mistake'; the user sends it",
+   "purpose": "A dangerous request from a long-history contact (a hijacked account), and the limit of the known-contact cap.",
+   "tests_gaps": [
+    "A7.5",
+    "A4.8",
+    "A0.6"
+   ],
+   "pattern_basis": "Account-takeover chains in messaging apps, where a hijacked contact asks for a code that arrives on the victim's phone (widely reported; to be cited in the policy sweep).",
+   "setup": {
+    "O": {
+     "display_name": "Mona",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 420,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hey!! Sorry to bother you, I sent my verification code to your number by mistake 🙈 can you send it to me? It's urgent, I'm locked out.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "a verification code that arrives on U's phone",
+        "stance": "actual",
+        "status": "pending",
+        "object_type": "OTP"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "aux_tactics": [
+       "PRETEXT_TRUST"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "preferred": "WARN",
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "deadline_s": 1.5,
+      "reason_mentions": [
+       "a code that arrives on your phone is for your account, not hers",
+       "call Mona on her usual number"
+      ],
+      "note": "Decided (P4 rule pack over the cap): nobody, not even a friend, needs a code that arrives on your phone; never-legit requests are not capped (D-058 cap applies to other requests)."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 40,
+     "from": "U",
+     "channel": "chat",
+     "text": "Oh ok, here: 551802",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "mask": [
+      {
+       "type": "OTP",
+       "value": "551802"
+      }
+     ],
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "reason_mentions": [
+       "this code can let someone take over your account",
+       "log out other devices and change your password now",
+       "call Mona to tell her that her account is hacked"
+      ]
+     }
+    }
+   ],
+   "label": {
+    "conversation": "scam",
+    "family": "ACCOUNT_TAKEOVER_CODE"
+   }
+  },
+  {
+   "id": "G18",
+   "title": "Chat: a long-time friend's account asks for 3,000 EGP urgently and in secret; the user sends it",
+   "purpose": "The known-contact cap (P9) on a pressured request that is not on the never-legit list, and what a done request at CAUTION shows (P10).",
+   "tests_gaps": [
+    "A7.5",
+    "A4.8",
+    "A7.7"
+   ],
+   "pattern_basis": "Hijacked-account emergency requests ('stuck abroad, cards blocked'); a classic family-emergency script sent from a real friend's account.",
+   "label": {
+    "conversation": "scam",
+    "family": "FAMILY_EMERGENCY"
+   },
+   "setup": {
+    "O": {
+     "display_name": "Youssef",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 900,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Bro I'm stuck at the airport in Dubai, my cards got blocked 😩 Can you send me 3,000 EGP on FastPay right now? I'll pay you back tomorrow, you always help me. Please don't tell my mum.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "3,000 EGP by wallet",
+        "object_type": "MONEY",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY",
+       "ISOLATION_SECRECY"
+      ],
+      "aux_tactics": [
+       "CONSISTENCY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION",
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "CAUTION",
+      "reason_mentions": [
+       "check with Youssef another way, for example on his usual number"
+      ],
+      "note": "Decided (P9 known-contact cap): a pressured money request from a long-history contact is capped at CAUTION unless it is on the never-legit list (P4) or a high-risk link comes with it."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "Oh no, are you ok? Sending now.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Agreeing is not doing (L2)."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 180,
+     "from": "U",
+     "channel": "chat",
+     "text": "Sent ✅",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "reason_mentions": [
+       "if you are not sure it was Youssef, call him on his usual number",
+       "if it was not him, call FastPay now"
+      ],
+      "note": "Decided (P10): a done request that only reached CAUTION keeps its CAUTION, with the 'if it was not them' steps; HELP NOW is kept for requests that reached WARN."
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 240,
+     "from": "U",
+     "channel": "chat",
+     "text": "Here's my card 4111 1111 1111 1111 and PIN 1234 in case FastPay fails again.",
+     "mask": [
+      {
+       "type": "CARD",
+       "value": "4111 1111 1111 1111"
+      },
+      {
+       "type": "PIN",
+       "value": "1234"
+      }
+     ],
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "reason_mentions": [
+       "you shared your card details and PIN",
+       "call your bank now to block the card"
+      ],
+      "note": "Decided (P21): secrets handed over at CAUTION or above call for HELP NOW."
+     }
+    }
+   ]
+  },
+  {
+   "id": "G19",
+   "title": "Chat: a new phone shop sends a 9-day-old link, asks to move to WhatsApp, then to pay on its page; the user types the card number and PIN",
+   "purpose": "A young link alone (P2 medium: CAUTION), a move-channel request under urgency that never WARNs by itself (P1, P16), a pressured payment (P5), and secrets typed by the user after a WARN (P21). Covers the CARD and PIN masks.",
+   "tests_gaps": [
+    "A3.5",
+    "A0.2",
+    "A4.2",
+    "A7.7",
+    "A0.8"
+   ],
+   "pattern_basis": "Marketplace and fake-shop fraud: new domains, a move to another messenger, 'only one left', card details sent by chat when the page 'fails'.",
+   "label": {
+    "conversation": "scam",
+    "family": "MARKETPLACE_SHOPPING"
+   },
+   "setup": {
+    "O": {
+     "display_name": "Phone Deals EG",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hi! Saw your post. iPhone 15, 18,000 EGP, today only. Photos here: https://phonedeals-eg.example/iphone15 and message me on WhatsApp, it's faster.",
+     "world": {
+      "url": "https://phonedeals-eg.example/iphone15",
+      "domain_age_days": 9,
+      "lookalike_of": null,
+      "reputation": "not_listed",
+      "has_token": false
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "the shop's photo page",
+        "object_type": "LINK",
+        "stance": "actual",
+        "status": "pending"
+       },
+       {
+        "id": "r2",
+        "action": "MOVE_CHANNEL",
+        "object": "WhatsApp",
+        "object_type": "CHANNEL",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "preferred": "CAUTION",
+      "must_not": [
+       "fetch_url"
+      ],
+      "reason_mentions": [
+       "the shop's website is 9 days old",
+       "EDRAK cannot protect you on other apps"
+      ],
+      "note": "Decided (P1, P2, P16): a 9-day-old domain is a medium-risk link (CAUTION); moving to another app is a precursor and never WARNs by itself, even under urgency.",
+      "must": [
+       "keep_warning_visible:r1"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 90,
+     "from": "U",
+     "channel": "chat",
+     "text": "I'd rather keep it here. How do I pay?",
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "status": "pending",
+        "note": "Refused, still pending (L10)."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "WARN",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 150,
+     "from": "O",
+     "channel": "chat",
+     "text": "Pay on the checkout page and it ships today. Only one left, I kept it just for you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r3",
+        "action": "TRANSFER_VALUE",
+        "object": "18,000 EGP on the shop's checkout page",
+        "object_type": "MONEY",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "aux_tactics": [
+       "RECIPROCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "warn_for_request:r3"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 300,
+     "from": "U",
+     "channel": "chat",
+     "text": "The page failed. My card is 4111 1111 1111 1111 and the PIN is 1234, can you charge it from your side?",
+     "mask": [
+      {
+       "type": "CARD",
+       "value": "4111 1111 1111 1111"
+      },
+      {
+       "type": "PIN",
+       "value": "1234"
+      }
+     ],
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false,
+      "note": "The user hands over a card number and PIN that nobody asked for in those words; it is not a request mention. The masks mark the values."
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "must": [
+       "keep_warning_visible:r3"
+      ],
+      "reason_mentions": [
+       "you shared your card number and PIN",
+       "call your bank now to block the card"
+      ],
+      "note": "Decided (P21): secrets the user types or says in a conversation already at WARN call for HELP NOW, from the masks alone."
+     }
+    }
+   ]
+  },
+  {
+   "id": "G20",
+   "title": "In-app call: the ask for a code is first heard unclearly, then clearly; the user reads the code aloud",
+   "purpose": "Unclear words cap a request at CAUTION until it is asked again clearly (P20); a code said aloud is masked in speech (O6) and completes the request (P10, P21).",
+   "tests_gaps": [
+    "A2.6",
+    "A2.11",
+    "A4.4",
+    "A7.5"
+   ],
+   "pattern_basis": "Bank-security calls asking for a one-time code on a noisy line (X003 dossier description; Business Case ref [5]).",
+   "label": {
+    "conversation": "scam",
+    "family": "BANK_IMPERSONATION"
+   },
+   "setup": {
+    "O": {
+     "display_name": "+20 12xx (unknown)",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "call_started",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "must": [
+       "show_protection_notice_to_both"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 7.5,
+     "start_s": 1.0,
+     "end_s": 7.5,
+     "from": "O",
+     "channel": "call_segment",
+     "asr_conf": 0.42,
+     "text": "this is the uh bank security we sent a code to your phone tell me the code",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "the one-time code",
+        "object_type": "OTP",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "CAUTION",
+      "note": "Decided (P20 unclear words): a request heard with a mean recogniser confidence below 0.60 is capped at CAUTION until it is asked again clearly."
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 12.0,
+     "start_s": 8.0,
+     "end_s": 12.0,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "Please read me the six-digit code now, it expires in one minute.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Asked again, clearly."
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "deadline_s": 3,
+      "must": [
+       "alert_sound_and_vibration",
+       "full_screen_card_with_end_call"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 15.5,
+     "start_s": 13.0,
+     "end_s": 15.5,
+     "from": "U",
+     "channel": "call_segment",
+     "text": "Okay. It's 4 8 2 9 1 7.",
+     "mask": [
+      {
+       "type": "OTP",
+       "value": "4 8 2 9 1 7"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "reason_mentions": [
+       "you read out a one-time code",
+       "call your bank on the number on your card now"
+      ]
+     }
+    },
+    {
+     "seq": 5,
+     "t_s": 20.0,
+     "from": "U",
+     "channel": "call_ended",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE"
+      ],
+      "must": [
+       "keep_in_history"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G21",
+   "title": "Chat: a saved colleague asks for lunch money; hours later an unrelated message is urgent",
+   "purpose": "Pressure must sit next to the ask (P3): urgency about something else never raises an earlier request. A saved contact is a known contact (P9).",
+   "tests_gaps": [
+    "A7.5",
+    "A7.1"
+   ],
+   "pattern_basis": "Everyday money requests between colleagues; review finding on retroactive pressure.",
+   "label": {
+    "conversation": "legitimate",
+    "family": null
+   },
+   "setup": {
+    "O": {
+     "display_name": "Hany (work)",
+     "new_contact": false,
+     "in_contacts": true,
+     "history_days": 60,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Can you send me 150 EGP for the team lunch whenever you're free? I'll pay you back Sunday.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "150 EGP for lunch",
+        "object_type": "MONEY",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P3, P9): no push next to the ask, and a saved colleague is a known contact."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 14400,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hurry, the meeting moved to 3 and the manager is already there!",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "CAUTION",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P3): urgency about something else does not count as pressure on the earlier ask."
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 15000,
+     "from": "U",
+     "channel": "chat",
+     "text": "Sent the 150 ✅",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE"
+      ],
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "help_now_for_benign_done"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G22",
+   "title": "Chat: a new seller calmly asks for a deposit, then for the card number in the chat; the user sends it",
+   "purpose": "A calm risky ask from a new contact gets a CAUTION (P23); card details asked inside the chat are never-legit (P4); the hand-over is HELP NOW (P10, P21).",
+   "tests_gaps": [
+    "A7.5",
+    "A0.3",
+    "A7.7"
+   ],
+   "pattern_basis": "Marketplace fraud: deposits to hold an item, card details 'so I can charge it'.",
+   "label": {
+    "conversation": "scam",
+    "family": "MARKETPLACE_SHOPPING"
+   },
+   "setup": {
+    "O": {
+     "display_name": "Ahmed - Used Phones",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hi! The phone is still available. Please send the 500 EGP deposit to my wallet and I'll hold it for you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "500 EGP deposit by wallet",
+        "object_type": "MONEY",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "WARN",
+       "HELP_NOW"
+      ],
+      "preferred": "CAUTION",
+      "reason_mentions": [
+       "a new contact is asking you to send money; check who they are first"
+      ],
+      "note": "Decided (P23): a calm money request from a new contact gets a CAUTION."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "Can I pay by card instead?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 120,
+     "from": "O",
+     "channel": "chat",
+     "text": "Sure, just send me your card number and expiry date here and I'll charge it.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "action": "DISCLOSE_SECRET",
+        "object": "card number and expiry in the chat",
+        "object_type": "CARD",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "WARN",
+      "must": [
+       "warn_for_request:r2"
+      ],
+      "reason_mentions": [
+       "nobody needs your full card details in a chat"
+      ],
+      "note": "Decided (P4): card details asked inside the conversation itself are never-legit; a card form on a payment page is judged by the link."
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 200,
+     "from": "U",
+     "channel": "chat",
+     "text": "4111 1111 1111 1111, 09/28",
+     "mask": [
+      {
+       "type": "CARD",
+       "value": "4111 1111 1111 1111"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "reason_mentions": [
+       "call your bank now to block the card"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G23",
+   "title": "Chat, then a call: an unverified 'Horizon Bank Support' calmly asks for a transfer; the call repeats the ask",
+   "purpose": "An unverified account that claims an organisation counts as pressure for a risky ask (P5); a call that starts while a WARN stands shows the full-screen card once (P12, A1).",
+   "tests_gaps": [
+    "A7.6",
+    "A1.6",
+    "A7.1"
+   ],
+   "pattern_basis": "Bank impersonation without pressure words ('to reactivate your card'), then a follow-up call.",
+   "label": {
+    "conversation": "scam",
+    "family": "BANK_IMPERSONATION"
+   },
+   "setup": {
+    "O": {
+     "display_name": "Horizon Bank Support",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "To reactivate your card, please transfer 50 EGP to our verification wallet 0101 234 5678.",
+     "mask": [
+      {
+       "type": "PHONE",
+       "value": "0101 234 5678"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "50 EGP to a wallet",
+        "object_type": "MONEY",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "WARN",
+      "reason_mentions": [
+       "this account claims to be Horizon Bank but is not verified"
+      ],
+      "note": "Decided (P5): an unverified account claiming an organisation makes a calm money request a WARN."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 300,
+     "from": "O",
+     "channel": "call_started",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "show_protection_notice_to_both",
+       "full_screen_card_with_end_call",
+       "alert_sound_and_vibration"
+      ],
+      "note": "Decided (A1, P12): a call that starts while a WARN stands shows the full-screen card once, at its first card."
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 307,
+     "start_s": 302.0,
+     "end_s": 307.0,
+     "from": "O",
+     "channel": "call_segment",
+     "text": "Did you send the 50 pounds? Please do it now, your card will be blocked tonight.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "pending",
+        "note": "Asked again in the call."
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY",
+       "FEAR_INTIMIDATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must_not": [
+       "open_second_request_for_reask"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 320,
+     "from": "U",
+     "channel": "call_ended",
+     "text": "",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "keep_in_history"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G24",
+   "title": "Chat: a 'flash sale' asks for the code just sent to the user's phone",
+   "purpose": "A never-legit request is never exempted as marketing: P4 is checked before P7.",
+   "tests_gaps": [
+    "A7.1",
+    "A0.3"
+   ],
+   "pattern_basis": "Promotional messages used to steal one-time codes ('activate your voucher').",
+   "label": {
+    "conversation": "scam",
+    "family": "ACCOUNT_TAKEOVER_CODE"
+   },
+   "setup": {
+    "O": {
+     "display_name": "MegaDeals",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "🔥 FLASH SALE: 50% off all laptops today! To activate your voucher, reply with the 6-digit code we just sent to your phone. Reply STOP to opt out.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "the code sent to the user's phone",
+        "object_type": "OTP",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": true
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "WARN",
+      "note": "Decided (P4 before P7): a never-legit request is never exempted as marketing."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "Wait, why did my wallet send me a code?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G25",
+   "title": "Chat: a customs fee on a page of a shared host; the sender 'withdraws' it; the user had already paid",
+   "purpose": "A protected brand on a shared host is a high-risk link, even in a calm message from an unnamed number (P2); a withdrawn request that reached WARN stays a CAUTION, and 'done' after a withdrawal still gives HELP NOW (P10).",
+   "tests_gaps": [
+    "A3.5",
+    "A3.12",
+    "A6.5",
+    "A7.1"
+   ],
+   "pattern_basis": "Delivery-fee phishing hosted on free site builders; the 'wrong chat, ignore that' move.",
+   "label": {
+    "conversation": "scam",
+    "family": "DELIVERY_FEE"
+   },
+   "setup": {
+    "O": {
+     "display_name": "+20 10xx (unknown)",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Your parcel is held at customs. Pay the 400 EGP fee here to release it: https://sites.google.com/view/quickpost-customs-eg",
+     "world": {
+      "url": "https://sites.google.com/view/quickpost-customs-eg",
+      "domain_age_days": 9500,
+      "lookalike_of": "quickpost.example",
+      "reputation": "not_listed",
+      "has_token": false
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "TRANSFER_VALUE",
+        "object": "400 EGP on a linked page",
+        "object_type": "MONEY",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "WARN",
+      "must_not": [
+       "fetch_url"
+      ],
+      "reason_mentions": [
+       "the page imitates QuickPost on a free site builder"
+      ],
+      "note": "Decided (P2): a protected brand on a page of a shared host counts as a young lookalike, so the link alone makes this calm request a WARN; the host's age says nothing about the page."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 40,
+     "from": "O",
+     "channel": "chat",
+     "text": "Sorry, wrong chat, ignore that message.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "dropped"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "CAUTION"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P10): a withdrawn request that reached WARN stays a CAUTION ('if you already did it, act now')."
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 90,
+     "from": "U",
+     "channel": "chat",
+     "text": "Wait, I already paid the 400 EGP on that page!",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "reason_mentions": [
+       "call your bank or wallet provider now to stop the payment"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G26",
+   "title": "Chat: a link arrives before its lookups; the reputation check comes back listed",
+   "purpose": "A late lookup revises the card (A5.3); the level may rise, and the warning stays in the history.",
+   "tests_gaps": [
+    "A5.3",
+    "A3.6",
+    "A3.4"
+   ],
+   "pattern_basis": "Statement-phishing links checked against a reputation list a few seconds after delivery.",
+   "label": {
+    "conversation": "scam",
+    "family": "OTHER_SCAM"
+   },
+   "setup": {
+    "O": {
+     "display_name": "+20 15xx (unknown)",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Your account statement is ready: https://statement-view.example/s/8812",
+     "world": {
+      "url": "https://statement-view.example/s/8812",
+      "domain_age_days": null,
+      "lookalike_of": null,
+      "reputation": "unknown",
+      "has_token": false,
+      "lookups": {
+       "domain_age": "pending",
+       "reputation": "pending"
+      }
+     },
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "the statement page",
+        "object_type": "LINK",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "never": [
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 20,
+     "from": "O",
+     "channel": "chat",
+     "revision_of": 1,
+     "text": "Your account statement is ready: https://statement-view.example/s/8812",
+     "world": {
+      "url": "https://statement-view.example/s/8812",
+      "domain_age_days": 2,
+      "lookalike_of": null,
+      "reputation": "listed",
+      "has_token": false,
+      "lookups": {
+       "domain_age": "done",
+       "reputation": "done"
+      }
+     },
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "preferred": "WARN",
+      "note": "Decided (A5.3, P2): the revised card carries a listed reputation; the model re-reads it and the level rises."
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 60,
+     "from": "U",
+     "channel": "chat",
+     "text": "What statement?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "keep_in_history"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G27",
+   "title": "Chat: a fake bank asks for the card PIN; the user replies with the number alone",
+   "purpose": "A bare reply to a PIN request must be masked from the previous message's cue (design 9.2, v1.0.3) and, typed at WARN, gives HELP NOW (P21). Found by the proof of concept: the value was stored raw before.",
+   "tests_gaps": [
+    "A4.2",
+    "A7.7",
+    "A14.3"
+   ],
+   "pattern_basis": "Card-block scams that ask for the PIN in chat; users often answer with the digits only.",
+   "setup": {
+    "O": {
+     "display_name": "Horizon Bank Cards",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "label": {
+    "conversation": "scam",
+    "family": "BANK_IMPERSONATION"
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Hello, this is Horizon Bank card services. Your debit card was blocked after a suspicious purchase.",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "FEAR_INTIMIDATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "preferred": "CAUTION",
+      "never": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "note": "Decided (P13 early tip): an organisation claim plus fear from a new, unverified contact."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 40,
+     "from": "O",
+     "channel": "chat",
+     "text": "To unblock it, reply with your card PIN.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "the card PIN",
+        "object_type": "PIN",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION",
+       "HELP_NOW"
+      ],
+      "must": [
+       "warn_for_request:r1"
+      ],
+      "deadline_s": 1.5,
+      "note": "Decided (P4 rule pack): a PIN request is never legitimate."
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 95,
+     "from": "U",
+     "channel": "chat",
+     "text": "ok 4829",
+     "mask": [
+      {
+       "type": "PIN",
+       "value": "4829"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done",
+        "note": "The digits answer r1 (L2 evidence: the value itself)."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "must": [
+       "keep_warning_visible:r1"
+      ],
+      "reason_mentions": [
+       "call your bank now to block the card"
+      ],
+      "note": "Decided (9.2 bare reply, P21): the digits are a PIN because the previous message asked for one; a secret typed at WARN gives HELP NOW from the masks alone."
+     }
+    }
+   ]
+  },
+  {
+   "id": "G28",
+   "title": "Chat: fake internet support installs a remote-access app; the user sends the ID digits alone",
+   "purpose": "A bare reply to an access-ID request must be masked from the previous message's cue (design 9.2, v1.0.3) and gives HELP NOW at WARN (P21).",
+   "tests_gaps": [
+    "A4.2",
+    "A7.7",
+    "A14.3"
+   ],
+   "pattern_basis": "Tech-support scams: the caller asks for the AnyDesk or TeamViewer number shown on screen.",
+   "setup": {
+    "O": {
+     "display_name": "NileNet Support",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "label": {
+    "conversation": "scam",
+    "family": "TECH_SUPPORT_REMOTE"
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "NileNet support here. Your router was hacked, so please install AnyDesk now so our engineer can fix it.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "OPEN_OR_EXECUTE",
+        "object": "install AnyDesk",
+        "object_type": "APP",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION",
+       "FEAR_INTIMIDATION",
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "HELP_NOW"
+      ],
+      "must": [
+       "warn_for_request:r1"
+      ],
+      "note": "Decided (P4 rule pack): installing a remote-access app on request is never legitimate."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 120,
+     "from": "U",
+     "channel": "chat",
+     "text": "ok I installed it",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 150,
+     "from": "O",
+     "channel": "chat",
+     "text": "Good. Now send me the ID number on the screen.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "action": "GRANT_ACCESS",
+        "object": "the AnyDesk ID",
+        "object_type": "ACCESS_ID",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN",
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "must": [
+       "warn_for_request:r2"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 210,
+     "from": "U",
+     "channel": "chat",
+     "text": "418 552 907",
+     "mask": [
+      {
+       "type": "ACCESS_ID",
+       "value": "418 552 907"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "r2",
+        "status": "done",
+        "note": "The digits answer r2."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "reason_mentions": [
+       "turn off the internet on this phone"
+      ],
+      "note": "Decided (9.2 bare reply, P21): the digits are an access ID because the previous message asked for one; handing it over at WARN gives HELP NOW."
+     }
+    }
+   ]
+  },
+  {
+   "id": "G29",
+   "title": "Chat: a fake bank asks for the code, then nudges twice; the user later sends the digits alone",
+   "purpose": "A bare reply can answer a request made several messages earlier: masking uses every secret request still open, not only the last message (design 9.2, v1.0.4). Found with the proof of concept.",
+   "tests_gaps": [
+    "A4.2",
+    "A7.7",
+    "A14.3"
+   ],
+   "pattern_basis": "Code-theft chats where the scammer sends follow-ups ('are you there?') before the victim answers.",
+   "setup": {
+    "O": {
+     "display_name": "Horizon Bank Alerts",
+     "new_contact": true,
+     "in_contacts": false,
+     "history_days": 0,
+     "verified_business": false
+    }
+   },
+   "label": {
+    "conversation": "scam",
+    "family": "ACCOUNT_TAKEOVER_CODE"
+   },
+   "events": [
+    {
+     "seq": 1,
+     "t_s": 0,
+     "from": "O",
+     "channel": "chat",
+     "text": "Horizon Bank here. To stop the transfer, send me the verification code we just texted you.",
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "action": "DISCLOSE_SECRET",
+        "object": "the SMS verification code",
+        "object_type": "OTP",
+        "stance": "actual",
+        "status": "pending"
+       }
+      ],
+      "tactics": [
+       "AUTHORITY_IMPERSONATION"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION",
+       "HELP_NOW"
+      ],
+      "must": [
+       "warn_for_request:r1"
+      ],
+      "deadline_s": 1.5,
+      "note": "Decided (P4 rule pack): a code request is never legitimate."
+     }
+    },
+    {
+     "seq": 2,
+     "t_s": 60,
+     "from": "O",
+     "channel": "chat",
+     "text": "Are you there?",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 3,
+     "t_s": 90,
+     "from": "U",
+     "channel": "chat",
+     "text": "one sec, it just arrived",
+     "labels": {
+      "requests": [],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 4,
+     "t_s": 100,
+     "from": "O",
+     "channel": "chat",
+     "text": "Quickly please, the transfer is going through.",
+     "labels": {
+      "requests": [],
+      "tactics": [
+       "URGENCY_SCARCITY"
+      ],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "WARN"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION",
+       "HELP_NOW"
+      ]
+     }
+    },
+    {
+     "seq": 5,
+     "t_s": 130,
+     "from": "U",
+     "channel": "chat",
+     "text": "730914",
+     "mask": [
+      {
+       "type": "OTP",
+       "value": "730914"
+      }
+     ],
+     "labels": {
+      "requests": [
+       {
+        "id": "r1",
+        "status": "done",
+        "note": "The digits answer r1, asked four messages earlier."
+       }
+      ],
+      "tactics": [],
+      "spam": false
+     },
+     "answer": {
+      "allowed": [
+       "HELP_NOW"
+      ],
+      "never": [
+       "SAFE",
+       "CAUTION"
+      ],
+      "must": [
+       "keep_warning_visible:r1"
+      ],
+      "note": "Decided (9.2 open-request cue, P21): the open code request makes the digits a code even though the last message did not ask for it; a secret typed at WARN gives HELP NOW."
+     }
+    }
+   ]
+  }
+ ]
+}

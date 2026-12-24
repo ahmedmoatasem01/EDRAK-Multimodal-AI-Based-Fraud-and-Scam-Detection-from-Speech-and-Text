@@ -1,0 +1,225 @@
+{
+ "type": "decision",
+ "decision": {
+  "schema": "edrak.decision/1",
+  "card_id": "C002-02",
+  "revision": 0,
+  "viewer_account": "U",
+  "level": "WARN",
+  "checked": true,
+  "slots": [
+   {
+    "slot_id": "s1",
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "level": "WARN"
+   }
+  ],
+  "reason": {
+   "template": "warn:request",
+   "facts": {
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "asked_again": 0,
+    "tactics": [
+     "URGENCY_SCARCITY"
+    ],
+    "rule": "P4",
+    "rule_line": "No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+    "claims_to_be": "Horizon Bank"
+   }
+  },
+  "help": null,
+  "ui": {
+   "sound": true,
+   "vibrate": true,
+   "full_screen": true,
+   "protection_notice": false,
+   "badges": [
+    "unverified_brand_claim"
+   ],
+   "show_to_other_party": false
+  },
+  "rules": [
+   "P4"
+  ],
+  "history_kept": true
+ },
+ "text": "This account claims to be Horizon Bank but is not verified; it is asking you to share a one-time code. They are rushing you. No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "DISCLOSE_SECRET",
+   "object_type": "OTP",
+   "means": null,
+   "opened_by": "O",
+   "opened_card": "C002-02",
+   "last_card": "C002-02",
+   "last_ask_at": 0.0,
+   "status": "pending",
+   "reask_count": 0,
+   "level": "WARN",
+   "max_level": "WARN",
+   "status_at": 0.0
+  }
+ ],
+ "card": {
+  "schema": "edrak.card/1",
+  "card_id": "C002-02",
+  "conversation_id": "C002",
+  "note_id": null,
+  "part": null,
+  "viewer_account": "U",
+  "seq": 2,
+  "revision": 0,
+  "channel": "call_segment",
+  "sender_role": "O",
+  "call_id": "C002-call",
+  "occurred_at": 0.0,
+  "available_at": 1.6,
+  "text": {
+   "masked": "read me the six digits we sent you now",
+   "language": {
+    "tag": "en",
+    "supported": true
+   },
+   "source": "asr"
+  },
+  "masks": [],
+  "speech": {
+   "segment": {
+    "start_s": 0.0,
+    "end_s": 0.0
+   },
+   "words": [
+    {
+     "w": "read",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "me",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "the",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "six",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "digits",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "we",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "sent",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "you",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    },
+    {
+     "w": "now",
+     "start_s": 0.0,
+     "end_s": 0.0,
+     "conf": 0.93
+    }
+   ],
+   "mean_conf": 0.93,
+   "speech_ratio": 0.9,
+   "recogniser": "mock-asr (floor test)",
+   "reviewed": false
+  },
+  "links": [],
+  "contact": {
+   "new_contact": true,
+   "in_contacts": false,
+   "history_days": 0,
+   "verified_business": false,
+   "official_domains": [],
+   "display_name_claims_brand": "Horizon Bank",
+   "name_matches_saved_contact": null
+  },
+  "checks": {
+   "brand_vs_link": []
+  },
+  "block_status": {
+   "text": "present",
+   "speech": "present",
+   "links": "absent",
+   "contact": "present"
+  },
+  "provenance": [
+   {
+    "module": "card-builder-floor",
+    "version": "1.2",
+    "latency_ms": 3.0
+   }
+  ],
+  "trust": "UNTRUSTED"
+ },
+ "s1_output": {
+  "schema": "edrak.s1_output/2",
+  "card_id": "C002-02",
+  "revision": 0,
+  "read": true,
+  "asks": [
+   {
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "means": null,
+    "p": 0.9
+   }
+  ],
+  "mentions": [],
+  "updates": [],
+  "tactics": {
+   "AUTHORITY_IMPERSONATION": 0.0,
+   "URGENCY_SCARCITY": 0.9,
+   "FEAR_INTIMIDATION": 0.0,
+   "PHANTOM_RICHES": 0.0,
+   "ISOLATION_SECRECY": 0.0,
+   "ANTI_VERIFICATION": 0.0
+  },
+  "marketing": 0.0,
+  "model": {
+   "name": "stub-s1-keyword-rules",
+   "version": "poc-0.1"
+  },
+  "latency_ms": 0.176
+ },
+ "tracker_events": [
+  {
+   "gold": "C002-02-a0",
+   "slot": "s1",
+   "kind": "open"
+  }
+ ],
+ "previous_level": "SAFE",
+ "schema_errors": [],
+ "expected": null
+}

@@ -1,0 +1,68 @@
+<!doctype html><html><head><style>@font-face{font-family:'Readex Pro';src:url('../fonts/ReadexPro-Variable.ttf') format('truetype');font-weight:160 700}html,body{margin:0;background:#000}</style><meta charset="utf-8"><style>*{animation-delay:0s!important;animation-duration:0s!important;animation-iteration-count:1!important;transition:none!important}</style></head><body style="margin:0">
+
+
+<style>
+.p1{--ink:#FFFFFF;--focus:#FFFFFF;--btn2:rgba(255,255,255,.04);--btn2-line:rgba(255,255,255,.22);--warn:#FF6B1A;--warn-ink:#000000;--in-bg:#232323;--own-bg:#FFFFFF;--bg-welcome:#000000;--logo-t0:#FFFFFF;--logo-t1:#FFFFFF;--logo-t2:#FFFFFF;--logo-glow:#FFFFFF;--logo-glow-op:0;--logo-stem:#000000;--logo-dot:#FF6B1A;--logo-halo:#FF6B1A;--logo-halo-op:0;--logo-shadow:drop-shadow(0 14px 30px rgba(255,255,255,.07));--welcome-ink-2:#A3A3A3;--ph:rgba(255,255,255,.3);--own-ph:rgba(0,0,0,.34);--flag-bg:rgba(255,107,26,.1);--flag-line:#FF6B1A;--flag-glow:0 0 0 0 transparent;--warn-pulse:rgba(255,107,26,.7);--cta:#FFFFFF;--cta-ink:#000000}
+body{margin:0;background:#000}
+a{color:var(--ink)}
+@keyframes alef{from{transform:scaleY(.15);opacity:0}to{transform:none;opacity:1}}
+@keyframes dot{from{transform:translateY(-30px);opacity:0}55%{transform:translateY(4px);opacity:1}75%{transform:translateY(-2px)}to{transform:none}}
+@keyframes halo{from{transform:scale(.3);opacity:0}45%{opacity:1}to{transform:none}}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.alef{transform-box:fill-box;transform-origin:50% 100%;animation:alef .5s cubic-bezier(.2,.8,.2,1) .15s backwards}
+.dot{transform-box:fill-box;transform-origin:center;animation:dot .7s cubic-bezier(.3,.7,.4,1) .55s backwards}
+.halo{transform-box:fill-box;transform-origin:center;animation:halo .9s ease-out .95s backwards}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{transform:scale(0)}to{transform:none}}
+@keyframes ping{from{box-shadow:0 0 0 0 var(--warn-pulse)}to{box-shadow:0 0 0 14px transparent}}
+.rise{animation:rise .6s cubic-bezier(.2,.8,.2,1) 1.1s backwards}
+.b{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
+.b1{animation-delay:1.35s}.b2{animation-delay:1.6s}.b3{animation-delay:1.85s}
+.flagbox{animation:fade .5s ease 2.5s backwards}
+.flag{animation:pop .5s cubic-bezier(.3,1.6,.5,1) 2.5s backwards,ping .8s ease-out 3s 2 backwards}
+.press{transition:transform .15s ease}.press:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.alef,.dot,.halo,.rise,.b,.flagbox,.flag{animation:none}.press:active{transform:none}}
+</style>
+
+<div class="p1" style="position:relative;overflow:hidden;width:390px;height:844px;box-sizing:border-box;padding:110px 28px 36px;display:flex;flex-direction:column;color:var(--ink);font-family:&#x27;Readex Pro&#x27;,&#x27;Segoe UI&#x27;,system-ui,sans-serif;background:var(--bg-welcome)">
+
+<svg viewbox="0 0 120 120" width="96" height="96" role="img" aria-label="EDRAK" style="position:relative;filter:var(--logo-shadow)">
+<defs>
+<lineargradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--logo-t0)"></stop><stop offset=".55" style="stop-color:var(--logo-t1)"></stop><stop offset="1" style="stop-color:var(--logo-t2)"></stop></lineargradient>
+<radialgradient id="ig" cx="1" cy="1" r=".9"><stop offset="0" style="stop-color:var(--logo-glow);stop-opacity:var(--logo-glow-op)"></stop><stop offset="1" style="stop-color:var(--logo-glow);stop-opacity:0"></stop></radialgradient>
+<radialgradient id="ih"><stop offset="0" style="stop-color:var(--logo-halo);stop-opacity:var(--logo-halo-op)"></stop><stop offset="1" style="stop-color:var(--logo-halo);stop-opacity:0"></stop></radialgradient>
+<clippath id="ic"><rect width="120" height="120" rx="30"></rect></clippath>
+</defs>
+<g clip-path="url(#ic)"><rect width="120" height="120" fill="url(#ib)"></rect><rect width="120" height="120" fill="url(#ig)"></rect></g>
+<path class="alef" d="M51 32.5a9 9 0 0 1 18 0l-2.2 38a6.8 6.8 0 0 1-13.6 0z" style="fill:var(--logo-stem)"></path>
+<circle class="halo" cx="60" cy="88" r="17" fill="url(#ih)"></circle>
+<circle class="dot" cx="60" cy="88" r="7.5" style="fill:var(--logo-dot)"></circle>
+</svg>
+
+<div style="position:relative;margin-top:24px;display:flex;flex-direction:column;gap:2px">
+<div style="font-size:40px;line-height:44px;font-weight:600;letter-spacing:.14em">EDRAK</div>
+<div lang="ar" dir="rtl" style="align-self:flex-start;font-size:24px;line-height:34px;font-weight:500;color:var(--welcome-ink-2)">إدراك</div>
+</div>
+
+<div aria-hidden="true" style="position:relative;margin-top:44px;display:flex;flex-direction:column;gap:10px">
+<span class="b b1" style="align-self:flex-start;width:184px;box-sizing:border-box;padding:13px 14px;border-radius:20px 20px 20px 6px;background:var(--in-bg);display:flex;flex-direction:column;gap:7px"><i style="display:block;height:7px;border-radius:4px;background:var(--ph)"></i><i style="display:block;width:62%;height:7px;border-radius:4px;background:var(--ph)"></i></span>
+<span class="b b2" style="align-self:flex-end;width:128px;box-sizing:border-box;padding:13px 14px;border-radius:20px 20px 6px 20px;background:var(--own-bg)"><i style="display:block;height:7px;border-radius:4px;background:var(--own-ph)"></i></span>
+<span class="b b3" style="position:relative;align-self:flex-start;width:236px;box-sizing:border-box;padding:13px 14px;border-radius:20px 20px 20px 6px;background:var(--in-bg);display:flex;flex-direction:column;gap:7px">
+<span class="flagbox" style="position:absolute;inset:0;border-radius:20px 20px 20px 6px;background:var(--flag-bg);box-shadow:inset 0 0 0 1.5px var(--flag-line),var(--flag-glow)"></span>
+<i style="position:relative;display:block;height:7px;border-radius:4px;background:var(--ph)"></i><i style="position:relative;display:block;width:76%;height:7px;border-radius:4px;background:var(--ph)"></i>
+<span class="flag" style="position:absolute;top:-12px;right:-12px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--warn);color:var(--warn-ink)"><svg viewbox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg></span>
+</span>
+</div>
+
+<div class="rise" style="position:relative;margin-top:auto;display:flex;flex-direction:column;gap:6px">
+<h1 style="margin:0;font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.01em">Chat freely.</h1>
+<p style="margin:0;font-size:18px;line-height:26px;color:var(--welcome-ink-2)">We catch the scams.</p>
+</div>
+
+<div style="position:relative;margin-top:32px;display:flex;flex-direction:column;gap:12px">
+<a class="press" href="Chats.dc.html" style="height:54px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--cta);color:var(--cta-ink);font-size:16px;font-weight:600;text-decoration:none">Continue with Google</a>
+<a class="press" href="Chats.dc.html" style="height:54px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--btn2);border:1px solid var(--btn2-line);color:var(--ink);font-size:16px;font-weight:500;text-decoration:none">Use email</a>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EDRAK chat with a warning</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap">
+<style>
+.p1{--ground:#000000;--ink:#FFFFFF;--ink-2:#A3A3A3;--ink-3:#8C8C8C;--ink-hi:#D4D4D4;--focus:#FFFFFF;--field:#141414;--field-line:rgba(255,255,255,.07);--btn-soft:#1C1C1C;--accent:#FFFFFF;--accent-ink:#000000;--av-unknown:#0E0E0E;--av-unknown-ink:#8C8C8C;--av-unknown-edge:1.5px dashed rgba(255,255,255,.34);--caution:#FFCC00;--caution-text:#FFCC00;--caution-bg:#1F1A08;--caution-line:rgba(255,204,0,.42);--caution-note-ink:#FFE27A;--bg-chat:#0E0E0E;--chat-glow:none;--head:rgba(14,14,14,.82);--head-line:rgba(255,255,255,.08);--day-bg:#1C1C1C;--in-bg:#232323;--in-ink:#FFFFFF;--in-meta:#8A8A8A;--own-bg:#FFFFFF;--own-ink:#000000;--own-meta:rgba(0,0,0,.55);--tick:#000000;--vn-btn:rgba(255,255,255,.12);--vn-bar:#8C8C8C;--ev:#FF6B1A;--wall-ink:rgba(255,255,255,.065);--hold-ring:#FF6B1A;--hold-track:rgba(255,107,26,.3);--hint-ink:#FFC4A3;--mark-line:linear-gradient(#FF6B1A,#FF6B1A);--mark-ink:#FF8A4C;--wcard:#FF6B1A;--wcard-line:#FF6B1A;--wcard-shadow:0 12px 28px rgba(0,0,0,.55);--wcard-ink:#000000;--wcard-ink-2:#4A1D05;--wcard-icon-bg:#000000;--wcard-icon-ink:#FF6B1A;--wcard-pulse:rgba(255,255,255,.6);--wbtn:#FFFFFF;--wbtn-ink:#000000;--wbtn2:#E8590F;--wbtn2-line:#E8590F;--wbtn2-ink:#000000;--wpill:#24140A;--wpill-line:rgba(255,107,26,.55);--wpill-icon:#FF6B1A;--wpill-ink:#FFC4A3;--wpill-show:#FFFFFF}
+.p2{--ground:#0B0F2C;--ink:#ECEEF9;--ink-2:#A9AEDB;--ink-3:#8E94C6;--ink-hi:#C9CDF2;--focus:#8BE6FB;--field:rgba(255,255,255,.06);--field-line:rgba(255,255,255,.08);--btn-soft:rgba(255,255,255,.08);--accent:linear-gradient(135deg,#4743B5,#6C3BBD);--accent-ink:#FFFFFF;--av-unknown:#161B47;--av-unknown-ink:#A9AEDB;--av-unknown-edge:1.5px dashed rgba(169,174,219,.45);--caution:#F2B54C;--caution-text:#F2C46D;--caution-bg:#1D1C2F;--caution-line:rgba(242,181,76,.26);--caution-note-ink:#EADBBE;--bg-chat:radial-gradient(90% 40% at 50% 0%,rgba(71,67,181,.3),rgba(71,67,181,0) 75%),#0B0F2C;--chat-glow:radial-gradient(80% 70% at 50% 0%,rgba(255,92,124,.26),rgba(255,92,124,0) 75%);--head:linear-gradient(180deg,rgba(11,15,44,.94),rgba(11,15,44,.62));--head-line:rgba(255,255,255,.06);--day-bg:#161B47;--in-bg:#1A2050;--in-ink:#ECEEF9;--in-meta:#8E94C6;--own-bg:linear-gradient(135deg,#4743B5,#6C3BBD);--own-ink:#FFFFFF;--own-meta:#D9DBFA;--tick:#8BE6FB;--vn-btn:rgba(236,238,249,.12);--vn-bar:#9AA0D4;--ev:#FF8DA2;--wall-ink:rgba(169,174,219,.075);--hold-ring:#FF5C7C;--hold-track:rgba(255,92,124,.3);--hint-ink:#FFD0DA;--mark-line:linear-gradient(90deg,#FF5C7C,#FF8DA2);--mark-ink:#FFD3DC;--wcard:radial-gradient(80% 60% at 0% 0%,rgba(255,92,124,.32),rgba(255,92,124,0) 70%),linear-gradient(160deg,#3A1230 0%,#24102E 60%,#1A1036 100%);--wcard-line:rgba(255,122,147,.38);--wcard-shadow:0 12px 28px rgba(4,6,24,.55);--wcard-ink:#FFFFFF;--wcard-ink-2:#F1D9E1;--wcard-icon-bg:rgba(255,92,124,.2);--wcard-icon-ink:#FF8DA2;--wcard-pulse:rgba(255,92,124,.6);--wbtn:#FFFFFF;--wbtn-ink:#B0203F;--wbtn2:rgba(255,255,255,.08);--wbtn2-line:rgba(255,255,255,.22);--wbtn2-ink:#FFFFFF;--wpill:#2D1A37;--wpill-line:rgba(255,122,147,.4);--wpill-icon:#FF8DA2;--wpill-ink:#FFD0DA;--wpill-show:#FFFFFF}
+.p3{--ground:#060912;--ink:#FFFFFF;--ink-2:#9EA7C2;--ink-3:#7E89A8;--ink-hi:#CDD3E6;--focus:#8FA3FF;--field:#10152A;--field-line:rgba(255,255,255,.06);--btn-soft:#161C33;--accent:#2F54FF;--accent-ink:#FFFFFF;--av-unknown:#0B0F1E;--av-unknown-ink:#7E89A8;--av-unknown-edge:1.5px dashed rgba(158,167,194,.42);--caution:#FFCC00;--caution-text:#FFCC00;--caution-bg:#20201C;--caution-line:rgba(255,204,0,.42);--caution-note-ink:#FFE27A;--bg-chat:#0A0F1E;--chat-glow:none;--head:rgba(10,15,30,.82);--head-line:rgba(255,255,255,.07);--day-bg:#131A31;--in-bg:#161D36;--in-ink:#FFFFFF;--in-meta:#7E89A8;--own-bg:#2F54FF;--own-ink:#FFFFFF;--own-meta:rgba(255,255,255,.78);--tick:#FFFFFF;--vn-btn:rgba(255,255,255,.12);--vn-bar:#7E89A8;--ev:#FF6B1A;--wall-ink:rgba(158,167,194,.065);--hold-ring:#FF6B1A;--hold-track:rgba(255,107,26,.3);--hint-ink:#FFC4A3;--mark-line:linear-gradient(#FF6B1A,#FF6B1A);--mark-ink:#FF8A4C;--wcard:#FF6B1A;--wcard-line:#FF6B1A;--wcard-shadow:0 12px 28px rgba(0,0,0,.55);--wcard-ink:#000000;--wcard-ink-2:#4A1D05;--wcard-icon-bg:#000000;--wcard-icon-ink:#FF6B1A;--wcard-pulse:rgba(255,255,255,.6);--wbtn:#FFFFFF;--wbtn-ink:#000000;--wbtn2:#E8590F;--wbtn2-line:#E8590F;--wbtn2-ink:#000000;--wpill:#24140A;--wpill-line:rgba(255,107,26,.55);--wpill-icon:#FF6B1A;--wpill-ink:#FFC4A3;--wpill-show:#FFFFFF}
+body{margin:0;background:#000}
+a{color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+input{caret-color:var(--ink)}
+input::placeholder{color:var(--ink-3)}
+::selection{background:color-mix(in srgb,var(--ink) 28%,transparent)}
+.wall{-webkit-mask-repeat:repeat;mask-repeat:repeat}
+.wall-doodles{-webkit-mask-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22240%22 height=%22240%22 viewBox=%220 0 240 240%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 stroke-width=%222.0%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cg transform=%22translate%2810 8%29 rotate%28-12 10.8 10.8%29 scale%280.9%29%22%3E%3Cpath d=%22M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-8l-4.5 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z%22/%3E%3C/g%3E%3Cg transform=%22translate%2872 22%29 rotate%2814 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z%22/%3E%3C/g%3E%3Cg transform=%22translate%28132 6%29 rotate%28-8 10.2 10.2%29 scale%280.85%29%22%3E%3Cpath d=%22M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z%22/%3E%3Ccircle cx=%2212%22 cy=%2213%22 r=%223%22/%3E%3C/g%3E%3Cg transform=%22translate%28192 26%29 rotate%2818 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M9 18V5l12-2v13%22/%3E%3Ccircle cx=%226%22 cy=%2218%22 r=%223%22/%3E%3Ccircle cx=%2218%22 cy=%2216%22 r=%223%22/%3E%3C/g%3E%3Cg transform=%22translate%2836 70%29 rotate%2810 10.2 10.2%29 scale%280.85%29%22%3E%3Cpath d=%22M17 8h1a4 4 0 1 1 0 8h-1%22/%3E%3Cpath d=%22M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z%22/%3E%3Cpath d=%22M6 2v2M10 2v2M14 2v2%22/%3E%3C/g%3E%3Cg transform=%22translate%28100 78%29 rotate%28-16 9.0 9.0%29 scale%280.75%29%22%3E%3Cpath d=%22M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z%22/%3E%3C/g%3E%3Cg transform=%22translate%28160 66%29 rotate%288 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M22 2l-7 20-4-9-9-4z%22/%3E%3Cpath d=%22M22 2L11 13%22/%3E%3C/g%3E%3Cg transform=%22translate%28210 92%29 rotate%28-10 8.64 8.64%29 scale%280.72%29%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3Cpath d=%22M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01%22/%3E%3C/g%3E%3Cg transform=%22translate%288 134%29 rotate%286 10.2 10.2%29 scale%280.85%29%22%3E%3Cpath d=%22M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z%22/%3E%3C/g%3E%3Cg transform=%22translate%2870 138%29 rotate%28-14 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3%22/%3E%3C/g%3E%3Cg transform=%22translate%28132 128%29 rotate%2812 9.84 9.84%29 scale%280.82%29%22%3E%3Cpath d=%22M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5z%22/%3E%3Cpath d=%22M8 14v.5M16 14v.5%22/%3E%3C/g%3E%3Cg transform=%22translate%28192 146%29 rotate%28-6 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Crect x=%223%22 y=%228%22 width=%2218%22 height=%224%22 rx=%221%22/%3E%3Cpath d=%22M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5%22/%3E%3C/g%3E%3Cg transform=%22translate%2840 196%29 rotate%28-10 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z%22/%3E%3Ccircle cx=%2212%22 cy=%2210%22 r=%223%22/%3E%3C/g%3E%3Cg transform=%22translate%28100 200%29 rotate%288 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z%22/%3E%3C/g%3E%3Cg transform=%22translate%28160 188%29 rotate%280 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%224%22/%3E%3Cpath d=%22M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41%22/%3E%3C/g%3E%3Cg transform=%22translate%28212 204%29 rotate%2816 9.0 9.0%29 scale%280.75%29%22%3E%3Crect x=%229%22 y=%223%22 width=%226%22 height=%2211%22 rx=%223%22/%3E%3Cpath d=%22M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E');mask-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22240%22 height=%22240%22 viewBox=%220 0 240 240%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 stroke-width=%222.0%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cg transform=%22translate%2810 8%29 rotate%28-12 10.8 10.8%29 scale%280.9%29%22%3E%3Cpath d=%22M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-8l-4.5 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z%22/%3E%3C/g%3E%3Cg transform=%22translate%2872 22%29 rotate%2814 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z%22/%3E%3C/g%3E%3Cg transform=%22translate%28132 6%29 rotate%28-8 10.2 10.2%29 scale%280.85%29%22%3E%3Cpath d=%22M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z%22/%3E%3Ccircle cx=%2212%22 cy=%2213%22 r=%223%22/%3E%3C/g%3E%3Cg transform=%22translate%28192 26%29 rotate%2818 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M9 18V5l12-2v13%22/%3E%3Ccircle cx=%226%22 cy=%2218%22 r=%223%22/%3E%3Ccircle cx=%2218%22 cy=%2216%22 r=%223%22/%3E%3C/g%3E%3Cg transform=%22translate%2836 70%29 rotate%2810 10.2 10.2%29 scale%280.85%29%22%3E%3Cpath d=%22M17 8h1a4 4 0 1 1 0 8h-1%22/%3E%3Cpath d=%22M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z%22/%3E%3Cpath d=%22M6 2v2M10 2v2M14 2v2%22/%3E%3C/g%3E%3Cg transform=%22translate%28100 78%29 rotate%28-16 9.0 9.0%29 scale%280.75%29%22%3E%3Cpath d=%22M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z%22/%3E%3C/g%3E%3Cg transform=%22translate%28160 66%29 rotate%288 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M22 2l-7 20-4-9-9-4z%22/%3E%3Cpath d=%22M22 2L11 13%22/%3E%3C/g%3E%3Cg transform=%22translate%28210 92%29 rotate%28-10 8.64 8.64%29 scale%280.72%29%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3Cpath d=%22M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01%22/%3E%3C/g%3E%3Cg transform=%22translate%288 134%29 rotate%286 10.2 10.2%29 scale%280.85%29%22%3E%3Cpath d=%22M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z%22/%3E%3C/g%3E%3Cg transform=%22translate%2870 138%29 rotate%28-14 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3%22/%3E%3C/g%3E%3Cg transform=%22translate%28132 128%29 rotate%2812 9.84 9.84%29 scale%280.82%29%22%3E%3Cpath d=%22M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5z%22/%3E%3Cpath d=%22M8 14v.5M16 14v.5%22/%3E%3C/g%3E%3Cg transform=%22translate%28192 146%29 rotate%28-6 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Crect x=%223%22 y=%228%22 width=%2218%22 height=%224%22 rx=%221%22/%3E%3Cpath d=%22M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5%22/%3E%3C/g%3E%3Cg transform=%22translate%2840 196%29 rotate%28-10 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z%22/%3E%3Ccircle cx=%2212%22 cy=%2210%22 r=%223%22/%3E%3C/g%3E%3Cg transform=%22translate%28100 200%29 rotate%288 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Cpath d=%22M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z%22/%3E%3C/g%3E%3Cg transform=%22translate%28160 188%29 rotate%280 9.600000000000001 9.600000000000001%29 scale%280.8%29%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%224%22/%3E%3Cpath d=%22M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41%22/%3E%3C/g%3E%3Cg transform=%22translate%28212 204%29 rotate%2816 9.0 9.0%29 scale%280.75%29%22%3E%3Crect x=%229%22 y=%223%22 width=%226%22 height=%2211%22 rx=%223%22/%3E%3Cpath d=%22M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E');-webkit-mask-size:240px 240px;mask-size:240px 240px}
+.wall-dots{-webkit-mask-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2222%22 height=%2222%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%221.1%22 fill=%22%23000%22/%3E%3C/svg%3E');mask-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2222%22 height=%2222%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%221.1%22 fill=%22%23000%22/%3E%3C/svg%3E');-webkit-mask-size:22px 22px;mask-size:22px 22px}
+.wall-plain{display:none}
+@keyframes grow{from{max-height:0;opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes ring{from{box-shadow:0 0 0 0 var(--wcard-pulse)}to{box-shadow:0 0 0 14px transparent}}
+@keyframes mark{from{background-size:0% 2px;color:var(--in-ink)}to{background-size:100% 2px;color:var(--mark-ink)}}
+@keyframes evf{from{background-color:var(--vn-bar)}}
+@keyframes blink{50%{opacity:0}}
+.mark{background:var(--mark-line) left 100%/100% 2px no-repeat;color:var(--mark-ink);padding-bottom:1px;animation:mark .7s cubic-bezier(.3,.8,.3,1) backwards}
+.ev{animation:evf .6s ease var(--evd) backwards}
+.press{transition:transform .15s ease}.press:active{transform:scale(.95)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.m{animation:grow .42s cubic-bezier(.2,.8,.2,1) backwards}
+.card{animation:grow .4s cubic-bezier(.05,.7,.1,1) backwards}
+.glow{animation:fade 1s ease backwards}
+.ring{animation:ring .7s ease-out 2 backwards}
+.fade{animation:fade .3s ease}
+.caret{display:inline-block;width:2px;height:20px;margin-left:2px;background:var(--ink);vertical-align:middle;animation:blink 1s steps(1) infinite}
+.hold .fill{stroke-dashoffset:170;transition:stroke-dashoffset .25s ease-out}
+.hold:active .fill{stroke-dashoffset:0;transition:stroke-dashoffset 1.5s linear}
+.still .m,.still .mark,.still .ev{animation:none}
+@media (prefers-reduced-motion: reduce){.m,.card,.glow,.ring,.fade,.mark,.ev,.caret{animation:none}.press:active{transform:none}}
+</style>
+</helmet>
+<div class="{{pal}} {{modeClass}}" style="position:relative;overflow:hidden;width:390px;height:844px;display:flex;flex-direction:column;color:var(--ink);font-family:'Readex Pro','Segoe UI',system-ui,sans-serif;background:var(--bg-chat)">
+<div class="wall {{wallClass}}" aria-hidden="true" style="position:absolute;inset:0;background:var(--wall-ink);pointer-events:none"></div>
+<div class="glow" aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:380px;background:var(--chat-glow);animation-delay:3.6s;pointer-events:none"></div>
+
+<header style="position:absolute;top:0;left:0;right:0;z-index:2;height:100px;box-sizing:border-box;padding:48px 4px 0 2px;display:flex;align-items:center;background:var(--head);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--head-line)">
+<a href="Chats.dc.html" aria-label="Back" style="width:48px;height:48px;display:grid;place-items:center;color:var(--ink)"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<span style="flex:none;width:40px;height:40px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;background:var(--av-unknown);color:var(--av-unknown-ink);border:var(--av-unknown-edge);font-size:14px;font-weight:600">HB</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;margin-left:10px">
+<span style="font-size:16px;line-height:22px;font-weight:600">Horizon Bank</span>
+<span style="font-size:12px;line-height:16px;color:var(--caution-text)">Not verified</span>
+</span>
+<a href="Call.dc.html" aria-label="Call" style="width:48px;height:48px;display:grid;place-items:center;color:var(--ink)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a11.5 11.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.1 2A16.5 16.5 0 0 1 4.6 5.6a2 2 0 0 1 2-2.1z"></path></svg></a>
+<button aria-label="More" style="width:48px;height:48px;display:grid;place-items:center;color:var(--ink)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg></button>
+</header>
+
+<div style="position:relative;flex:1;min-height:0;overflow:hidden;padding:108px 12px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px">
+<span class="m" style="align-self:center;max-height:40px;overflow:hidden;margin-bottom:6px;height:26px;box-sizing:border-box;padding:0 12px;border-radius:999px;display:flex;align-items:center;background:var(--day-bg);box-shadow:inset 0 0 0 1px var(--field-line);font-size:12px;color:var(--ink-2)">Today</span>
+<div class="m" style="position:relative;align-self:flex-start;max-width:82%;max-height:200px;overflow:hidden;animation-delay:.2s;box-sizing:border-box;padding:9px 12px 6px;border-radius:20px 20px 20px 6px;background:var(--in-bg);color:var(--in-ink);display:flex;flex-direction:column">
+<span style="font-size:16px;line-height:22px">Hello, this is the fraud team at Horizon Bank. Your card will be frozen today.</span>
+<span style="align-self:flex-end;font-size:12px;line-height:16px;color:var(--in-meta)">9:38</span>
+</div>
+<div class="m" role="note" style="align-self:center;max-height:80px;overflow:hidden;animation-delay:.9s;display:flex;align-items:center;gap:8px;height:34px;box-sizing:border-box;padding:0 14px 0 10px;border-radius:999px;background:var(--caution-bg);border:1px solid var(--caution-line);font-size:13px;color:var(--caution-note-ink)">
+<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="fill:var(--caution)"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg>Says it's a bank. Not verified.
+</div>
+<div class="m" style="position:relative;align-self:flex-end;max-width:82%;max-height:200px;overflow:hidden;animation-delay:1.6s;box-sizing:border-box;padding:9px 12px 6px;border-radius:20px 20px 6px 20px;background:var(--own-bg);color:var(--own-ink);display:flex;flex-direction:column">
+<span style="font-size:16px;line-height:22px">Frozen? Why?</span>
+<span style="align-self:flex-end;display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--own-meta)">9:39<svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="Read" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--tick)"><path d="M2.5 12.5l4 4L15 8M10.5 15.5l1 1L20 8"></path></svg></span>
+</div>
+<div class="m" style="align-self:flex-start;max-height:200px;overflow:hidden;animation-delay:2.3s;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 4px;border-radius:20px 20px 20px 6px;background:var(--in-bg);color:var(--in-ink);--evd:{{markDelay}}">
+<button aria-label="Play voice note" style="width:48px;height:48px;display:grid;place-items:center"><span style="width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--vn-btn)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span></button>
+<span role="img" aria-label="Voice note. EDRAK marked the part that asks for your code." style="display:flex;align-items:center;gap:2px;height:26px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="22"><span class="{{b.cls}}" style="width:3px;height:{{b.h}};border-radius:2px;background-color:{{b.bg}}"></span></sc-for></span>
+<span style="margin-left:2px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums">0:14</span>
+</div>
+<div class="m" style="align-self:flex-start;max-width:82%;max-height:200px;overflow:hidden;animation-delay:3s;box-sizing:border-box;padding:9px 12px 6px;border-radius:20px 20px 20px 6px;background:var(--in-bg);color:var(--in-ink);display:flex;flex-direction:column">
+<span style="font-size:16px;line-height:22px">Send me the <mark class="mark" style="animation-delay:{{markDelay}}">6 digit code</mark> we just sent you, quickly.</span>
+<span style="align-self:flex-end;font-size:12px;line-height:16px;color:var(--in-meta)">9:41</span>
+</div>
+</div>
+
+<sc-if value="{{showCard}}" hint-placeholder-val="{{true}}">
+<section class="card" role="alert" aria-label="Warning" style="position:relative;overflow:hidden;flex:none;max-height:300px;margin:0 12px 8px;border-radius:28px;padding:16px;background:var(--wcard);color:var(--wcard-ink);border:1px solid var(--wcard-line);box-shadow:var(--wcard-shadow);animation-delay:{{cardDelay}}">
+<div style="display:flex;align-items:center;gap:12px">
+<span class="ring" style="flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--wcard-icon-bg);color:var(--wcard-icon-ink);animation-delay:{{ringDelay}}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg></span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column">
+<span style="font-size:20px;line-height:25px;font-weight:600">Don't share the code</span>
+<span style="font-size:14px;line-height:20px;color:var(--wcard-ink-2)">No bank ever asks for it.</span>
+</span>
+<button onClick="{{hide}}" aria-label="Hide warning" style="flex:none;width:48px;height:48px;margin:-10px -12px 0 0;align-self:flex-start;display:grid;place-items:center;color:var(--wcard-ink-2)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px">
+<button class="press" onClick="{{block}}" style="height:48px;border-radius:999px;background:var(--wbtn);color:var(--wbtn-ink);font-size:16px;font-weight:600">Block</button>
+<a class="press" href="HelpNow.dc.html" style="height:48px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--wbtn2);border:1px solid var(--wbtn2-line);color:var(--wbtn2-ink);font-size:16px;font-weight:500;text-decoration:none">I shared it</a>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{showPill}}" hint-placeholder-val="{{false}}">
+<button class="fade" onClick="{{show}}" style="position:relative;flex:none;margin:0 12px 8px;height:48px;box-sizing:border-box;padding:0 16px 0 12px;border-radius:999px;display:flex;align-items:center;gap:10px;background:var(--wpill);border:1px solid var(--wpill-line)">
+<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="fill:var(--wpill-icon)"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg>
+<span style="font-size:14px;font-weight:500;color:var(--wpill-ink)">Asked for your code</span>
+<span style="margin-left:auto;font-size:14px;font-weight:600;color:var(--wpill-show)">Show</span>
+</button>
+</sc-if>
+
+<sc-if value="{{showComposer}}" hint-placeholder-val="{{true}}">
+<div style="position:relative;flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px 22px">
+<button aria-label="Add a file" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--btn-soft);color:var(--ink-hi)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+<label style="flex:1;min-width:0;height:48px;box-sizing:border-box;border-radius:999px;background:var(--field);border:1px solid var(--field-line);display:flex;align-items:center;padding:0 16px"><input aria-label="Message" placeholder="Message" style="flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:inherit;font-size:16px"></label>
+<button class="press" aria-label="Record a voice note" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></button>
+</div>
+</sc-if>
+
+<sc-if value="{{showCode}}" hint-placeholder-val="{{false}}">
+<div style="position:relative;flex:none;display:flex;flex-direction:column;gap:10px;padding:2px 12px 22px">
+<span class="fade" role="note" style="align-self:flex-end;display:flex;align-items:center;gap:6px;height:32px;box-sizing:border-box;padding:0 12px 0 10px;border-radius:999px;background:var(--wpill);border:1px solid var(--wpill-line);font-size:13px;color:var(--hint-ink)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="fill:var(--wpill-icon)"><path d="M9.6 5.2a2.4 2.4 0 0 1 4.8 0l-.7 8.4a1.7 1.7 0 0 1-3.4 0z"></path><circle cx="12" cy="19" r="2.1"></circle></svg>Looks like a code. Hold to send.</span>
+<div style="display:flex;align-items:center;gap:8px">
+<button aria-label="Add a file" style="width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--btn-soft);color:var(--ink-hi)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+<span aria-label="Message: 482913" style="flex:1;min-width:0;height:48px;box-sizing:border-box;border-radius:999px;background:var(--field);border:1px solid var(--field-line);display:flex;align-items:center;padding:0 16px;font-size:16px;letter-spacing:.08em;font-variant-numeric:tabular-nums"><mark class="mark" style="animation:none">482913</mark><span class="caret" aria-hidden="true"></span></span>
+<button class="hold" aria-label="Send. Hold for 1.5 seconds to send a code" style="position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink)">
+<svg viewBox="0 0 60 60" width="60" height="60" aria-hidden="true" style="position:absolute;left:-6px;top:-6px;transform:rotate(-90deg);pointer-events:none"><circle cx="30" cy="30" r="27" fill="none" stroke-width="3" style="stroke:var(--hold-track)"></circle><circle class="fill" cx="30" cy="30" r="27" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="170" style="stroke:var(--hold-ring)"></circle></svg>
+<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor" style="margin-left:2px"><path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.99.99 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"></path></svg>
+</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{blocked}}" hint-placeholder-val="{{false}}">
+<div class="fade" role="status" style="position:relative;flex:none;margin:6px 12px 24px;height:48px;box-sizing:border-box;padding:0 4px 0 16px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:var(--ground);font-size:14px;font-weight:500">Horizon Bank blocked<button onClick="{{unblock}}" style="height:48px;padding:0 14px;font-size:14px;font-weight:600">Undo</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"palette":{"editor":"enum","options":["Black and white","Earlier colours","Black and cobalt"],"default":"Black and white"},"wallpaper":{"editor":"enum","options":["Doodles","Dots","Plain"],"default":"Doodles"}}'>
+class Component extends DCLogic {
+  state = { dismissed: 'warn' === 'code', everDismissed: 'warn' === 'code', blocked: false };
+  renderVals() {
+    const PAL = { 'Black and white': 'p1', 'Earlier colours': 'p2', 'Black and cobalt': 'p3' };
+    const pal = PAL[this.props.palette ?? 'Black and white'] || 'p1';
+    const WALLS = { Doodles: 'wall-doodles', Dots: 'wall-dots', Plain: 'wall-plain' };
+    const code = 'warn' === 'code';
+    const s = this.state || {};
+    const heights = [8, 14, 20, 12, 22, 16, 10, 18, 24, 14, 9, 16, 20, 12, 8, 15, 19, 11, 7, 13, 17, 10];
+    const said = (i) => i >= 7 && i <= 12;
+    return {
+      pal,
+      modeClass: code ? 'still' : '',
+      wallClass: WALLS[this.props.wallpaper ?? 'Doodles'] || 'wall-doodles',
+      showCard: !s.dismissed && !s.blocked,
+      showPill: !!s.dismissed && !s.blocked,
+      showComposer: !s.blocked && !code,
+      showCode: !s.blocked && code,
+      blocked: !!s.blocked,
+      cardDelay: s.everDismissed ? '0s' : '3.6s',
+      ringDelay: s.everDismissed ? '.3s' : '3.9s',
+      markDelay: s.everDismissed ? '0s' : '3.3s',
+      hide: () => this.setState({ dismissed: true, everDismissed: true }),
+      show: () => this.setState({ dismissed: false }),
+      block: () => this.setState({ blocked: true, everDismissed: true }),
+      unblock: () => this.setState({ blocked: false, dismissed: true }),
+      bars: heights.map((h, i) => ({ h: h + 'px', cls: said(i) ? 'ev' : '', bg: said(i) ? 'var(--ev)' : 'var(--vn-bar)' }))
+    };
+  }
+}
+</script>
+</body>
+</html>
