@@ -19,7 +19,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 1.3 | Built. The picture tests wait for their first run on Linux | 9 components with 35 states. Those with an approved picture look the same beside it. 246 tests pass on Windows: every state fits at 100 % and 200 % text, every tap area is at least 48 x 48, keyboard and screen reader work | 2026-12-25 |
 | 1.4 | Built. The picture tests wait for their first run on Linux | 9 components with 30 states. Those with an approved picture look the same beside it. The tests also check: the hold button sends only after 1.5 seconds and never after a tap, a short hold or a finger that slides away; the ring opens twice; own and Arabic messages | 2026-12-25 |
 | 1.5 | Built. Two checks are open: the first run of the picture tests on Linux, and "no visible bands" on a real phone | Footer and dock look the same beside their pictures. The light of the call differs from the pictures by 1 to 2 of 255 (middle value), and neighbouring points never differ by more than 1, so there are no hard steps on the computer | 2026-12-25 |
-| 1.6 | **Waits for the approval of the team** | The gallery is in the dev build: start the app and tap the logo. It shows all parts of 1.2 to 1.5 in 21 sections. A test scrolls through all of it | 2026-12-25 |
+| 1.6 | **Waits for the approval of the team** | The gallery is in the dev build: start the app and tap the logo. It shows all parts of 1.2 to 1.5 in 21 sections. A test scrolls through all of it. It also runs in the Android build on an emulator (Android 16), with the app icon on the launcher. Still to check on a real phone: bands in the glow, and smooth edges (the emulator draws them jagged) | 2026-12-25 |
 
 ## Waiting for the team
 
