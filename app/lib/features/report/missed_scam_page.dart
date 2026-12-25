@@ -38,7 +38,12 @@ class MissedScamChatsPage extends ConsumerWidget {
         if (chats.isEmpty && !data.loaded)
           const LoadingList(side: 0)
         else if (chats.isEmpty)
-          const EdrakEmptyState(Texts.nothingToReport, icon: EdrakIcons.chat)
+          const Center(
+            child: EdrakEmptyState(
+              Texts.nothingToReport,
+              icon: EdrakIcons.chat,
+            ),
+          )
         else ...[
           const _Question(Texts.whichChat),
           for (final chat in chats)
@@ -132,7 +137,12 @@ class _MissedScamPageState extends ConsumerState<MissedScamPage> {
       ],
       children: [
         if (lines.isEmpty)
-          const EdrakEmptyState(Texts.nothingToReport, icon: EdrakIcons.chat)
+          const Center(
+            child: EdrakEmptyState(
+              Texts.nothingToReport,
+              icon: EdrakIcons.chat,
+            ),
+          )
         else if (chosen == null)
           const _Question(Texts.whichMessage),
         for (final line in lines)
