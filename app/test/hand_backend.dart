@@ -44,6 +44,39 @@ class HandBackend implements Backend {
   @override
   Future<void> report(Report report) async => reports.add(report);
 
+  /// What was asked about voice notes, and the sounds that the server has.
+  final aboutNotes = <String>[];
+  final sounds = <String, Uint8List>{};
+
+  /// The live connection is there, but these requests do not get through.
+  bool notesBreak = false;
+
+  void _note(String what) {
+    if (notesBreak || !online.value) throw const OfflineException();
+    aboutNotes.add(what);
+  }
+
+  @override
+  Future<SentNote> sendNote(NewNote note, Uint8List audio) async {
+    _note('send ${note.clientId}');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    sounds['n-${note.clientId}'] = audio;
+    return SentNote(
+      eventId: 'e-${note.clientId}',
+      seq: 100,
+      noteId: 'n-${note.clientId}',
+    );
+  }
+
+  @override
+  Future<Uint8List> noteAudio(String noteId) async {
+    _note('audio $noteId');
+    return sounds[noteId] ?? (throw const BackendException('not_found'));
+  }
+
+  @override
+  Future<void> noteReceived(String noteId) async => _note('received $noteId');
+
   /// The other requests get no answer.
   @override
   dynamic noSuchMethod(Invocation invocation) => throw const OfflineException();

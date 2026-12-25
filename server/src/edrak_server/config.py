@@ -26,6 +26,7 @@ class Settings:
     max_body_bytes: int = 64 * 1024
     max_note_bytes: int = 6 * 1024 * 1024
     body_timeout_s: int = 60
+    note_timeout_s: int = 180
 
     # The simple limit for one address. A whole room of testers can share one, so it is only against floods; the limits
     # for sign-in and for the search by email are their own (tasks 4.3 and 4.7).
@@ -55,6 +56,10 @@ class Settings:
     queue_key: str = field(default="only-for-a-laptop-queue-key-00000", repr=False)
     # After this an item is given up.
     queue_days: int = 30
+    # Where the sound of voice notes waits, encrypted with the same key. Git ignores this folder.
+    note_dir: str = "data/notes"
+    # For one account. Five minutes are more than a megabyte, and a full disk would stop everybody.
+    notes_per_hour: int = 120
 
     # The id of the web client in the team's Google project. Without it nobody can sign in with Google.
     google_client_id: str = ""

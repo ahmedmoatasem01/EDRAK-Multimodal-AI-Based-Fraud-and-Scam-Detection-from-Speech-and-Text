@@ -32,7 +32,7 @@ class ServerBackend implements Backend {
            connectTimeout: const Duration(seconds: 10),
            sendTimeout: const Duration(seconds: 15),
            receiveTimeout: const Duration(seconds: 15),
-           responseType: ResponseType.plain,
+           responseType: ResponseType.bytes,
            followRedirects: false,
            validateStatus: (_) => true,
          ),
@@ -254,36 +254,64 @@ class ServerBackend implements Backend {
   // --- Requests ---
 
   /// A request with the access token. When the token is too old, it is renewed once.
-  Future<Object?> _ask(String method, String path, [Object? body]) async {
+  Future<Object?> _ask(
+    String method,
+    String path, [
+    Object? body,
+    bool isSound = false,
+  ]) async {
     final token = _access ?? await _renew();
     try {
-      return await _send(method, path, body: body, token: token);
+      return await _send(
+        method,
+        path,
+        body: body,
+        token: token,
+        isSound: isSound,
+      );
     } on _TokenRefused {
       if (identical(_access, token)) _access = null;
       // The renewal also says why, when this phone was signed out.
       final next = _access ?? await _renew();
       try {
-        return await _send(method, path, body: body, token: next);
+        return await _send(
+          method,
+          path,
+          body: body,
+          token: next,
+          isSound: isSound,
+        );
       } on _TokenRefused {
         throw const BackendException('signed_out');
       }
     }
   }
 
+  /// With [isSound] the answer is the bytes themselves, not JSON. A voice note goes out as a form.
   Future<Object?> _send(
     String method,
     String path, {
     Object? body,
     String? token,
+    bool isSound = false,
   }) async {
-    final Response<String> answer;
+    final Response<List<int>> answer;
     try {
-      answer = await _http.request<String>(
+      answer = await _http.request<List<int>>(
         path,
-        data: body == null ? null : jsonEncode(body),
+        data: switch (body) {
+          null => null,
+          _Upload() => body.form,
+          _ => jsonEncode(body),
+        },
         options: Options(
           method: method,
-          contentType: body == null ? null : Headers.jsonContentType,
+          sendTimeout: body is _Upload ? _uploadTime : null,
+          contentType: switch (body) {
+            null => null,
+            _Upload() => Headers.multipartFormDataContentType,
+            _ => Headers.jsonContentType,
+          },
           headers: {if (token != null) 'Authorization': 'Bearer $token'},
         ),
       );
@@ -298,9 +326,14 @@ class ServerBackend implements Backend {
       if (token != null) _reached(yes: false);
       throw const OfflineException();
     }
+    final data = answer.data ?? const <int>[];
+    if (isSound && status == 200) {
+      _reached(yes: true);
+      return data is Uint8List ? data : Uint8List.fromList(data);
+    }
     final Object? content;
     try {
-      final text = answer.data ?? '';
+      final text = utf8.decode(data);
       content = text.isEmpty ? null : jsonDecode(text);
     } on FormatException {
       throw const BackendException('server_error');
@@ -541,16 +574,29 @@ class ServerBackend implements Backend {
   Future<ServerConfig> config() async =>
       ServerConfig.fromJson(_map(await _send('GET', '/config')));
 
+  // --- Voice notes ---
+
+  /// A megabyte needs its time on a slow network. The server waits as long.
+  static const _uploadTime = Duration(minutes: 3);
+
+  @override
+  Future<SentNote> sendNote(NewNote note, Uint8List audio) async =>
+      SentNote.fromJson(
+        _map(await _ask('POST', '/notes', _Upload(note, audio))),
+      );
+
+  @override
+  Future<Uint8List> noteAudio(String noteId) async =>
+      (await _ask('GET', '/notes/$noteId/audio', null, true))! as Uint8List;
+
+  @override
+  Future<void> noteReceived(String noteId) =>
+      _ask('POST', '/notes/$noteId/received');
+
   // --- Later phases ---
 
   @override
   Future<Decision?> protection(String conversationId) => _notYet();
-  @override
-  Future<SentNote> sendNote(NewNote note, Uint8List audio) => _notYet();
-  @override
-  Future<Uint8List> noteAudio(String noteId) => _notYet();
-  @override
-  Future<void> noteReceived(String noteId) => _notYet();
   @override
   Future<StartedCall> startCall(NewCall call) => _notYet();
   @override
@@ -582,4 +628,21 @@ class _SignedOutByServer implements Exception {
   const _SignedOutByServer(this.why);
 
   final String why;
+}
+
+class _Upload {
+  const _Upload(this.note, this.audio);
+
+  final NewNote note;
+  final Uint8List audio;
+
+  /// A form can be sent only once, so every try gets a new one.
+  FormData get form => FormData.fromMap({
+    for (final MapEntry(:key, :value) in note.toJson().entries) key: '$value',
+    'audio': MultipartFile.fromBytes(
+      audio,
+      filename: 'note.m4a',
+      contentType: DioMediaType('audio', 'mp4'),
+    ),
+  });
 }

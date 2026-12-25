@@ -112,6 +112,22 @@ class ItemTable extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// The sound of voice notes, my own and theirs.
+@DataClassName('SoundRow')
+class SoundTable extends Table {
+  @override
+  String get tableName => 'sounds';
+
+  TextColumn get noteId => text()();
+  BlobColumn get sound => blob()();
+
+  /// The server knows that it is here, and needs it no more.
+  BoolColumn get told => boolean()();
+
+  @override
+  Set<Column> get primaryKey => {noteId};
+}
+
 /// Single things: whose data this is, my profile, the deleted accounts, and whether the chats were loaded once.
 @DataClassName('OneRow')
 class OneTable extends Table {
@@ -138,6 +154,7 @@ typedef Change = void Function(Batch batch);
     CallTable,
     AlertTable,
     ItemTable,
+    SoundTable,
     OneTable,
   ],
 )
@@ -153,7 +170,14 @@ class PhoneDatabase extends _$PhoneDatabase {
   static const _loaded = 'loaded';
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) await migrator.createTable(soundTable);
+    },
+  );
 
   Future<String?> get owner => _one(_owner);
 
@@ -242,6 +266,38 @@ class PhoneDatabase extends _$PhoneDatabase {
     final known = {for (final row in await select(itemTable).get()) row.id};
     return (data, known);
   }
+
+  /// The voice notes whose sound is here, and whether the server knows it.
+  Future<Map<String, bool>> sounds() async {
+    final here = selectOnly(soundTable)
+      ..addColumns([soundTable.noteId, soundTable.told]);
+    return {
+      for (final row in await here.get())
+        row.read(soundTable.noteId)!: row.read(soundTable.told)!,
+    };
+  }
+
+  Future<Uint8List?> sound(String noteId) =>
+      (select(soundTable)..where((one) => one.noteId.equals(noteId)))
+          .map((one) => one.sound)
+          .getSingleOrNull();
+
+  Change addSound(String noteId, Uint8List sound, {required bool told}) =>
+      (batch) => batch.insert(
+        soundTable,
+        SoundRow(noteId: noteId, sound: sound, told: told),
+        mode: InsertMode.insertOrReplace,
+      );
+
+  Change changeSound(String noteId, {String? name, bool? told}) =>
+      (batch) => batch.update(
+        soundTable,
+        SoundTableCompanion(
+          noteId: Value.absentIfNull(name),
+          told: Value.absentIfNull(told),
+        ),
+        where: (one) => one.noteId.equals(noteId),
+      );
 
   static Map<String, dynamic> _map(String text) =>
       jsonDecode(text) as Map<String, dynamic>;

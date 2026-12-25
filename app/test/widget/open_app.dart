@@ -13,6 +13,7 @@ import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/note_speaker.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/platform/push_taps.dart';
 import 'package:edrak/texts.dart';
@@ -48,6 +49,7 @@ class OpenApp {
     Future<bool> Function(String number)? dial,
     Future<bool> Function(Uri address)? openLink,
     NoteMicrophone? microphone,
+    NoteSpeaker? speaker,
     Future<String?> Function()? google,
     PhoneAccess? access,
     bool pilot = false,
@@ -73,6 +75,7 @@ class OpenApp {
           if (dial != null) diallerProvider.overrideWithValue(dial),
           if (microphone != null)
             noteMicrophoneProvider.overrideWithValue(microphone),
+          if (speaker != null) noteSpeakerProvider.overrideWithValue(speaker),
           linkOpenerProvider.overrideWithValue(
             openLink ?? (_) => throw StateError('EDRAK opened a link itself'),
           ),

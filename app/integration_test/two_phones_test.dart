@@ -6,7 +6,6 @@ import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
-import 'package:edrak/data/repositories/server_backend.dart';
 import 'package:edrak/design/widgets/check_row.dart';
 import 'package:edrak/design/widgets/typing_dots.dart';
 import 'package:edrak/features/chats/chats_page.dart';
@@ -21,6 +20,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'mailbox.dart';
+import 'second_phone.dart';
 
 /// Tasks 4.9 and 5.5: two phones find each other through the real server, and write to each other. README, "The app with
 /// the real server".
@@ -28,26 +28,6 @@ import 'mailbox.dart';
 /// Nour's phone is this one, with every page and button. Mona's phone is the same connection without pages. The codes
 /// come out of Mailpit, as a person would read them.
 const _invites = String.fromEnvironment('EDRAK_TEST_INVITES');
-
-class _Memory implements OnPhone {
-  final _values = <String, String>{};
-
-  @override
-  Future<String?> read(String key) async => _values[key];
-
-  @override
-  Future<String?> need(String key) async => _values[key];
-
-  @override
-  Future<void> keep(String key, String value) async => _values[key] = value;
-
-  @override
-  Future<void> clear() async => _values.clear();
-
-  @override
-  Future<void> write(String key, String? value) async =>
-      value == null ? _values.remove(key) : _values[key] = value;
-}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -59,16 +39,6 @@ void main() {
     final one = const Uuid().v4().substring(0, 8);
     final nourMail = 'nour.$one@mail.example';
     final monaMail = 'mona.$one@mail.example';
-
-    ServerBackend secondPhone() {
-      final backend = ServerBackend(
-        url: Config.serverUrl,
-        phone: _Memory(),
-        version: () async => '0.1.0',
-      );
-      addTearDown(backend.close);
-      return backend;
-    }
 
     Future<void> until(Finder what) async {
       for (var i = 0; i < 150 && what.evaluate().isEmpty; i++) {

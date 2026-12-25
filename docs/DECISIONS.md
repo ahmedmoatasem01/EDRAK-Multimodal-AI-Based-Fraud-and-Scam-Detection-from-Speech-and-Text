@@ -232,3 +232,13 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 5.5 | Typing is stored nowhere, and does not pass when one of the two blocked the other | Whoever is blocked must not reach the other person in any way |
 | 2026-12-25 | 5.5 | The page shows one tick for "sent" and two for "read", as approved in 2.4. "Delivered" is stored and sent, and not shown | The look is approved |
 | 2026-12-25 | 5.5 | A message from the time of a block looks delivered to its sender when a later one arrives after the block has ended | "Up to" is one number. Telling the sender about the block would be worse (rule R8) |
+| 2026-12-25 | 5.6 | A voice note is AAC in `.m4a`, one channel, 16 kHz, 32 kbit/s | That is what speech models listen to. Five minutes are about 1.3 MB, and the server takes 6 MB at most |
+| 2026-12-25 | 5.6 | The phone fetches the sound as soon as the note comes, keeps it in the encrypted database, and only then says "received" | The server can delete it early, and it plays without a connection |
+| 2026-12-25 | 5.6 | While it records and while it plays, the sound is a plain file in the private temporary folder of the app. It is deleted right after, and at every start | The phone's recorder and player work with files. No other app and no backup sees that folder |
+| 2026-12-25 | 5.6 | The server reads the upload in memory only | The web framework writes everything over 1 MB as it is into a temporary file. A test forbids it |
+| 2026-12-25 | 5.6 | The server takes only files that begin like `.m4a`, and only when the SHA-256 is right | A half upload must not reach the other phone |
+| 2026-12-25 | 5.6 | An account can send 120 voice notes in an hour | A full disk would stop everybody |
+| 2026-12-25 | 5.6 | The bars of a voice note stay the ones of the approved picture, for every note | The real loudness needs a decoder for the sound, which would be one more package. It can come later without a change of the protocol |
+| 2026-12-25 | 5.6 | A note that cannot be played says "Something went wrong. Try again." when it is not the connection | "No connection" would be wrong. The text is an approved one |
+| 2026-12-25 | 5.6 | With the fake back end, notes stay silent and nothing is recorded | The dev build must work without the microphone. The real sound is tried with the real server |
+| 2026-12-25 | 5.6 | `audio_session` 0.2.4 is now named in `pubspec.yaml` | The app sets it to speech. The package was here already, through `just_audio` |

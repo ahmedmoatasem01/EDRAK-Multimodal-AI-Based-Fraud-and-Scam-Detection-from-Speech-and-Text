@@ -20,6 +20,7 @@ from edrak_server.services.google import Google
 from edrak_server.services.live import Live
 from edrak_server.services.messages import Messages
 from edrak_server.services.names import plain_name
+from edrak_server.services.notes import Notes
 from edrak_server.services.people import People
 from edrak_server.services.profiles import Profiles
 from edrak_server.services.queue import Queue
@@ -41,9 +42,11 @@ class Services:
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
         self.ticks = Ticks(self.sessions)
+        self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
         # The engine comes with phase 6.
         self.messages = Messages(self.sessions, self.queue, checked=False)
+        self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)

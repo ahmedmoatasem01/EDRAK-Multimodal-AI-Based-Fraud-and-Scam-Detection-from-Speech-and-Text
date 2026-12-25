@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,6 +58,7 @@ class Keeper {
         if (_closed) break;
         await database.forgetOldItems(_now());
         final kept = await database.load();
+        sounds = await database.sounds();
         if (_closed) break;
         _database = database;
         return kept;
@@ -68,6 +70,30 @@ class Keeper {
     return null;
   }
 
+  /// The voice notes whose sound was kept, and whether the server knows it. After [load].
+  Map<String, bool> sounds = const {};
+
+  /// Null when it is not in the file.
+  Future<Uint8List?> sound(String noteId) async {
+    try {
+      final now = await _database?.sound(noteId);
+      if (now != null) return now;
+      // Its new name can still be on the way into the file.
+      await saved();
+      return await _database?.sound(noteId);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// False before [ready]: then nothing is written.
+  bool addSound(String noteId, Uint8List sound, {required bool told}) =>
+      _addTo((database) => database.addSound(noteId, sound, told: told));
+
+  void changeSound(String noteId, {String? name, bool? told}) => _addTo(
+    (database) => database.changeSound(noteId, name: name, told: told),
+  );
+
   /// The store has what was kept. Before this nothing is written: the file says it already.
   void ready() => _ready = true;
 
@@ -78,10 +104,15 @@ class Keeper {
   }
 
   /// [itemId] is dealt with, and what followed from it stands in [changed].
-  void item(String itemId) {
+  void item(String itemId) =>
+      _addTo((database) => database.item(itemId, _now()));
+
+  bool _addTo(Change Function(PhoneDatabase database) change) {
     if (_database case final database? when _ready && !_closed) {
-      _add([database.item(itemId, _now())]);
+      _add([change(database)]);
+      return true;
     }
+    return false;
   }
 
   /// Ends when everything up to now is in the file. When it does not work, it never ends.

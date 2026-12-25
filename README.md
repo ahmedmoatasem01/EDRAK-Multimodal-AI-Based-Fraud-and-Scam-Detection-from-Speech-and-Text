@@ -57,8 +57,9 @@ uv run uvicorn edrak_server.main:app --reload
 
 ### The app with the real server
 
-`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts and
-messages work. Voice notes come with task 5.6, warnings with phase 6 and calls with phase 7.
+`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts,
+messages and voice notes work. Warnings come with phase 6 and calls with phase 7. The sound of voice notes waits in `data/notes`,
+encrypted.
 
 ```
 flutter run --dart-define-from-file=config/server.json
@@ -95,6 +96,17 @@ two new invites: one goes into the app, the other to the program. It takes about
 ```
 flutter build apk --debug --target-platform android-x64 -t integration_test/delivery_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST
 uv run python tools/delivery_test.py emulator-5554 SECOND
+```
+
+The test of voice notes (task 5.6) uses the real microphone and speaker of the emulator, the running server, and two new invites. The
+numbers are the seconds of each note; 300 takes about eight minutes. The microphone must be allowed before the app starts:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/note_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND --dart-define=EDRAK_TEST_SECONDS=5,300
+adb install build/app/outputs/flutter-apk/app-debug.apk
+adb shell pm grant com.edrakteam.edrak android.permission.RECORD_AUDIO
+adb shell am start -n com.edrakteam.edrak/.MainActivity
+adb logcat -s flutter
 ```
 
 ### With the PostgreSQL 18 that is already installed

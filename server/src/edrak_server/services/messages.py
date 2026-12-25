@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.db import models as m
+from edrak_server.services.notes import NewNote
 from edrak_server.services.queue import Queue
 from edrak_server.services.tokens import Who
 
@@ -33,6 +34,7 @@ class Accepted:
     at: datetime
     # Whose phone gets it now. Nobody, when it was sent before or when it is dropped.
     to: uuid.UUID | None = None
+    note_id: uuid.UUID | None = None
 
 
 class Messages:
@@ -46,6 +48,25 @@ class Messages:
         self, me: Who, client_id: uuid.UUID, conversation_id: uuid.UUID, text: str, now: datetime
     ) -> Accepted:
         """The same [client_id] again gives the same answer and creates nothing. Raises [Refused]."""
+        return await self._send(me, client_id, conversation_id, {"text": text}, None, now)
+
+    async def send_note(
+        self, me: Who, client_id: uuid.UUID, conversation_id: uuid.UUID, note: NewNote, now: datetime
+    ) -> Accepted:
+        """The same for a voice note. Its file is only needed when the answer says whose phone gets it."""
+        said = {"note": {"note_id": str(note.note_id), "duration_s": note.duration_s}}
+        return await self._send(me, client_id, conversation_id, said, note, now)
+
+    async def _send(
+        self,
+        me: Who,
+        client_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        said: dict,
+        note: NewNote | None,
+        now: datetime,
+    ) -> Accepted:
+        channel = "voice_note" if note else "chat"
         async with self._sessions.begin() as db:
             # Whoever writes in the same chat waits here. So the numbers have no gaps, and the queue has their order.
             chat = await db.scalar(
@@ -62,7 +83,9 @@ class Messages:
                 )
             )
             if before is not None:
-                return Accepted(before.event_id, before.seq, before.occurred_at)
+                if (before.note_id is None) != (note is None):
+                    raise Refused("bad_request")
+                return Accepted(before.event_id, before.seq, before.occurred_at, note_id=before.note_id)
             if chat is None:
                 raise Refused("not_your_chat")
             other = chat.account_b_id if chat.account_a_id == me.account_id else chat.account_a_id
@@ -78,9 +101,10 @@ class Messages:
                 event_id=uuid.uuid4(),
                 conversation_id=conversation_id,
                 seq=chat.last_seq,
-                channel="chat",
+                channel=channel,
                 sender_account_id=me.account_id,
                 client_id=client_id,
+                note_id=note.note_id if note else None,
                 occurred_at=now,
                 received_at=now,
                 analysed_at=None if self._checked else now,
@@ -96,12 +120,14 @@ class Messages:
                     "conversation_id": str(conversation_id),
                     "seq": event.seq,
                     "from": str(me.account_id),
-                    "channel": "chat",
-                    "text": text,
+                    "channel": channel,
+                    **said,
                     "sent_at": now.timestamp(),
                 }
                 self._queue.put(db, other, "message", content, now, event.event_id)
-            return Accepted(event.event_id, event.seq, now, to=None if blocked else other)
+                if note is not None:
+                    db.add(self._queue.note(note, event.event_id, now))
+            return Accepted(event.event_id, event.seq, now, None if blocked else other, event.note_id)
 
 
 def plain_text(text: str) -> str:

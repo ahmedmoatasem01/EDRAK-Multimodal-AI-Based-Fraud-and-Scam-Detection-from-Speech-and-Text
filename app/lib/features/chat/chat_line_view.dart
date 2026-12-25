@@ -94,12 +94,7 @@ class ChatLineView extends ConsumerWidget {
       // Not while a call is running (rule R4).
       onPlay: CallBar.shows(ref)
           ? null
-          : () => ref
-                .read(notePlayerProvider.notifier)
-                .toggle(
-                  note,
-                  here: ref.read(storeProvider.notifier).hasNote(note.noteId),
-                ),
+          : () => ref.read(notePlayerProvider.notifier).toggle(note),
       onRetry: again,
     );
   }

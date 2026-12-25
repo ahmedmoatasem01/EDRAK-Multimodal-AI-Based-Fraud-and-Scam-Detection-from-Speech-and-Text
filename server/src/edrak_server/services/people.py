@@ -68,7 +68,8 @@ class People:
             raise _not_found()
         return _shown(row)
 
-    async def block(self, me: Who, other: uuid.UUID, card: tuple[str, int] | None, now: datetime) -> None:
+    async def block(self, me: Who, other: uuid.UUID, card: tuple[str, int] | None, now: datetime) -> list[str]:
+        """Gives back the files of voice notes that nobody gets any more."""
         async with self._sessions.begin() as db:
             await self._know(db, me, other)
             await db.execute(
@@ -76,9 +77,10 @@ class People:
                 .values(blocker_id=me.account_id, blocked_id=other, created_at=now)
                 .on_conflict_do_nothing()
             )
-            await _drop_what_waits(db, me, other)
+            files = await _drop_what_waits(db, me, other)
             if card is not None:
                 await _remember_the_warning(db, me, other, card, now)
+            return files
 
     async def unblock(self, me: Who, other: uuid.UUID) -> None:
         async with self._sessions.begin() as db:
@@ -175,12 +177,13 @@ def _chats_of(me: Who) -> Select:
     )
 
 
-async def _drop_what_waits(db: AsyncSession, me: Who, blocked: uuid.UUID) -> None:
+async def _drop_what_waits(db: AsyncSession, me: Who, blocked: uuid.UUID) -> list[str]:
     """Rule R8. Whoever sends in this moment waits for the lock, and then finds the block."""
     first, second = sorted((me.account_id, blocked))
     pair = (m.Conversation.account_a_id == first, m.Conversation.account_b_id == second)
     await db.execute(select(m.Conversation.conversation_id).where(*pair).with_for_update())
-    theirs = select(m.Event.event_id).where(m.Event.sender_account_id == blocked)
+    chat = select(m.Conversation.conversation_id).where(*pair)
+    theirs = select(m.Event.event_id).where(m.Event.sender_account_id == blocked, m.Event.conversation_id.in_(chat))
     await db.execute(
         delete(m.QueueItem).where(
             m.QueueItem.recipient_account_id == me.account_id,
@@ -188,6 +191,8 @@ async def _drop_what_waits(db: AsyncSession, me: Who, blocked: uuid.UUID) -> Non
             m.QueueItem.event_id.in_(theirs),
         )
     )
+    notes = delete(m.VoiceNote).where(m.VoiceNote.event_id.in_(theirs))
+    return list(await db.scalars(notes.returning(m.VoiceNote.file_ref)))
 
 
 async def _remember_the_warning(

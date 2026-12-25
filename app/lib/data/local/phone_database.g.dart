@@ -2267,6 +2267,270 @@ class ItemTableCompanion extends UpdateCompanion<ItemRow> {
   }
 }
 
+class $SoundTableTable extends SoundTable
+    with TableInfo<$SoundTableTable, SoundRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SoundTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _noteIdMeta = const VerificationMeta('noteId');
+  @override
+  late final GeneratedColumn<String> noteId = GeneratedColumn<String>(
+    'note_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _soundMeta = const VerificationMeta('sound');
+  @override
+  late final GeneratedColumn<Uint8List> sound = GeneratedColumn<Uint8List>(
+    'sound',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toldMeta = const VerificationMeta('told');
+  @override
+  late final GeneratedColumn<bool> told = GeneratedColumn<bool>(
+    'told',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("told" IN (0, 1))',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [noteId, sound, told];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sounds';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SoundRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('note_id')) {
+      context.handle(
+        _noteIdMeta,
+        noteId.isAcceptableOrUnknown(data['note_id']!, _noteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_noteIdMeta);
+    }
+    if (data.containsKey('sound')) {
+      context.handle(
+        _soundMeta,
+        sound.isAcceptableOrUnknown(data['sound']!, _soundMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_soundMeta);
+    }
+    if (data.containsKey('told')) {
+      context.handle(
+        _toldMeta,
+        told.isAcceptableOrUnknown(data['told']!, _toldMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toldMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {noteId};
+  @override
+  SoundRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SoundRow(
+      noteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note_id'],
+      )!,
+      sound: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}sound'],
+      )!,
+      told: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}told'],
+      )!,
+    );
+  }
+
+  @override
+  $SoundTableTable createAlias(String alias) {
+    return $SoundTableTable(attachedDatabase, alias);
+  }
+}
+
+class SoundRow extends DataClass implements Insertable<SoundRow> {
+  final String noteId;
+  final Uint8List sound;
+
+  /// The server knows that it is here, and needs it no more.
+  final bool told;
+  const SoundRow({
+    required this.noteId,
+    required this.sound,
+    required this.told,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['note_id'] = Variable<String>(noteId);
+    map['sound'] = Variable<Uint8List>(sound);
+    map['told'] = Variable<bool>(told);
+    return map;
+  }
+
+  SoundTableCompanion toCompanion(bool nullToAbsent) {
+    return SoundTableCompanion(
+      noteId: Value(noteId),
+      sound: Value(sound),
+      told: Value(told),
+    );
+  }
+
+  factory SoundRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SoundRow(
+      noteId: serializer.fromJson<String>(json['noteId']),
+      sound: serializer.fromJson<Uint8List>(json['sound']),
+      told: serializer.fromJson<bool>(json['told']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'noteId': serializer.toJson<String>(noteId),
+      'sound': serializer.toJson<Uint8List>(sound),
+      'told': serializer.toJson<bool>(told),
+    };
+  }
+
+  SoundRow copyWith({String? noteId, Uint8List? sound, bool? told}) => SoundRow(
+    noteId: noteId ?? this.noteId,
+    sound: sound ?? this.sound,
+    told: told ?? this.told,
+  );
+  SoundRow copyWithCompanion(SoundTableCompanion data) {
+    return SoundRow(
+      noteId: data.noteId.present ? data.noteId.value : this.noteId,
+      sound: data.sound.present ? data.sound.value : this.sound,
+      told: data.told.present ? data.told.value : this.told,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SoundRow(')
+          ..write('noteId: $noteId, ')
+          ..write('sound: $sound, ')
+          ..write('told: $told')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(noteId, $driftBlobEquality.hash(sound), told);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SoundRow &&
+          other.noteId == this.noteId &&
+          $driftBlobEquality.equals(other.sound, this.sound) &&
+          other.told == this.told);
+}
+
+class SoundTableCompanion extends UpdateCompanion<SoundRow> {
+  final Value<String> noteId;
+  final Value<Uint8List> sound;
+  final Value<bool> told;
+  final Value<int> rowid;
+  const SoundTableCompanion({
+    this.noteId = const Value.absent(),
+    this.sound = const Value.absent(),
+    this.told = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SoundTableCompanion.insert({
+    required String noteId,
+    required Uint8List sound,
+    required bool told,
+    this.rowid = const Value.absent(),
+  }) : noteId = Value(noteId),
+       sound = Value(sound),
+       told = Value(told);
+  static Insertable<SoundRow> custom({
+    Expression<String>? noteId,
+    Expression<Uint8List>? sound,
+    Expression<bool>? told,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (noteId != null) 'note_id': noteId,
+      if (sound != null) 'sound': sound,
+      if (told != null) 'told': told,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SoundTableCompanion copyWith({
+    Value<String>? noteId,
+    Value<Uint8List>? sound,
+    Value<bool>? told,
+    Value<int>? rowid,
+  }) {
+    return SoundTableCompanion(
+      noteId: noteId ?? this.noteId,
+      sound: sound ?? this.sound,
+      told: told ?? this.told,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (noteId.present) {
+      map['note_id'] = Variable<String>(noteId.value);
+    }
+    if (sound.present) {
+      map['sound'] = Variable<Uint8List>(sound.value);
+    }
+    if (told.present) {
+      map['told'] = Variable<bool>(told.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SoundTableCompanion(')
+          ..write('noteId: $noteId, ')
+          ..write('sound: $sound, ')
+          ..write('told: $told, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $OneTableTable extends OneTable with TableInfo<$OneTableTable, OneRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -2482,6 +2746,7 @@ abstract class _$PhoneDatabase extends GeneratedDatabase {
   late final $CallTableTable callTable = $CallTableTable(this);
   late final $AlertTableTable alertTable = $AlertTableTable(this);
   late final $ItemTableTable itemTable = $ItemTableTable(this);
+  late final $SoundTableTable soundTable = $SoundTableTable(this);
   late final $OneTableTable oneTable = $OneTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -2495,6 +2760,7 @@ abstract class _$PhoneDatabase extends GeneratedDatabase {
     callTable,
     alertTable,
     itemTable,
+    soundTable,
     oneTable,
   ];
 }
@@ -3804,6 +4070,172 @@ typedef $$ItemTableTableProcessedTableManager =
       ItemRow,
       PrefetchHooks Function()
     >;
+typedef $$SoundTableTableCreateCompanionBuilder = SoundTableCompanion Function({
+  required String noteId,
+  required Uint8List sound,
+  required bool told,
+  Value<int> rowid,
+});
+typedef $$SoundTableTableUpdateCompanionBuilder = SoundTableCompanion Function({
+  Value<String> noteId,
+  Value<Uint8List> sound,
+  Value<bool> told,
+  Value<int> rowid,
+});
+
+class $$SoundTableTableFilterComposer
+    extends Composer<_$PhoneDatabase, $SoundTableTable> {
+  $$SoundTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get noteId => $composableBuilder(
+    column: $table.noteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get sound => $composableBuilder(
+    column: $table.sound,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get told => $composableBuilder(
+    column: $table.told,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SoundTableTableOrderingComposer
+    extends Composer<_$PhoneDatabase, $SoundTableTable> {
+  $$SoundTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get noteId => $composableBuilder(
+    column: $table.noteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get sound => $composableBuilder(
+    column: $table.sound,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get told => $composableBuilder(
+    column: $table.told,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SoundTableTableAnnotationComposer
+    extends Composer<_$PhoneDatabase, $SoundTableTable> {
+  $$SoundTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get noteId =>
+      $composableBuilder(column: $table.noteId, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get sound =>
+      $composableBuilder(column: $table.sound, builder: (column) => column);
+
+  GeneratedColumn<bool> get told =>
+      $composableBuilder(column: $table.told, builder: (column) => column);
+}
+
+class $$SoundTableTableTableManager
+    extends
+        RootTableManager<
+          _$PhoneDatabase,
+          $SoundTableTable,
+          SoundRow,
+          $$SoundTableTableFilterComposer,
+          $$SoundTableTableOrderingComposer,
+          $$SoundTableTableAnnotationComposer,
+          $$SoundTableTableCreateCompanionBuilder,
+          $$SoundTableTableUpdateCompanionBuilder,
+          (
+            SoundRow,
+            BaseReferences<_$PhoneDatabase, $SoundTableTable, SoundRow>,
+          ),
+          SoundRow,
+          PrefetchHooks Function()
+        > {
+  $$SoundTableTableTableManager(_$PhoneDatabase db, $SoundTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SoundTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SoundTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SoundTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> noteId = const Value.absent(),
+                Value<Uint8List> sound = const Value.absent(),
+                Value<bool> told = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SoundTableCompanion(
+                noteId: noteId,
+                sound: sound,
+                told: told,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String noteId,
+                required Uint8List sound,
+                required bool told,
+                Value<int> rowid = const Value.absent(),
+              }) => SoundTableCompanion.insert(
+                noteId: noteId,
+                sound: sound,
+                told: told,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SoundTableTable, SoundRow>(table),
+                  BaseReferences<_$PhoneDatabase, $SoundTableTable, SoundRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SoundTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoneDatabase,
+      $SoundTableTable,
+      SoundRow,
+      $$SoundTableTableFilterComposer,
+      $$SoundTableTableOrderingComposer,
+      $$SoundTableTableAnnotationComposer,
+      $$SoundTableTableCreateCompanionBuilder,
+      $$SoundTableTableUpdateCompanionBuilder,
+      (SoundRow, BaseReferences<_$PhoneDatabase, $SoundTableTable, SoundRow>),
+      SoundRow,
+      PrefetchHooks Function()
+    >;
 typedef $$OneTableTableCreateCompanionBuilder = OneTableCompanion Function({
   required String name,
   required String value,
@@ -3961,6 +4393,8 @@ class $PhoneDatabaseManager {
       $$AlertTableTableTableManager(_db, _db.alertTable);
   $$ItemTableTableTableManager get itemTable =>
       $$ItemTableTableTableManager(_db, _db.itemTable);
+  $$SoundTableTableTableManager get soundTable =>
+      $$SoundTableTableTableManager(_db, _db.soundTable);
   $$OneTableTableTableManager get oneTable =>
       $$OneTableTableTableManager(_db, _db.oneTable);
 }

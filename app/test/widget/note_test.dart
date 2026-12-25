@@ -5,8 +5,10 @@ import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/widgets/chat_box.dart';
 import 'package:edrak/design/widgets/voice_bubble.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
+import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/chat/note_recorder.dart';
 import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/note_speaker.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +23,7 @@ class _Microphone implements NoteMicrophone {
   _Microphone({this.works = true});
 
   final bool works;
+  bool hears = true;
   final did = <String>[];
 
   @override
@@ -30,13 +33,39 @@ class _Microphone implements NoteMicrophone {
   }
 
   @override
-  Future<Uint8List> stop() async {
+  Future<Uint8List?> stop() async {
     did.add('stop');
-    return Uint8List.fromList([1, 2, 3]);
+    return !hears ? null : Uint8List.fromList([1, 2, 3]);
   }
 
   @override
   Future<void> cancel() async => did.add('cancel');
+}
+
+class _Speaker implements NoteSpeaker {
+  final did = <String>[];
+  bool plays = true;
+  late void Function(Duration at) at;
+  late void Function() end;
+
+  @override
+  Future<bool> start(
+    Uint8List sound, {
+    required Duration from,
+    required void Function(Duration at) at,
+    required void Function() end,
+  }) async {
+    did.add('start ${from.inSeconds}');
+    this
+      ..at = at
+      ..end = end;
+    return plays;
+  }
+
+  @override
+  Future<void> stop() async {
+    if (did.isNotEmpty && did.last != 'stop') did.add('stop');
+  }
 }
 
 void main() {
@@ -235,6 +264,64 @@ void main() {
     await app.until(() => app.data.online);
     await app.wait(const Duration(seconds: 2));
     expect(app.data.chats[id]!.last!.state, LineState.sent);
+    await app.close();
+  });
+
+  testWidgets('the page follows the sound', (tester) async {
+    final speaker = _Speaker();
+    final app = await openChat(tester, Script.notChecking, speaker: speaker);
+    await app.until(() => find.byType(EdrakVoiceBubble).evaluate().isNotEmpty);
+    NotePlay now() => app.container.read(notePlayerProvider);
+    final play = find.bySemanticsLabel(Texts.playVoiceNote).first;
+    final pause = find.bySemanticsLabel(Texts.pauseVoiceNote);
+
+    await app.tap(play);
+    await app.wait();
+    expect(speaker.did, ['start 0']);
+    speaker.at(const Duration(seconds: 2));
+    await app.wait();
+    expect(now().at, const Duration(seconds: 2));
+    await app.tap(pause);
+    expect(speaker.did, ['start 0', 'stop']);
+    // The last word of the sound that was stopped.
+    speaker.at(const Duration(seconds: 9));
+    expect((now().playing, now().at), (false, const Duration(seconds: 2)));
+    await app.tap(play);
+    await app.wait();
+    expect(speaker.did.last, 'start 2');
+    speaker.end();
+    await app.wait();
+    expect((now().playing, now().noteId, now().problem), (false, null, null));
+
+    speaker.plays = false;
+    await app.tap(play);
+    await app.wait();
+    expect((now().playing, now().problem), (false, NoteProblem.other));
+    expect(find.text(Texts.wentWrong), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('signing out while it records switches the microphone off', (
+    tester,
+  ) async {
+    final (app, microphone) = await quiet(tester);
+    await app.tap(find.bySemanticsLabel(Texts.recordVoiceNote));
+    app.container.read(accountHereProvider.notifier).change(here: false);
+    await app.wait();
+    expect(microphone.did, ['start', 'cancel']);
+    expect(draftOf(app), isNull);
+    await app.close();
+  });
+
+  testWidgets('a microphone that heard nothing leaves no note', (tester) async {
+    final (app, microphone) = await quiet(tester);
+    microphone.hears = false;
+    await app.tap(find.bySemanticsLabel(Texts.recordVoiceNote));
+    await app.wait(const Duration(seconds: 2));
+    final before = app.data.chats[id]!.lines.length;
+    await app.tap(find.bySemanticsLabel(Texts.send));
+    expect(app.data.chats[id]!.lines, hasLength(before));
+    expect(draftOf(app), isNull);
     await app.close();
   });
 }

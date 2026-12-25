@@ -29,10 +29,6 @@ def client(**settings) -> TestClient:
     async def size(request: Request) -> dict:
         return {"size": len(await request.body())}
 
-    @app.post("/v1/notes")
-    async def notes(request: Request) -> dict:
-        return {"size": len(await request.body())}
-
     @app.post("/v1/number")
     async def number(body: Body) -> dict:
         return {"number": body.number}
@@ -77,7 +73,7 @@ def test_a_request_can_be_too_large():
     assert phone.post("/v1/size", content=b"a" * 100).json() == {"size": 100}
     assert error(phone.post("/v1/size", content=b"a" * 101)) == (413, "too_large", 0)
     # Only a voice note may be larger.
-    assert phone.post("/v1/notes", content=b"a" * 200).json() == {"size": 200}
+    assert error(phone.post("/v1/notes", content=b"a" * 200)) == (401, "signed_out", 0)
     assert error(phone.post("/v1/notes", content=b"a" * 201)) == (413, "too_large", 0)
 
 

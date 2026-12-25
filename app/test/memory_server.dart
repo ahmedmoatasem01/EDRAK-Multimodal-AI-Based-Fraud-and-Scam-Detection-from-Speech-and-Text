@@ -28,6 +28,9 @@ class MemoryServer implements HttpClientAdapter {
   /// The next answers for a path, before the usual one.
   final special = <String, (int, String)>{};
 
+  /// The answers after those, for a path that this server does not know.
+  final after = <String, (int, String)>{};
+
   /// Paths that answer only when the test says so.
   final waits = <String, Completer<void>>{};
 
@@ -43,7 +46,14 @@ class MemoryServer implements HttpClientAdapter {
     final request = (
       method: options.method,
       path: options.uri.path,
-      body: options.data == null ? null : jsonDecode(options.data as String),
+      body: switch (options.data) {
+        null => null,
+        final FormData form => {
+          for (final MapEntry(:key, :value) in form.fields) key: value,
+          'audio': form.files.single.value.length,
+        },
+        final data => jsonDecode(data as String),
+      },
       token: token?.replaceFirst('Bearer ', ''),
     );
     requests.add(request);
@@ -99,7 +109,7 @@ class MemoryServer implements HttpClientAdapter {
           'consent_version': null,
         }),
       ),
-      _ => error(404, 'not_found'),
+      _ => after[request.path] ?? error(404, 'not_found'),
     };
   }
 

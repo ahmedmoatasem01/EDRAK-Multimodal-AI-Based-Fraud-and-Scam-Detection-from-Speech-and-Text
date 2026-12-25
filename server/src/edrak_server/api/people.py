@@ -71,7 +71,7 @@ async def remove(account_id: uuid.UUID, me: Member, tools: Tools) -> dict:
 @router.put("/blocks/{account_id}", status_code=204)
 async def block(account_id: uuid.UUID, body: Block, me: Member, tools: Tools) -> None:
     card = None if body.card_id is None or body.revision is None else (body.card_id, body.revision)
-    await tools.people.block(me, account_id, card, tools.now())
+    await tools.notes.remove(await tools.people.block(me, account_id, card, tools.now()))
 
 
 @router.delete("/blocks/{account_id}", status_code=204)

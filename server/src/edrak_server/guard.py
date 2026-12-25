@@ -137,7 +137,8 @@ class Guard:
 
     async def _body_in_time(self, scope: Scope, receive: Receive) -> bytes:
         try:
-            async with asyncio.timeout(self._settings.body_timeout_s):
+            is_note = scope["path"] == _NOTES
+            async with asyncio.timeout(self._settings.note_timeout_s if is_note else self._settings.body_timeout_s):
                 return await self._body(scope, receive)
         except TimeoutError:
             raise _TooSlow from None
