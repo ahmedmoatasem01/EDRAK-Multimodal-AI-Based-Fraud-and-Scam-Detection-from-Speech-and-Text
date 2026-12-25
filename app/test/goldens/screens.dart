@@ -133,11 +133,15 @@ final screenStates = <ScreenState>[
   ),
   ScreenState(
     'screen_calls',
+    (_) => _inFrame(EdrakTab.calls, callsOfThePicture, const CallsPage()),
+    approved: '02c_calls',
+  ),
+  ScreenState(
+    'screen_calls_empty',
     (_) => _inFrame(
       EdrakTab.calls,
       const StoreData(loaded: true, online: true, me: me),
       const CallsPage(),
     ),
-    approved: '02c_calls',
   ),
 ];

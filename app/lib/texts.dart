@@ -38,6 +38,13 @@ abstract final class Texts {
   static const notInContacts = 'Not in your contacts';
   static const chats = 'Chats';
   static const calls = 'Calls';
+  static const missed = 'Missed';
+  static String warnedAt(String time) => 'Warned, $time';
+  static String missedAt(String time) => 'Missed, $time';
+  static String declinedAt(String time) => 'Declined, $time';
+  static String busyAt(String time) => 'Busy, $time';
+  static String noAnswerAt(String time) => 'No answer, $time';
+  static String minutes(int count) => '$count min';
   static const shield = 'Shield';
   static const call = 'Call';
   static const message = 'Message';
@@ -49,6 +56,7 @@ abstract final class Texts {
   static const offline = 'No connection. Messages wait here.';
   static const ok = 'OK';
   static const accountDeleted = 'This account was deleted.';
+  static const noCalls = 'No calls yet.';
   static const noChats = 'No chats yet. Start one.';
   static const nothingFound = 'Nothing found.';
   static const today = 'Today';
@@ -72,6 +80,7 @@ abstract final class Texts {
   static const send = 'Send';
   static const holdToSend = 'Send. Hold for 1.5 seconds to send a code';
   static const back = 'Back';
+  static String callPerson(String name) => 'Call $name';
   static const more = 'More';
   static const yourProfile = 'Your profile';
   static String unreadCount(int count) => '$count unread';

@@ -95,3 +95,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.6 | After a block the warning card and its pill are not shown, but the marks, the yellow pills and Help now stay. After "Unblock" the warning is back | The picture shows no card, and rule R8 keeps the warnings |
 | 2026-12-25 | 2.6 | The call button of a blocked person is grey and does nothing | A call to somebody who is blocked makes no sense. The picture shows it white. To be approved at the stop after 2.11 |
 | 2026-12-25 | 2.6 | A block shows at once. If the server cannot be reached it is taken back and the chat says "No connection. Try again." | The app must not say "blocked" when the person can still write |
+| 2026-12-25 | 2.7 | A tap anywhere on a row calls the person, not only on the round button | Plan 2.7: "tap a person to call" |
+| 2026-12-25 | 2.7 | New texts for calls without a talk: "Declined, {time}", "Busy, {time}", "No answer, {time}" | The picture has only "Missed" and calls with a length. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.7 | "Missed" is every call to me that was never answered, also when the caller stopped first. A call I declined is not missed | "Missed" should mean that I did not know about it |
