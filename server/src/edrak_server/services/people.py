@@ -90,6 +90,15 @@ class People:
         async with self._sessions() as db:
             return [dict(row) for row in (await db.execute(_chats_of(me))).mappings()]
 
+    async def is_in(self, me: Who, conversation_id: uuid.UUID) -> None:
+        """Raises an [ApiError] for a chat that is not one of [me]."""
+        mine = exists().where(
+            m.ConversationMember.conversation_id == conversation_id, m.ConversationMember.account_id == me.account_id
+        )
+        async with self._sessions() as db:
+            if not await db.scalar(select(mine)):
+                raise _not_found()
+
     async def open_conversation(self, me: Who, other: uuid.UUID, now: datetime) -> dict:
         async with self._sessions.begin() as db:
             await self._know(db, me, other)

@@ -51,6 +51,8 @@ class Outcome:
     # The requests that changed, as contract `slot` objects.
     requests: Sequence[Json]
     state: PersonState
+    # Made by time or by the person, not by a message: it says nothing about whether a message is checked.
+    by_itself: bool = False
 
     @property
     def next_end_at(self) -> datetime | None:
@@ -111,6 +113,49 @@ class Engine:
             state.previous = card
         return self._outcome(person, card, event.places, reading, decision, level_before, tracked, [*before], ended)
 
+    def time_passes(self, person: Person, *, now: datetime, revision: int) -> Outcome:
+        """Something ends by itself (rule L5): the tracker and the rules run with an empty event of the other person.
+        The decision belongs to the last card and is silent. The text model is not asked."""
+        state = person.state
+        last = state.previous
+        if last is None:
+            raise ValueError("nothing was said yet")
+        empty = self._empty_card(person, last, now, revision)
+        if "P14" not in state.policy.flags:
+            # Time ends warnings and starts none, also when somebody was saved under this name in the meantime.
+            empty["contact"]["name_matches_saved_contact"] = None
+        calls = state.policy.in_call, state.policy.call_alerted
+        before = copy.deepcopy(state.tracker.slots)
+        ended = self._end_idle(state, empty)
+        reading = nothing_read(empty)
+        tracked = state.tracker.step(empty, reading.certain, reading.refs)
+        decision, level_before = state.policy.decide(empty, reading.certain, state.tracker, tracked)
+        decision["ui"] |= {"sound": False, "vibrate": False, "full_screen": False}
+        state.policy.in_call, state.policy.call_alerted = calls
+        return self._outcome(
+            person, empty, {"links": []}, reading, decision, level_before, tracked, before, ended, by_itself=True
+        )
+
+    def _empty_card(self, person: Person, last: Json, now: datetime, revision: int) -> Json:
+        said = Said(
+            event_id="",
+            conversation_id=last["conversation_id"],
+            seq=last["seq"],
+            channel="chat",
+            # Anybody but the viewer.
+            sender="",
+            occurred_at=now,
+        )
+        card = self._builder.card(
+            self._builder.prepare(said),
+            person.account_id,
+            person.contact,
+            now=now,
+            revision=revision,
+            card_id=last["card_id"],
+        )
+        return card | {"note_id": last["note_id"], "part": last["part"]}
+
     def _end_idle(self, state: PersonState, card: Json) -> list[Json]:
         """The tracker ends a request after 14 days without a new ask. Then it goes, before the card is read: otherwise
         "done" would bring it back to life (rule L5)."""
@@ -132,6 +177,7 @@ class Engine:
         tracked: Sequence[Json],
         before: Sequence[Json],
         ended: Sequence[Json],
+        by_itself: bool = False,
     ) -> Outcome:
         state = person.state
         changed = [copy.deepcopy(slot) for slot in state.tracker.slots if slot not in before]
@@ -150,4 +196,5 @@ class Engine:
             tracked=tracked,
             requests=[*changed, *ended],
             state=state,
+            by_itself=by_itself,
         )

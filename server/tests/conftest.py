@@ -321,20 +321,29 @@ def logs() -> Iterator[io.StringIO]:
         one.setLevel(level)
 
 
-def _settings(database: str, folder: Path, **other: Any) -> Settings:
-    notes = str(folder / "notes")
-    return Settings(database_url=database, requests_at_once=10_000, sign_ins_at_once=10_000, note_dir=notes, **other)
+@pytest.fixture
+def start(database: str, tmp_path: Path) -> Callable[..., Any]:
+    """Starts a server with the database of this test. After it stopped, the next one goes on with the same data."""
+
+    @contextmanager
+    def run(**settings: Any) -> Iterator[Server]:
+        notes = str(tmp_path / "notes")
+        many = {"requests_at_once": 10_000, "sign_ins_at_once": 10_000}
+        with TestClient(create_app(Settings(database_url=database, note_dir=notes, **many, **settings))) as client:
+            yield Server(client)
+
+    return run
 
 
 @pytest.fixture
-def server(database: str, tmp_path: Path) -> Iterator[Server]:
+def server(start: Callable[..., Any]) -> Iterator[Server]:
     """Without the engine: messages are only carried from phone to phone."""
-    with TestClient(create_app(_settings(database, tmp_path, checking="off"))) as client:
-        yield Server(client)
+    with start(checking="off") as one:
+        yield one
 
 
 @pytest.fixture
-def checking_server(database: str, tmp_path: Path) -> Iterator[Server]:
+def checking_server(start: Callable[..., Any]) -> Iterator[Server]:
     """The whole server. Everybody also gets decisions."""
-    with TestClient(create_app(_settings(database, tmp_path))) as client:
-        yield Server(client)
+    with start() as one:
+        yield one

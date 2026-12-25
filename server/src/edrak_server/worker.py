@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from edrak_ai.registry import Slots
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -29,6 +29,8 @@ from edrak_server.services.queue import Queue
 
 # After an error, for example when the database is away.
 _AGAIN_AFTER_S = 5
+# How often it looks whether something ended by itself. The shortest time in the rules is 48 hours.
+_LOOK_EVERY_S = 30
 
 
 @dataclass(frozen=True)
@@ -58,18 +60,18 @@ class Worker:
         self._now, self._tell, self._with_rules = now, tell, with_rules
         self._release_id = ""
         self._ready = asyncio.Event()
-        self._start: asyncio.Task[None] | None = None
+        self._always: list[asyncio.Task[None]] = []
         # One task for each chat in which something waits. True: something came while it worked.
         self._chats: dict[uuid.UUID, asyncio.Task[None]] = {}
         self._more: set[uuid.UUID] = set()
 
     # --- Start and end ---
     def start(self) -> None:
-        self._start = asyncio.create_task(self._prepare())
+        self._always = [asyncio.create_task(one) for one in (self._prepare(), self._watch_the_time())]
 
     async def close(self) -> None:
         """Stops at once. What is not finished is done again after the next start."""
-        tasks = [one for one in (self._start, *self._chats.values()) if one is not None]
+        tasks = [*self._always, *self._chats.values()]
         for one in tasks:
             one.cancel()
         for one in tasks:
@@ -119,12 +121,13 @@ class Worker:
             for account_id in done.told:
                 self._tell(account_id)
             await self._notes.remove(done.files)
+        for account_id in await self._end(conversation_id):
+            self._tell(account_id)
 
     async def _next(self, conversation_id: uuid.UUID) -> Done | None:
         """The oldest event that is not checked yet, in one transaction (rule L6). None: there is none."""
         async with self._sessions.begin() as db:
-            # Two servers for a moment, as when a new one starts, must not check the same event twice.
-            await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(conversation_id), 0))))
+            await _alone(db, conversation_id)
             event = await db.scalar(
                 select(m.Event)
                 .where(m.Event.conversation_id == conversation_id, m.Event.analysed_at.is_(None))
@@ -173,49 +176,153 @@ class Worker:
         # The tables have no relations in this program, so the order is given here.
         await db.flush()
         db.add(m.S1Output(**key, release_id=self._release_id, body=one.s1_output))
+        await self._save_decision(db, whose, event.event_id, one, now)
+
+    async def _save_decision(
+        self, db: AsyncSession, whose: dict, event_id: uuid.UUID, one: Outcome, now: datetime
+    ) -> None:
+        decision = one.decision
         db.add(
             m.DecisionRow(
-                **key,
                 **whose,
+                card_id=decision["card_id"],
+                revision=decision["revision"],
                 decision_seq=one.decision_seq,
                 decided_at=now,
                 release_id=self._release_id,
-                level=one.decision["level"],
-                checked=one.decision["checked"],
-                body=one.decision,
+                level=decision["level"],
+                checked=None if one.by_itself else decision["checked"],
+                body=decision,
             )
         )
-        await save_requests(db, whose, one)
-        await save_state(db, whose, one.state, one.next_end_at, event.occurred_at)
-        content = phone_view.item(one, event.event_id, now, with_rules=self._with_rules)
-        self._queue.put(db, one.viewer, "decision", content, now, event.event_id)
+        await _save_requests(db, whose, one)
+        await _save_state(db, whose, one)
+        content = phone_view.item(
+            one.card,
+            one.places,
+            decision,
+            one.decision_seq,
+            event_id,
+            now,
+            by_itself=one.by_itself,
+            with_rules=self._with_rules,
+        )
+        self._queue.put(db, one.viewer, "decision", content, now, event_id)
         await db.flush()
 
+    # --- What ends by itself (rule L5) ---
+    async def _watch_the_time(self) -> None:
+        await self._ready.wait()
+        while True:
+            await _until_it_works(self.look_at_the_time)
+            await asyncio.sleep(_LOOK_EVERY_S)
 
-async def save_requests(db: AsyncSession, whose: dict, one: Outcome) -> None:
+    async def look_at_the_time(self) -> None:
+        """Wakes the chats in which something is over."""
+        over = select(m.EngineState.conversation_id).where(m.EngineState.next_end_at <= self._now()).distinct()
+        async with self._sessions() as db:
+            chats = list(await db.scalars(over))
+        for chat in chats:
+            self.wake(chat)
+
+    async def _end(self, conversation_id: uuid.UUID) -> Sequence[uuid.UUID]:
+        """Ends what is over in this chat. Gives back who gets a decision."""
+        told: list[uuid.UUID] = []
+        async with self._sessions.begin() as db:
+            await _alone(db, conversation_id)
+            now = self._now()
+            over = select(m.EngineState.viewer_account_id).where(
+                m.EngineState.conversation_id == conversation_id, m.EngineState.next_end_at <= now
+            )
+            for me in list(await db.scalars(over)):
+                chat = await db.get_one(m.Conversation, conversation_id)
+                other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
+                person = await _person(db, conversation_id, me, other)
+                last = person.state.previous
+                event_id = last and await db.scalar(
+                    select(m.Card.event_id).where(m.Card.card_id == last["card_id"]).limit(1)
+                )
+                if last is None or event_id is None:
+                    # Its card is deleted already (rule R9 or 90 days). There is nothing left to say.
+                    await db.execute(
+                        update(m.EngineState)
+                        .where(m.EngineState.conversation_id == conversation_id, m.EngineState.viewer_account_id == me)
+                        .values(next_end_at=None)
+                    )
+                    continue
+                revision = await _next_revision(db, last["card_id"])
+                one = await asyncio.to_thread(self._engine.time_passes, person, now=now, revision=revision)
+                whose = {"conversation_id": conversation_id, "viewer_account_id": me}
+                await self._save_decision(db, whose, event_id, one, now)
+                told.append(me)
+        return told
+
+    async def newest(self, me: uuid.UUID, conversation_id: uuid.UUID) -> dict | None:
+        """The newest decision of this person in this chat, after a look at the time. None: there is none."""
+        for account_id in await self._end(conversation_id):
+            self._tell(account_id)
+        async with self._sessions() as db:
+            row = await db.scalar(
+                select(m.DecisionRow)
+                .where(m.DecisionRow.conversation_id == conversation_id, m.DecisionRow.viewer_account_id == me)
+                .order_by(m.DecisionRow.decision_seq.desc())
+                .limit(1)
+            )
+            # A decision by time has no card of its own, so its card is the one before it.
+            card = row and await db.scalar(
+                select(m.Card)
+                .where(m.Card.card_id == row.card_id, m.Card.revision <= row.revision)
+                .order_by(m.Card.revision.desc())
+                .limit(1)
+            )
+        if row is None or card is None:
+            return None
+        return phone_view.item(
+            card.body,
+            card.places,
+            row.body,
+            row.decision_seq,
+            card.event_id,
+            row.decided_at,
+            by_itself=row.checked is None,
+            with_rules=self._with_rules,
+        )
+
+
+async def _alone(db: AsyncSession, conversation_id: uuid.UUID) -> None:
+    """Only one looks at a chat, until the end of the transaction: also when two servers run for a moment, as when a
+    new one starts."""
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(conversation_id), 0))))
+
+
+async def _next_revision(db: AsyncSession, card_id: str) -> int:
+    last = await db.scalar(select(func.max(m.DecisionRow.revision)).where(m.DecisionRow.card_id == card_id))
+    return 0 if last is None else last + 1
+
+
+async def _save_requests(db: AsyncSession, whose: dict, one: Outcome) -> None:
     for slot in one.requests:
-        closed = None if slot["status"] == "pending" else datetime.fromtimestamp(slot["status_at"], UTC)
         values = {
             "action": slot["action"],
             "object_type": slot["object_type"],
             "status": slot["status"],
             "level": slot["level"],
             "body": slot,
-            "closed_at": closed,
+            "closed_at": None if slot["status"] == "pending" else datetime.fromtimestamp(slot["status_at"], UTC),
         }
         new = insert(m.Slot).values(**whose, slot_id=slot["slot_id"], **values)
         same = ["conversation_id", "viewer_account_id", "slot_id"]
         await db.execute(new.on_conflict_do_update(index_elements=same, set_=values))
 
 
-async def save_state(
-    db: AsyncSession, whose: dict, state: PersonState, next_end_at: datetime | None, last_event_at: datetime | None
-) -> None:
-    values = {"state": state.to_json(), "version": VERSION, "next_end_at": next_end_at}
-    if last_event_at is not None:
-        values["last_event_at"] = last_event_at
-    new = insert(m.EngineState).values(**whose, **values)
-    await db.execute(new.on_conflict_do_update(index_elements=["conversation_id", "viewer_account_id"], set_=values))
+async def _save_state(db: AsyncSession, whose: dict, one: Outcome) -> None:
+    values = {"state": one.state.to_json(), "version": VERSION, "next_end_at": one.next_end_at}
+    now = datetime.fromtimestamp(one.card["occurred_at"], UTC)
+    # When something ends by itself, nobody said anything.
+    later = values if one.by_itself else values | {"last_event_at": now}
+    new = insert(m.EngineState).values(**whose, **values, last_event_at=now)
+    same = ["conversation_id", "viewer_account_id"]
+    await db.execute(new.on_conflict_do_update(index_elements=same, set_=later))
 
 
 async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, other: uuid.UUID) -> Person:
