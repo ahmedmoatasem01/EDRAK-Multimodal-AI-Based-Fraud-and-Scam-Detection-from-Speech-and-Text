@@ -106,13 +106,19 @@ class _Talk:
             here.leave(connection)
             for one in jobs:
                 one.cancel()
-            await asyncio.gather(*jobs, return_exceptions=True)
+            # Before the wait: when the server itself stops, nothing after it runs.
             log(
                 "live_closed",
                 account_id=who.account_id,
                 status=connection.code or 0,
                 ms=round((time.monotonic() - started) * 1000),
             )
+            if jobs:
+                # Not `gather`: when it is cancelled too, it forgets by whom. Then that looks like an error.
+                ended, _ = await asyncio.wait(jobs)
+                for one in ended:
+                    if not one.cancelled():
+                        one.exception()
 
     async def _write(self, connection: Connection) -> None:
         # The network can end it at any moment. The phone comes again.
