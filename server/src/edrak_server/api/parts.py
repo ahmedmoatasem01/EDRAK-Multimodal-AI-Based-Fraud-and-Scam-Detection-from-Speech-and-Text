@@ -17,7 +17,9 @@ from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
 from edrak_server.services.google import Google
-from edrak_server.services.tokens import Tokens
+from edrak_server.services.names import plain_name
+from edrak_server.services.profiles import Profiles
+from edrak_server.services.tokens import Tokens, Who
 
 
 class Services:
@@ -30,6 +32,7 @@ class Services:
         self.accounts = Accounts(self.sessions, settings)
         self.tokens = Tokens(self.sessions, settings)
         self.google = Google(settings)
+        self.profiles = Profiles(self.sessions)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
 
@@ -47,6 +50,24 @@ def sign_in_limit(request: Request, tools: Tools) -> None:
         raise ApiError(429, "slow_down", retry_after_s=wait)
 
 
+async def _me(request: Request, tools: Tools) -> Who:
+    kind, _, token = request.headers.get("authorization", "").partition(" ")
+    return await tools.tokens.who(token if kind.lower() == "bearer" else "", tools.now())
+
+
+# The person of the access token.
+Me = Annotated[Who, Depends(_me)]
+
+
+async def _member(me: Me, tools: Tools) -> Who:
+    await tools.profiles.need_member(me.account_id)
+    return me
+
+
+# The same, after joining is finished. Everything that touches other people needs it.
+Member = Annotated[Who, Depends(_member)]
+
+
 # Only plain letters: a look-alike letter in an address would be another person.
 _EMAIL = re.compile(
     r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]"
@@ -62,6 +83,7 @@ def plain_email(typed: str) -> str:
 
 
 Email = Annotated[str, AfterValidator(plain_email)]
+Name = Annotated[str, AfterValidator(plain_name)]
 Code = Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 Token = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
 

@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import os
+import re
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from datetime import UTC, datetime, timedelta
@@ -32,6 +33,11 @@ SERVER = Path(__file__).resolve().parent.parent
 _CONTRACTS = [json.loads(path.read_text("utf-8")) for path in (SERVER.parent / "contracts").glob("*.schema.json")]
 _REGISTRY = Registry().with_resources((one["$id"], Resource.from_contents(one)) for one in _CONTRACTS)
 _PHONE = next(one["$id"] for one in _CONTRACTS if "rest_exchange" in one["$defs"])
+_PATHS = {
+    one["properties"]["path"]["const"]
+    for schema in _CONTRACTS
+    for one in schema["$defs"].get("rest_exchange", {"oneOf": []})["oneOf"]
+}
 _EXCHANGE = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/rest_exchange"}, registry=_REGISTRY)
 _ERROR = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/error"}, registry=_REGISTRY)
 URL = os.environ.get("EDRAK_TEST_DATABASE_URL")
@@ -157,6 +163,10 @@ class Server:
             body["invite"] = invite
         return self.client.post("/v1/auth/email/verify", json=body)
 
+    def ask(self, me: dict, method: str, path: str, body: Any = None) -> Response:
+        """A request with the access token of somebody who signed in."""
+        return self.client.request(method, path, json=body, headers={"Authorization": f"Bearer {me['access']}"})
+
     def join(self, email: str) -> dict:
         """A new account, signed in."""
         answer = self.verify(email, self.code(email), self.invite())
@@ -169,6 +179,11 @@ class Server:
         return answer.json()
 
 
+def _as_in_the_contract(path: str) -> str:
+    """`/v1/contacts/0cb3…` is `/v1/contacts/{account_id}` there."""
+    return next((one for one in _PATHS if re.fullmatch(re.sub(r"\{\w+\}", "[0-9a-f-]{36}", one), path)), path)
+
+
 def _fits_the_contract(answer: Response) -> None:
     """Every answer in these tests has the shape that the app expects (contracts/phone_protocol.schema.json)."""
     answer.read()
@@ -177,7 +192,7 @@ def _fits_the_contract(answer: Response) -> None:
         asked = answer.request.read()
         body = {
             "method": answer.request.method,
-            "path": answer.request.url.path,
+            "path": _as_in_the_contract(answer.request.url.path),
             "request": json.loads(asked) if asked else None,
             "answer": body,
         }

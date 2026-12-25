@@ -12,7 +12,7 @@ from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.errors import ApiError
 from edrak_server.services import crypto
-from edrak_server.services.tokens import open_session
+from edrak_server.services.tokens import open_session, sign_out_everywhere
 
 CODE_TIME = timedelta(minutes=10)
 TRIES = 5
@@ -133,12 +133,7 @@ class Accounts:
         self, db: AsyncSession, account_id: uuid.UUID, is_new: bool, phone: Phone, now: datetime
     ) -> SignedIn:
         """One active phone for each account: the others are signed out."""
-        await db.execute(update(m.Device).where(m.Device.account_id == account_id).values(active=False))
-        await db.execute(
-            update(m.Session)
-            .where(m.Session.account_id == account_id, m.Session.revoked_at.is_(None))
-            .values(revoked_at=now, revoked_why="other_phone")
-        )
+        await sign_out_everywhere(db, account_id, "other_phone", now)
         known = {"platform": phone.platform, "app_version": phone.app_version, "active": True}
         await db.execute(
             insert(m.Device)

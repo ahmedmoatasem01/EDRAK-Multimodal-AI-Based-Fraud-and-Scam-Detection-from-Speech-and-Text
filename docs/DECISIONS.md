@@ -188,3 +188,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 4.5 | The address decides which account it is. Google's own number of the person only helps when they change the address at Google | Rule R1: the same verified email is the same account. People are found by their address |
 | 2026-12-25 | 4.5 | Name and picture of the Google account are not read | EDRAK does not need them, and what is not taken cannot be lost |
 | 2026-12-25 | 4.5 | Without the Google id the welcome page shows only "Use email", as on the iPhone | A button that cannot work would only disappoint. Nothing in the look is new |
+| 2026-12-25 | 4.6 | Before the consent, the age and the name are there, the server answers `join_first` to everything that touches other people | The app asks for them in this order. The server must not depend on the app for it |
+| 2026-12-25 | 4.6 | Names are saved without the invisible signs that turn writing around, and a name that nobody can see is refused | Such a name could look like another one, for example like a bank |
+| 2026-12-25 | 4.6 | `DELETE /me` does step 1 of rule R9 now. The rows stay until the job of phase 8 exists | Nobody can use such an account in between. Before the pilot starts, the job must be there |
