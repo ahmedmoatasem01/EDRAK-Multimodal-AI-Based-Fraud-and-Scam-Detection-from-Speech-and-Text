@@ -38,6 +38,10 @@ flutter pub get
 flutter run --dart-define-from-file=config/dev.json
 ```
 
+It talks to a fake back end inside the app. Tap the logo for the menu of the team: the gallery, and ten scripts to play. For trying the
+screens: `mona@mail.example` and `hr@mail.example` can be found, any code signs in except `000000` (wrong) and `111111` (too old), and an
+email that starts with `new` needs an invite.
+
 The services (PostgreSQL on port 5433, LiveKit on 7880, and Mailpit, a mailbox at http://localhost:8025), from the main folder:
 
 ```
