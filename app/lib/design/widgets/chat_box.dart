@@ -58,10 +58,12 @@ class EdrakChatBox extends StatelessWidget {
     required this.onRecord,
     this.holdToSend = false,
     this.focusNode,
+    this.maxLength,
     super.key,
   });
 
   final EdrakMessageController controller;
+  final int? maxLength;
   final VoidCallback onSend;
 
   /// Null while a call is running (rule R4).
@@ -89,6 +91,7 @@ class EdrakChatBox extends StatelessWidget {
                 controller: controller,
                 focusNode: focusNode,
                 maxLines: 5,
+                maxLength: maxLength,
               ),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:edrak/config.dart';
 import 'package:edrak/features/calls/calls_page.dart';
+import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/gallery/dev_menu_screen.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
@@ -18,6 +19,9 @@ abstract final class Routes {
   static const newChat = '/new-chat';
   static const newCall = '/new-call';
   static const me = '/me';
+  static const chatMenu = '/chat-menu';
+  static const call = '/call';
+  static const record = '/record';
   static const team = '/team';
 
   static String chat(String id) => '/chat/$id';
@@ -50,7 +54,7 @@ GoRouter edrakRouter() => GoRouter(
     ),
     GoRoute(
       path: Routes.chat(':id'),
-      builder: (_, _) => const LaterScreen('Chat', task: '2.4'),
+      builder: (_, state) => ChatScreen(state.pathParameters['id']!),
     ),
     GoRoute(
       path: Routes.newChat,
@@ -59,6 +63,18 @@ GoRouter edrakRouter() => GoRouter(
     GoRoute(
       path: Routes.newCall,
       builder: (_, _) => const LaterScreen('New call', task: '2.14'),
+    ),
+    GoRoute(
+      path: Routes.chatMenu,
+      builder: (_, _) => const LaterScreen('The person', task: '2.15'),
+    ),
+    GoRoute(
+      path: Routes.call,
+      builder: (_, _) => const LaterScreen('Call', task: '2.8'),
+    ),
+    GoRoute(
+      path: Routes.record,
+      builder: (_, _) => const LaterScreen('Voice note', task: '2.19'),
     ),
     GoRoute(
       path: Routes.me,

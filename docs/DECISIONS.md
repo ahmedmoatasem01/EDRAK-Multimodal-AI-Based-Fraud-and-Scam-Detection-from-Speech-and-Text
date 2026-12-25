@@ -79,3 +79,9 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.3 | "Flagged" shows chats at WARN or HELP NOW, the same ones that carry the "!" mark | The mark and the filter must mean the same. To be approved at the stop after 2.11 |
 | 2026-12-25 | 2.3 | The search looks at names and at the words of all messages on the phone, and shows the message it found. Arabic letters that people write in two ways count as the same | It stays on the phone; nothing is sent |
 | 2026-12-25 | 2.3 | New texts: "Nothing found.", the names of days and months, AM and PM (E.6), "{n} unread" (E.7, read aloud) | No approved picture shows them. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.4 | A playing voice note only runs its time; it makes no sound yet. The sound comes with 5.6, where the real notes come | The notes of the fake back end are silent |
+| 2026-12-25 | 2.4 | All voice notes show the bars of the approved picture, not their own loudness, until 5.6 | The phone cannot know the loudness before it has the sound |
+| 2026-12-25 | 2.4 | "typing" in an open chat is a small bubble with the three dots at the end, not a line under the name | The line under the name says "Not verified", and that must not disappear. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.4 | The picture has no **+** in the app, so the text field is wider than in the picture | Plan, section 5: no photos and files in version 1 |
+| 2026-12-25 | 2.4 | Pages keep their distance from the edge of the phone itself (camera, gesture line, the three buttons of Android) instead of the fixed 47 of the pictures | The pictures show one iPhone; other phones have other edges |
+| 2026-12-25 | 2.4 | New text "OK" beside "No connection. Try again.", when a voice note cannot be fetched | The message must be closable. To be approved at the stop after 2.11 |

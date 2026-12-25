@@ -9,6 +9,7 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/avatar.dart';
 import 'package:edrak/design/widgets/press.dart';
+import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -24,7 +25,6 @@ class ShellPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final name = ref.watch(storeProvider.select((data) => data.me));
-    final top = MediaQuery.viewPaddingOf(context).top;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -32,7 +32,7 @@ class ShellPage extends ConsumerWidget {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
             EdrakSpace.screenSide,
-            max(56, top + EdrakSpace.s8),
+            topEdge(context) + 9,
             EdrakSpace.screenSide,
             0,
           ),

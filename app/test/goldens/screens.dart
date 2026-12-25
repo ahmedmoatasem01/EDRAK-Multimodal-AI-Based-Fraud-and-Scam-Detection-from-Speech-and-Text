@@ -1,6 +1,7 @@
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/features/calls/calls_page.dart';
+import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
@@ -66,6 +67,38 @@ final screenStates = <ScreenState>[
       EdrakTab.chats,
       chatsOfThePicture.copyWith(online: false),
       const ChatsPage(),
+    ),
+  ),
+  ScreenState(
+    'screen_chat',
+    (_) => withData(chatOfThePicture(), const ChatScreen('chat-bank')),
+    approved: '03_chat_warning',
+  ),
+  ScreenState(
+    'screen_chat_states',
+    (_) => withData(
+      chatOfThePicture(
+        online: false,
+        facts: {'e4': notCheckedFact('e4')},
+        more: [
+          line(5, ago(minute: 42), 'Which code?', mine: true),
+          line(
+            6,
+            ago(minute: 42),
+            'Hello?',
+            mine: true,
+            state: LineState.failed,
+          ),
+          line(
+            7,
+            ago(minute: 43),
+            'أنا مش فاهم',
+            mine: true,
+            state: LineState.sending,
+          ),
+        ],
+      ),
+      const ChatScreen('chat-bank'),
     ),
   ),
   ScreenState(
