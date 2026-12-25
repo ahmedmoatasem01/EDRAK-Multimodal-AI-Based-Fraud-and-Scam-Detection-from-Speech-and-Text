@@ -279,6 +279,15 @@ StoreData callOfThePicture({
   );
 }
 
+/// The call of `05_call_warning.png`.
+StoreData warnedCall({bool hidden = false}) => callOfThePicture(
+  change: (call) => call.copyWith(
+    warning: warnedChat().chats['chat-bank']!.current,
+    hidden: hidden,
+    connectedAt: pictureTime.subtract(const Duration(seconds: 84)),
+  ),
+);
+
 /// The calls of `02c_calls.png`.
 final StoreData callsOfThePicture = chatsOfThePicture.copyWith(
   calls: [

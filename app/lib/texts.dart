@@ -35,6 +35,8 @@ abstract final class Texts {
   static const noAnswer = 'No answer';
   static const declined = 'Declined';
   static const callEnded = 'Call ended';
+  static const hangUp = 'Hang up';
+  static String theyWant(String thing) => 'They want $thing.';
   static const backToCall = 'Back to the call';
   static const flagged = 'Flagged';
   static const all = 'All';

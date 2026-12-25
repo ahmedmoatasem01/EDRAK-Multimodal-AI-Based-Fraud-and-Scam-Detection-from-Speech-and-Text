@@ -102,3 +102,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.8 | "Protected" needs three things at once: the server says that this call is checked, the part Calls is "On" and not "Basic checks", and there is a connection to the server | Rule R10. Without the connection nobody can say that it is still checked |
 | 2026-12-25 | 2.8 | A call page shows its end for 2 seconds and then leaves by itself | Without it, "Busy" or "No answer" could not be read |
 | 2026-12-25 | 2.8 | A call that ends on this phone without a connection is ended on the server as soon as there is one | Rule R2: a call always gets an end |
+| 2026-12-25 | 2.9 | When a warning comes while I am on another page, the call page opens by itself. In the chat of that call it does not: the chat shows its own card | Rule R4 asks for the card when the app is on the screen. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.9 | After "I shared it" the call page opens Help now, and the card says "Hang up" once more; closed, its bar opens Help now | As long as the call runs, hanging up is the most important step |
+| 2026-12-25 | 2.9 | The bar back to a call is orange after a warning in it | The same colour as every warning. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.9 | When a call is no longer checked after a warning, it says "Not checked", not "Flagged". The embers and the card stay | Rule R10: the moving bars beside "Flagged" say that EDRAK still listens |

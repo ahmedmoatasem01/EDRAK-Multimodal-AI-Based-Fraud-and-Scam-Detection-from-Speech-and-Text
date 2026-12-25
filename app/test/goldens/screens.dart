@@ -139,6 +139,15 @@ final screenStates = <ScreenState>[
     approved: '04_call',
   ),
   ScreenState(
+    'screen_call_warning',
+    (_) => withData(warnedCall(), const CallScreen()),
+    approved: '05_call_warning',
+  ),
+  ScreenState(
+    'screen_call_warning_hidden',
+    (_) => withData(warnedCall(hidden: true), const CallScreen()),
+  ),
+  ScreenState(
     'screen_call_not_checked',
     (_) => withData(
       callOfThePicture(

@@ -23,6 +23,19 @@ class ShellScreen extends ConsumerWidget {
       // Every call opens its page by itself, also over a chat. Leaving that page does not open it again.
       ..listen(storeProvider.select((data) => data.call?.number), (_, number) {
         if (number != null) context.push(Routes.call);
+      })
+      // The card must be seen (rule R4). The chat of the call shows its own card.
+      ..listen(storeProvider.select((data) => data.call), (before, call) {
+        final now = call?.warning;
+        if (now == null || call!.over || call.hidden) return;
+        if (before?.warning != null && !before!.hidden) return;
+        final here = GoRouter.of(context).state.matchedLocation;
+        if (here == Routes.call ||
+            here == Routes.chat(call.conversationId) ||
+            here == Routes.help(call.conversationId)) {
+          return;
+        }
+        context.push(Routes.call);
       });
     final tab = EdrakTab.values[pages.currentIndex];
     return PopScope(
