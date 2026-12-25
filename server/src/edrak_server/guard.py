@@ -22,7 +22,7 @@ class RateLimit:
     """For each key [at_once] requests at once, and [per_minute] over time. It lives in memory: there is one server
     process (plan, section 4)."""
 
-    def __init__(self, per_minute: int, at_once: int, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, per_minute: float, at_once: int, clock: Callable[[], float] = time.monotonic) -> None:
         self._per_second = per_minute / 60
         self._at_once = at_once
         self._clock = clock
