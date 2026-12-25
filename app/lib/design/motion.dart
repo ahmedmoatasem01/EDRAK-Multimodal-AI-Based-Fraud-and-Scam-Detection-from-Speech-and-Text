@@ -184,3 +184,43 @@ abstract final class EdrakMotions {
     Cubic(0.3, 1.6, 0.5, 1),
   );
 }
+
+/// When each part of the Welcome page comes in. From `design/ui_handoff/source/Welcome.dc.html`; `tokens.json` lists only
+/// the four movements of the logo.
+enum EdrakWelcomeStep {
+  alef(150, EdrakMotions.welcomeAlef),
+  dot(550, EdrakMotions.welcomeDot),
+  words(1100, EdrakMotion(Duration(milliseconds: 600), _out)),
+  firstBubble(1350, _bubble),
+  secondBubble(1600, _bubble),
+  thirdBubble(1850, _bubble),
+  flagLine(2500, EdrakMotion(Duration(milliseconds: 500), Curves.ease)),
+  flag(2500, EdrakMotions.welcomePop),
+  firstRing(3000, _ring),
+  secondRing(3800, _ring);
+
+  const EdrakWelcomeStep(this.start, this.motion);
+
+  static const _out = Cubic(0.2, 0.8, 0.2, 1);
+  static const _bubble = EdrakMotion(Duration(milliseconds: 500), _out);
+  static const _ring = EdrakMotion(Duration(milliseconds: 800), Curves.easeOut);
+
+  /// All of it, once.
+  static const total = Duration(milliseconds: 4600);
+
+  /// How far words and bubbles rise.
+  static const double rise = 14;
+
+  /// How far the rings of the flag open.
+  static const double ring = 14;
+
+  final int start;
+  final EdrakMotion motion;
+
+  /// From 0 to 1 while [played] of [total] is over. It may pass 1 for a moment.
+  double at(double played) {
+    final gone = played * total.inMilliseconds - start;
+    final part = (gone / motion.duration.inMilliseconds).clamp(0.0, 1.0);
+    return motion.curve.transform(part);
+  }
+}

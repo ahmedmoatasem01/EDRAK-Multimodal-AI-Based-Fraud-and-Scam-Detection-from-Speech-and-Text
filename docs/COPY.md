@@ -144,6 +144,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Empty Calls | No calls yet. |
 | Empty Shield | No warnings. Good. |
 | Offline | No connection. Messages wait here. |
+| Something failed because there is no connection | No connection. Try again. |
 | Email sign-in | Your email / Send code / Enter the 6 digits we sent to {email} / Send again |
 | Sign-in errors | Wrong code. {n} tries left. / This code is too old. Send a new one. / Too many tries. Wait {n} minutes. |
 | Invite | Enter your invite code / This invite does not work. |

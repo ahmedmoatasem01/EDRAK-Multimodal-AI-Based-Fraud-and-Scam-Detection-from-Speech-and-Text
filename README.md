@@ -97,6 +97,7 @@ After a change of the look:
 1. Push the branch a second time under the name `pictures/<anything>`. The workflow `goldens` makes the pictures and offers them as the download `pictures`.
 2. Look at them, put them into `app/test/goldens/pictures/`, and commit them.
 
+To see every page beside the approved picture: `EDRAK_SCREENS=1 flutter test test/goldens/screens_test.dart`, then open `app/build/screens/`.
 To see every part beside the approved picture, on any computer: `EDRAK_SHEET=1 flutter test test/goldens/sheet_test.dart`, then open `app/build/gallery/`.
 
 The database test is skipped unless `EDRAK_TEST_DATABASE_URL` is set (see `.env.example`). CI always runs it.

@@ -56,6 +56,9 @@ class FakeBackend implements Backend {
   _Call? _call;
   (Say, String, Completer<int>)? _expected;
   bool _started = false;
+
+  /// The connection broke. Before `start` requests work, because signing in comes first.
+  bool _broken = false;
   bool _closed = false;
 
   /// What the person of the script wants to say now.
@@ -115,6 +118,7 @@ class FakeBackend implements Backend {
   }
 
   void _connect() {
+    _broken = false;
     _online.value = true;
     _emit(Ready(accountId: myAccountId, serverTime: now().toUtc()));
     [..._waiting.values].forEach(_messages.add);
@@ -234,6 +238,7 @@ class FakeBackend implements Backend {
       Duration(milliseconds: (seconds * 1000).round());
 
   void _breakFor(Duration time) {
+    _broken = true;
     _online.value = false;
     _after(time, _connect);
   }
@@ -433,7 +438,7 @@ class FakeBackend implements Backend {
 
   Future<T> _answer<T>(T Function() answer) async {
     await _pause(script.answer);
-    if (!_online.value) throw const OfflineException();
+    if (_broken) throw const OfflineException();
     return answer();
   }
 

@@ -1,5 +1,13 @@
 /// The texts of `docs/COPY.md` that never change. A new text goes there first.
 abstract final class Texts {
+  // E.5, Welcome
+  static const edrak = 'EDRAK';
+  static const edrakArabic = 'إدراك';
+  static const chatFreely = 'Chat freely.';
+  static const weCatchTheScams = 'We catch the scams.';
+  static const continueWithGoogle = 'Continue with Google';
+  static const useEmail = 'Use email';
+
   // E.5
   static const search = 'Search';
   static const undo = 'Undo';
@@ -18,6 +26,7 @@ abstract final class Texts {
   // E.6
   static const sending = 'Sending';
   static const notSent = 'Not sent. Try again';
+  static const noConnection = 'No connection. Try again.';
 
   // E.7, read aloud only
   static const warning = 'Warning';

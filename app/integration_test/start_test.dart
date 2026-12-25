@@ -2,8 +2,9 @@ import 'dart:io';
 
 import 'package:edrak/app.dart';
 import 'package:edrak/data/local/encrypted_database.dart';
+import 'package:edrak/design/logo.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -13,10 +14,10 @@ import 'package:path_provider/path_provider.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the app starts with the logo', (tester) async {
-    await tester.pumpWidget(const EdrakApp());
+  testWidgets('the app starts with the Welcome page', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
     await tester.pumpAndSettle();
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.byType(EdrakLogoIntro), findsOneWidget);
     expect(find.byType(ErrorWidget), findsNothing);
   });
 

@@ -1,23 +1,63 @@
 import 'package:edrak/app.dart';
-import 'package:edrak/design/logo.dart';
+import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/design/tokens.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:edrak/features/gallery/script_screen.dart';
+import 'package:edrak/features/welcome/welcome_screen.dart';
+import 'package:edrak/texts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('the app opens on a black screen with the logo', (tester) async {
-    await tester.pumpWidget(const EdrakApp());
+  testWidgets('the app opens on the black Welcome page', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
     await tester.pumpAndSettle();
-    expect(find.byType(SvgPicture), findsOneWidget);
-    final ground = tester.widget<ColoredBox>(
-      find
-          .ancestor(
-            of: find.byType(EdrakLogo),
-            matching: find.byType(ColoredBox),
-          )
-          .first,
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      EdrakColours.ground,
     );
-    expect(ground.color, EdrakColours.ground);
   });
+
+  for (final button in [Texts.continueWithGoogle, Texts.useEmail]) {
+    testWidgets('"$button" signs in and opens the chats', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(button));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ScriptScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final script in Script.values) {
+    testWidgets('sign-in works with the script "${script.label}"', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+      await tester.pumpAndSettle();
+      ProviderScope.containerOf(tester.element(find.byType(WelcomeScreen)))
+          .read(scriptProvider.notifier)
+          .play(script);
+      await tester.tap(find.text(Texts.continueWithGoogle));
+      await tester.pump();
+      await tester.pump(script.answer + const Duration(milliseconds: 50));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ScriptScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }
