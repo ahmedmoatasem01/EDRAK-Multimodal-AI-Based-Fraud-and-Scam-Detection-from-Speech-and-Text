@@ -185,3 +185,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 4.4 | The next refresh token is calculated from the old one with the server's key | When an answer was lost, the phone gets exactly the same answer again for 60 seconds, and nothing readable has to be saved for it |
 | 2026-12-25 | 4.4 | The server asks the database at every request whether the phone is still signed in | A phone that was signed out is out at once and not after 15 minutes |
 | 2026-12-25 | 4.4 | A 401 answer names the reason: `other_phone`, `suspended`, `deleted` or `expired`, and `signed_out` for an access token that ended | The same four words as `signed_out` on the live connection, so the app shows the same pages |
+| 2026-12-25 | 4.5 | The address decides which account it is. Google's own number of the person only helps when they change the address at Google | Rule R1: the same verified email is the same account. People are found by their address |
+| 2026-12-25 | 4.5 | Name and picture of the Google account are not read | EDRAK does not need them, and what is not taken cannot be lost |
+| 2026-12-25 | 4.5 | Without the Google id the welcome page shows only "Use email", as on the iPhone | A button that cannot work would only disappoint. Nothing in the look is new |

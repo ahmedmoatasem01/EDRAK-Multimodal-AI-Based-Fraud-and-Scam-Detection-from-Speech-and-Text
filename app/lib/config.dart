@@ -14,4 +14,9 @@ abstract final class Config {
 
   /// Empty in the pilot settings until the public server exists (task 5.8).
   static const serverUrl = String.fromEnvironment('EDRAK_SERVER_URL');
+
+  /// The id of the web client in the team's Google project. It is no secret. Empty: no sign-in with Google.
+  static const googleClientId = String.fromEnvironment(
+    'EDRAK_GOOGLE_CLIENT_ID',
+  );
 }

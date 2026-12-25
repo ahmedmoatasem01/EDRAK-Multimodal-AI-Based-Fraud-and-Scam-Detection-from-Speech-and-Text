@@ -1,5 +1,6 @@
 {
   "EDRAK_FLAVOUR": "pilot",
   "EDRAK_FAKE_BACKEND": false,
-  "EDRAK_SERVER_URL": ""
+  "EDRAK_SERVER_URL": "",
+  "EDRAK_GOOGLE_CLIENT_ID": ""
 }

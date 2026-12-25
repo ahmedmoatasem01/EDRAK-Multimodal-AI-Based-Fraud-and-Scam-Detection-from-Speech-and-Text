@@ -77,6 +77,18 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a build without the Google id: only email', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: edrakTheme(),
+        home: WelcomeScreen(onGoogle: null, onEmail: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(Texts.continueWithGoogle), findsNothing);
+    expect(find.text(Texts.useEmail), findsOneWidget);
+  });
+
   testWidgets('while signing in the buttons wait', (tester) async {
     final taps = await open(tester, busy: true);
     await tester.tap(find.text(Texts.continueWithGoogle));

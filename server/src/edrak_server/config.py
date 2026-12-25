@@ -42,6 +42,9 @@ class Settings:
     # Signs the access tokens.
     token_key: str = field(default="only-for-a-laptop-token-key-00000", repr=False)
 
+    # The id of the web client in the team's Google project. Without it nobody can sign in with Google.
+    google_client_id: str = ""
+
     # The emails with the sign-in code. On a laptop Mailpit catches them: http://localhost:8025
     mail_host: str = "127.0.0.1"
     mail_port: int = 1025

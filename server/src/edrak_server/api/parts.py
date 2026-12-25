@@ -16,6 +16,7 @@ from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
+from edrak_server.services.google import Google
 from edrak_server.services.tokens import Tokens
 
 
@@ -28,6 +29,7 @@ class Services:
         self.mailer = Mailer(settings)
         self.accounts = Accounts(self.sessions, settings)
         self.tokens = Tokens(self.sessions, settings)
+        self.google = Google(settings)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
 
@@ -51,14 +53,15 @@ _EMAIL = re.compile(
 )
 
 
-def _email(typed: str) -> str:
+def plain_email(typed: str) -> str:
+    """One way to write an address. Raises [ValueError] when it is none."""
     email = typed.lower()
     if len(email) > 254 or not _EMAIL.fullmatch(email):
         raise ValueError
     return email
 
 
-Email = Annotated[str, AfterValidator(_email)]
+Email = Annotated[str, AfterValidator(plain_email)]
 Code = Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 Token = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
 

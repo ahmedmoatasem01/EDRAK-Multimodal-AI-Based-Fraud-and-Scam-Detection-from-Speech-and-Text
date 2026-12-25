@@ -10,13 +10,6 @@ import 'package:edrak/texts.dart';
 /// Which text the person agrees to. It changes with every new privacy text.
 const consentVersion = '2026-12-draft';
 
-/// The proof of Google that this person signs in. Null when they closed the window. The fake back end takes anything,
-/// Google's own window comes with task 4.5.
-final googleTokenProvider = Provider<Future<String?> Function()>(
-  (_) =>
-      () async => '',
-);
-
 /// The page after the sign-in. Joining is not finished without the consent, also when the app was closed in between.
 Future<String> pageAfterSignIn(WidgetRef ref, {required bool isNew}) async {
   ref.read(accountHereProvider.notifier).change(here: true);

@@ -21,7 +21,8 @@ class WelcomeScreen extends StatefulWidget {
     super.key,
   });
 
-  final VoidCallback onGoogle;
+  /// Null when this build has no sign-in with Google.
+  final VoidCallback? onGoogle;
   final VoidCallback onEmail;
 
   /// Opens the menu of the team in the dev build.
@@ -65,7 +66,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     final page = MediaQuery.sizeOf(context);
     final edges = MediaQuery.paddingOf(context);
     // iPhone: email only (Q10).
-    final google = Theme.of(context).platform != TargetPlatform.iOS;
+    final google =
+        widget.onGoogle != null &&
+        Theme.of(context).platform != TargetPlatform.iOS;
     final problem = widget.problem;
     return Scaffold(
       backgroundColor: EdrakColours.bgWelcome,
