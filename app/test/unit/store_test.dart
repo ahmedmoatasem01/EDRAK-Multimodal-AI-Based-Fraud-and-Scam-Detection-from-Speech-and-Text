@@ -106,7 +106,10 @@ void main() {
       ..say(message(1))
       ..say(message(1));
     expect(chatOf(store).lines, hasLength(1));
-    expect(backend.sent.whereType<Ack>().map((ack) => ack.itemIds.single), [
+    // First it is saved.
+    expect(backend.sent.whereType<Ack>(), isEmpty);
+    await tester.pump();
+    expect(backend.sent.whereType<Ack>().expand((ack) => ack.itemIds), [
       'm1',
       'm1',
     ]);

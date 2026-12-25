@@ -235,11 +235,12 @@ class ServerBackend implements Backend {
   /// False without a connection. Then the store keeps it and sends it again.
   @override
   bool send(PhoneMessage message) {
-    // `ack`, `read` and `typing` come with tasks 5.4 and 5.5, `feedback` with 6.10.
-    if (message is! SendMessage) return false;
+    // `read` and `typing` come with task 5.5, `feedback` with 6.10.
+    if (message is! SendMessage && message is! Ack) return false;
     final connection = _connection;
     if (connection == null || !connection.isReady) return false;
-    if (message.text.runes.length > SendMessage.maxLength) {
+    if (message is SendMessage &&
+        message.text.runes.length > SendMessage.maxLength) {
       // The chat box counts what looks like one letter. An emoji can be many, and a server that gets too much ends the
       // connection, again after every new start.
       _messages.add(

@@ -33,6 +33,11 @@ class Connection:
         self.code: int | None = None
         self._waiting: deque[str] = deque()
         self._changed = asyncio.Event()
+        # Something may wait in the queue. At the start always: nobody knows.
+        self.news = asyncio.Event()
+        self.news.set()
+        # Items that are on their way, until the phone says that it saved them.
+        self.on_the_way: set[uuid.UUID] = set()
 
     def send(self, message: dict) -> None:
         if self.code is not None:
@@ -97,6 +102,12 @@ class Live:
             return False
         connection.send(message)
         return connection.code is None
+
+    def news_for(self, account_id: uuid.UUID) -> None:
+        """Something new waits in the queue. A phone that is not connected gets it later."""
+        connection = self._here.get(account_id)
+        if connection is not None:
+            connection.news.set()
 
     async def check(self, account_id: uuid.UUID) -> None:
         """After something that can end a sign-in: the phone hears it at once."""

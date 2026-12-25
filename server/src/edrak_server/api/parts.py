@@ -39,8 +39,9 @@ class Services:
         self.live = Live(self.tokens.still_in)
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
-        self.queue = Queue(settings)
-        self.messages = Messages(self.sessions, self.queue)
+        self.queue = Queue(self.sessions, settings)
+        # The engine comes with phase 6.
+        self.messages = Messages(self.sessions, self.queue, checked=False)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)

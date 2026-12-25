@@ -353,6 +353,32 @@ void main() {
     container.dispose();
   });
 
+  test(
+    'many items are acknowledged together, each after it is saved',
+    () async {
+      final container = await start();
+      Future<int> inFile() async =>
+          (await database
+                  .customSelect('SELECT count(*) AS n FROM items')
+                  .getSingle())
+              .read<int>('n');
+      backend.onSend = (message) async {
+        if (message is! Ack) return;
+        // At this moment, and not a little later.
+        final asked = acks().length;
+        expect(await inFile(), greaterThanOrEqualTo(asked));
+      };
+      for (var i = 1; i <= 300; i++) {
+        backend.say(message(i));
+        if (i % 50 == 0) await Future<void>.delayed(Duration.zero);
+      }
+      await until(() => acks().length == 300);
+      expect(acks().toSet().length, 300);
+      expect(backend.sent.whereType<Ack>().length, lessThan(20));
+      container.dispose();
+    },
+  );
+
   test('a message that was not sent goes out after a new start', () async {
     var container = await start();
     backend.say(message(1));

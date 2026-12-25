@@ -13,7 +13,7 @@ from contextlib import suppress
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
 from edrak_server.api.config import PROTOCOL
 from edrak_server.api.parts import AppVersion, Services, Token
@@ -25,6 +25,9 @@ from edrak_server.services.messages import Refused, plain_text
 from edrak_server.services.tokens import Who
 
 router = APIRouter()
+
+# So many items are on their way to a phone at the same time. The next ones follow when it saved some.
+_ON_THE_WAY = 200
 
 # So long the last message may take on a bad network.
 _LAST_WORDS_S = 10
@@ -43,6 +46,11 @@ class _Send(BaseModel, extra="forbid"):
     client_id: uuid.UUID
     conversation_id: uuid.UUID
     text: str
+
+
+class _Ack(BaseModel, extra="forbid"):
+    type: Literal["ack"]
+    item_ids: Annotated[list[uuid.UUID], Field(min_length=1)]
 
 
 class _Gone(Exception):
@@ -107,7 +115,8 @@ class _Talk:
         jobs: list[asyncio.Task] = []
         try:
             await here.enter(connection)
-            jobs = [asyncio.create_task(self._read(connection)), asyncio.create_task(self._write(connection))]
+            parts = (self._read(connection), self._write(connection), self._deliver(connection))
+            jobs = [asyncio.create_task(part) for part in parts]
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
             for one in done:
                 one.result()
@@ -156,6 +165,28 @@ class _Talk:
                 await self._take(connection, message)
         await asyncio.sleep(_LAST_WORDS_S)
 
+    async def _deliver(self, connection: Connection) -> None:
+        """Every waiting item, and then each new one. It never ends by itself: the last words must still go out."""
+        unreadable: set[uuid.UUID] = set()
+        on_the_way = connection.on_the_way
+        while True:
+            await connection.news.wait()
+            connection.news.clear()
+            room = _ON_THE_WAY - len(on_the_way)
+            if room <= 0 or connection.code is not None:
+                continue
+            found = await self._tools.queue.waiting(
+                connection.who.account_id, on_the_way | unreadable, room, self._tools.now()
+            )
+            for item_id, item in found:
+                if item is None:
+                    unreadable.add(item_id)
+                else:
+                    on_the_way.add(item_id)
+                    connection.send(item)
+            if found:
+                connection.news.set()
+
     async def _next(self) -> Any:
         event = await self._socket.receive()
         if event["type"] == "websocket.disconnect":
@@ -175,10 +206,13 @@ class _Talk:
                 # A suspension by the team comes from another program, so the server asks the database here.
                 await self._tools.live.check(connection.who.account_id)
                 connection.send({"type": "pong"})
+                connection.news.set()
             case {"type": "message.send"}:
                 await self._message(connection, message)
+            case {"type": "ack"}:
+                await self._saved(connection, message)
             case _:
-                # The other types come with tasks 5.4, 5.5 and 6.10.
+                # The other types come with tasks 5.5 and 6.10.
                 connection.send(error_message("bad_request"))
 
     async def _message(self, connection: Connection, message: dict) -> None:
@@ -207,6 +241,18 @@ class _Talk:
                 "at": answer.at.timestamp(),
             }
         )
+        if answer.to is not None:
+            self._tools.live.news_for(answer.to)
+
+    async def _saved(self, connection: Connection, message: dict) -> None:
+        try:
+            items = _Ack.model_validate(message).item_ids
+        except ValidationError:
+            connection.send(error_message("bad_request"))
+            return
+        await self._tools.queue.saved(connection.who.account_id, items, self._tools.now())
+        connection.on_the_way.difference_update(items)
+        connection.news.set()
 
 
 def _rejected(client_id: object, code: str) -> dict:

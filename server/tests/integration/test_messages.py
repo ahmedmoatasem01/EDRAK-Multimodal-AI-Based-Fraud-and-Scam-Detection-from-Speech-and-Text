@@ -28,7 +28,7 @@ def message(chat: str, words: str = "hello", client_id: str | None = None) -> di
 
 def say(phone, message: dict) -> dict:
     phone.send(message)
-    return phone.next()
+    return phone.answer()
 
 
 def rows(server, table) -> list:
@@ -105,7 +105,7 @@ def test_both_write_at_the_same_time(server, two):
         with server.live(me) as phone:
             for _ in range(20):
                 phone.send(message(two.chat))
-            seqs.extend(phone.next()["seq"] for _ in range(20))
+            seqs.extend(phone.answer()["seq"] for _ in range(20))
 
     both = [threading.Thread(target=write, args=(me,)) for me in (two.nour, two.mona)]
     for one in both:
