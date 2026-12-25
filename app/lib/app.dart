@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'design/theme.dart';
+import 'features/system/app_guard.dart';
 import 'router.dart';
 
 class EdrakApp extends StatefulWidget {
@@ -25,5 +26,6 @@ class _EdrakAppState extends State<EdrakApp> {
     debugShowCheckedModeBanner: false,
     theme: edrakTheme(),
     routerConfig: _router,
+    builder: (_, page) => AppGuard(router: _router, child: page!),
   );
 }

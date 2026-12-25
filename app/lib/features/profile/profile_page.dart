@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
+import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
@@ -133,9 +134,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       } on BackendException {
         // Signed out already.
       }
-      if (mounted) await forgetAccount(context, ref);
+      if (mounted) await _forget(Routes.welcome);
     });
   }
+
+  Future<void> _forget(String page) => forgetAccount(
+    ProviderScope.containerOf(context, listen: false),
+    GoRouter.of(context),
+    page: page,
+  );
 
   Future<void> _delete() async {
     final sure = await _sure(
@@ -146,7 +153,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     if (!sure || !mounted) return;
     await _ask(() async {
       await ref.read(backendProvider).deleteAccount();
-      if (mounted) await forgetAccount(context, ref);
+      if (mounted) await _forget(Routes.signedOut(SignedOutWhy.deleted));
     });
   }
 

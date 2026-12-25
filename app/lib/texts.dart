@@ -243,6 +243,13 @@ abstract final class Texts {
   static String progress(int done, int of) => '$done of $of';
   static String report(String name) => 'Report $name';
   static const reportScam = 'Report a scam';
+  static const updateNeeded = 'Update EDRAK to go on';
+  static const otherPhone = 'You signed in on another phone';
+  static const otherPhoneNotYou =
+      'Not you? Sign in here again. That signs the other phone out.';
+  static const suspended = 'This account is suspended';
+  static const yourAccountDeleted = 'Your account was deleted';
+  static const signInAgain = 'Please sign in again';
   static const testPayment = 'Test payment';
   static const testNote =
       'This is only a test. No money moves, and nothing you type is kept.';

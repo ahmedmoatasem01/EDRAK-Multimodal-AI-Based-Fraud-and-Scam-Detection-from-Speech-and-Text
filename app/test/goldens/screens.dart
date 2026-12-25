@@ -30,6 +30,7 @@ import 'package:edrak/features/report/report_page.dart';
 import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
+import 'package:edrak/features/system/system_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/features/onboarding/permissions_page.dart';
 import 'package:edrak/platform/phone_access.dart';
@@ -437,6 +438,9 @@ final screenStates = <ScreenState>[
       child: const ChatScreen('chat-bank'),
     ),
   ),
+  ScreenState('screen_update', (_) => const UpdatePage()),
+  for (final why in SignedOutWhy.values)
+    ScreenState('screen_signed_out_${why.name}', (_) => SignedOutPage(why)),
   ScreenState(
     'screen_test_payment',
     (_) => _join(const TestPaymentPage('chat-bank')),

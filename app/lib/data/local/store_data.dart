@@ -176,6 +176,7 @@ class StoreData {
     this.alerts = const [],
     this.parts = const Parts(),
     this.signedOut,
+    this.config,
   });
 
   /// The list of chats has come once. Before that nobody can say that it is empty.
@@ -203,6 +204,9 @@ class StoreData {
   final Parts parts;
   final SignedOutWhy? signedOut;
 
+  /// Which apps the server takes. For the parts use [parts]: they can change later.
+  final ServerConfig? config;
+
   Parts get checking => online ? parts : const Parts();
 
   /// The dot on Shield.
@@ -224,6 +228,7 @@ class StoreData {
     List<Alert>? alerts,
     Parts? parts,
     SignedOutWhy? signedOut,
+    ServerConfig? config,
   }) => StoreData(
     loaded: loaded ?? this.loaded,
     online: online ?? this.online,
@@ -236,6 +241,7 @@ class StoreData {
     alerts: alerts ?? this.alerts,
     parts: parts ?? this.parts,
     signedOut: signedOut ?? this.signedOut,
+    config: config ?? this.config,
   );
 }
 

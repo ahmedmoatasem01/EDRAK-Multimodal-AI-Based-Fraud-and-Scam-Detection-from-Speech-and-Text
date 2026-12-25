@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,18 +8,19 @@ import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/help/help_ticks.dart';
 import 'package:edrak/router.dart';
 
-/// Takes everything of the account off this phone and goes to [page]. The next person who signs in must not find it.
+/// Takes the account off this phone and goes to [page]. [forGood]: the next person who signs in must find nothing of it.
 Future<void> forgetAccount(
-  BuildContext context,
-  WidgetRef ref, {
+  ProviderContainer container,
+  GoRouter router, {
   String page = Routes.welcome,
+  bool forGood = true,
 }) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final phone = ref.read(onPhoneProvider);
-  final ticks = ref.read(helpTicksProvider.notifier);
-  GoRouter.of(context).go(page);
+  final phone = container.read(onPhoneProvider);
+  final ticks = container.read(helpTicksProvider.notifier);
+  router.go(page);
   container.read(accountHereProvider.notifier).change(here: false);
   container.invalidate(backendProvider);
+  if (!forGood) return;
   await ticks.forget();
   await phone.write(bankNumberKey, null);
 }

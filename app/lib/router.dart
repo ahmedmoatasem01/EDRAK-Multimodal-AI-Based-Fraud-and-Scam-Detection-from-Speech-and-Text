@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:edrak/config.dart';
+import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
@@ -23,6 +24,7 @@ import 'package:edrak/features/report/report_page.dart';
 import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
+import 'package:edrak/features/system/system_page.dart';
 import 'package:edrak/features/welcome/welcome_page.dart';
 
 /// The addresses of the pages inside the app. The user never sees them.
@@ -45,6 +47,7 @@ abstract final class Routes {
   static const licences = '/me/about/licences';
   static const call = '/call';
   static const missedScams = '/missed-scam';
+  static const update = '/update';
   static const team = '/team';
 
   static String chat(String id) => '/chat/$id';
@@ -52,6 +55,7 @@ abstract final class Routes {
   static String help(String id) => '/help/$id';
   static String report(String accountId) => '/report/$accountId';
   static String missedScam(String chatId) => '/missed-scam/$chatId';
+  static String signedOut(SignedOutWhy why) => '/signed-out/${why.name}';
   static String testPayment(String chatId) => '/test-payment/$chatId';
 }
 
@@ -137,6 +141,14 @@ GoRouter edrakRouter() => GoRouter(
     GoRoute(path: Routes.privacy, builder: (_, _) => const PrivacyPage()),
     GoRoute(path: Routes.about, builder: (_, _) => const AboutPage()),
     GoRoute(path: Routes.licences, builder: (_, _) => const LicencesPage()),
+    GoRoute(
+      path: '/signed-out/:why',
+      builder: (_, state) => SignedOutPage(
+        SignedOutWhy.values.asNameMap()[state.pathParameters['why']] ??
+            SignedOutWhy.expired,
+      ),
+    ),
+    GoRoute(path: Routes.update, builder: (_, _) => const UpdatePage()),
     GoRoute(
       path: Routes.testPayment(':id'),
       // Only the pilot has it.
