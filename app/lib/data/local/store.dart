@@ -474,7 +474,7 @@ class Store extends Notifier<StoreData> {
     if (decision.checked != null) _stop('check ${decision.eventId}');
     if (newest &&
         decision.level != Level.safe &&
-        (before == null || !_sameWarning(before, decision))) {
+        !state.alerts.any((alert) => _isKnown(alert.decision, decision))) {
       state = state.copyWith(alerts: [Alert(decision), ...state.alerts]);
     }
   }
@@ -507,10 +507,15 @@ class Store extends Notifier<StoreData> {
     return open(now).difference(open(before)).isNotEmpty;
   }
 
-  static bool _sameWarning(Decision a, Decision b) =>
-      a.level == b.level &&
-      a.reason?.template == b.reason?.template &&
-      a.reason?.facts['object_type'] == b.reason?.facts['object_type'];
+  /// The first reason of a chat can go back and forth between two requests. Each of them gets one row a day.
+  static bool _isKnown(Decision row, Decision now) =>
+      row.conversationId == now.conversationId &&
+      now.decidedAt.difference(row.decidedAt) < const Duration(days: 1) &&
+      row.level == now.level &&
+      row.reason?.template == now.reason?.template &&
+      row.reason?.facts['object_type'] == now.reason?.facts['object_type'] &&
+      // What was handed over is a list.
+      '${row.reason?.facts['objects']}' == '${now.reason?.facts['objects']}';
 
   void _onCallUpdate(CallUpdate update) {
     if (_endedCalls.contains(update.callId)) return;

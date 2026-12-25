@@ -34,6 +34,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 2.9 | Done | Beside `05_call_warning.png` it looks the same, without the keypad. The card, its cross, both buttons, the bar after hiding and "Show" are pressed at 390 and 360 wide, with 100 % and 200 % text. The page keeps its embers and the bar until the call ends. Sound and vibration come with 3.8 and 6.12 | 2026-12-25 |
 | 2.10 | Done | Beside `06_help_now.png` and `06b_help_now_step_done.png` it looks the same, except the longer text of the first row (star in `docs/COPY.md`). Every button is pressed at 390 and 360 wide, with 100 % and 200 % text. The rows of all objects are compared with table E.4. The dialler was tested with a stand-in, not yet on a phone. The number of the bank is typed in on My profile (2.16); until then "Call" says "Use the number on your card" | 2026-12-25 |
 | 2.11 | Done | Beside `07_shield.png` it looks the same. The three states of R10, the rows, the dot and every button are pressed or compared at 390 and 360 wide, with 100 % and 200 % text; every script plays to its end on this page. **Stop for approval** | 2026-12-25 |
+| 2.11 | Done | Run on the Android emulator (Android 16): the call scam from the first ring to "Call ended", then Shield, its row, "I shared it", Help now and a tick | 2026-12-25 |
 
 ## Waiting for the team
 

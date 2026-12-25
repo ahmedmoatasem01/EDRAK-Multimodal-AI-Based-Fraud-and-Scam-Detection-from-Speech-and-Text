@@ -116,3 +116,4 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.11 | "No warnings. Good." stands there only while protection is on | "Good." would be too much while something is not checked |
 | 2026-12-25 | 2.11 | A row opens the chat with its card open again; "You shared your code" opens Help now while the server keeps it at HELP NOW | The details sheet comes with 2.18 |
 | 2026-12-25 | 2.11 | The dot goes only when Shield can really be seen, not while another page lies over it or the app is in the background | Rule R10: a warning that was not seen yet |
+| 2026-12-25 | 2.11 | "Recent" shows the same warning of the same chat once a day | On the emulator the list filled up: the server's first reason went back and forth between the code and the card |

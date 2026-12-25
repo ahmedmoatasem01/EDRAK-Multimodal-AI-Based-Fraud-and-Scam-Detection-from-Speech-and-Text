@@ -301,6 +301,13 @@ void main() {
     expect(store.state.newAlert, isTrue);
     store.seeAlerts();
     expect(store.state.newAlert, isFalse);
+
+    // The first reason goes back and forth between two requests.
+    backend
+      ..say(decision(4, Level.warn, event: 'e4', object: 'CARD'))
+      ..say(decision(5, Level.warn, event: 'e5'))
+      ..say(decision(6, Level.warn, event: 'e6', object: 'CARD'));
+    expect(store.state.alerts, hasLength(3));
   });
 
   byHand('an unsent message goes out again with the same id', (
