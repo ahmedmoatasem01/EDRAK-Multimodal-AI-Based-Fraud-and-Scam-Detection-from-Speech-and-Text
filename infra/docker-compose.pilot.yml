@@ -1,0 +1,94 @@
+# The public machine, for Linux. docs/RUNBOOK.md says how to set it up. From the main folder:
+#   docker compose --env-file .env -f infra/docker-compose.pilot.yml up -d --build --wait
+# Every secret is in .env on that machine (infra/pilot.env.example).
+name: edrak-pilot
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-server: &server
+  <<: *service
+  image: edrak-server
+  build: { context: .., dockerfile: server/Dockerfile }
+  env_file: ["${EDRAK_ENV_FILE:-../.env}"]
+  environment:
+    EDRAK_ENVIRONMENT: pilot
+    EDRAK_DATABASE_URL: postgresql+asyncpg://edrak:${POSTGRES_PASSWORD:?}@postgres:5432/edrak
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:18
+    environment:
+      POSTGRES_USER: edrak
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: edrak
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edrak -d edrak -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Brings the tables up to date, then ends.
+  migrate:
+    <<: *server
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  server:
+    <<: *server
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - notes:/var/lib/edrak/notes
+      # The files for the pushes. They must be readable for the user 10001.
+      - ${EDRAK_KEYS_DIR:-/etc/edrak}:/etc/edrak:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+
+  # LiveKit and Caddy use the network of the machine itself: LiveKit has to know its real address, and Caddy the real
+  # address of a phone.
+  livekit:
+    <<: *service
+    image: livekit/livekit-server:v1.14.1
+    network_mode: host
+    command: --config /etc/livekit.yaml --turn.domain ${TURN_DOMAIN:?}
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?}: ${LIVEKIT_API_SECRET:?}"
+    volumes:
+      - ./livekit/pilot.yaml:/etc/livekit.yaml:ro
+
+  caddy:
+    <<: *service
+    image: edrak-caddy
+    build: ./caddy
+    network_mode: host
+    environment:
+      EDRAK_DOMAIN: ${EDRAK_DOMAIN:?}
+      LIVEKIT_DOMAIN: ${LIVEKIT_DOMAIN:?}
+      TURN_DOMAIN: ${TURN_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificates. Without them every start would ask for new ones, and there is a limit.
+      - caddy:/data
+    depends_on:
+      server: { condition: service_healthy }
+
+volumes:
+  postgres:
+  notes:
+  caddy:

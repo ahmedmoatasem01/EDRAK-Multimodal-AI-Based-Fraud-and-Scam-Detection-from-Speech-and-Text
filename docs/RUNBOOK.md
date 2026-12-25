@@ -1,12 +1,76 @@
 # Running EDRAK
 
-For the team. How to set up a laptop stands in [README.md](../README.md). Deploying comes here with task 5.8, back up and
-restore with task 8.3.
+For the team. How to set up a laptop stands in [README.md](../README.md). Back up and restore comes here with task 8.3.
+
+## The public machine
+
+One Linux machine runs everything with Docker: Caddy (TLS), the server, PostgreSQL, and LiveKit with its relay. The files are in
+`infra/`. `bash infra/check_pilot.sh` starts the same thing on a laptop with made-up keys, asks it a few questions, and takes it away again.
+
+### What is needed first
+
+- A Linux machine with a public IPv4 address, Docker with Compose, 2 processors, 4 GB of memory and 40 GB of disk. Phase 6 may need more
+  for the models. An address behind another router does not work for calls.
+- Three names that point to that address, for example `edrak.example.com`, `calls.example.com` and `relay.example.com`.
+- An email service that sends over SMTP with STARTTLS or TLS, and its entries for the domain (SPF and DKIM). Without them the codes land in spam.
+
+### Open ports
+
+Close everything else in the firewall of the provider, above all 5349, which speaks without TLS.
+
+| Port | For |
+|---|---|
+| 22 TCP, only for the team | Working on the machine |
+| 80 and 443 TCP, 443 UDP | The app, the certificates, and the relay for strict networks |
+| 7881 TCP, 7882 UDP | The sound of calls |
+| 3478 UDP | The relay |
+
+### The first start
+
+```
+git clone <the repository> edrak && cd edrak
+cp infra/pilot.env.example .env && chmod 600 .env
+```
+
+Fill in `.env`. Each key gets its own `openssl rand -hex 32`. Then let the machine take in sound without gaps, and start:
+
+```
+echo "net.core.rmem_max=5000000" | sudo tee /etc/sysctl.d/90-edrak.conf && sudo sysctl --system
+docker compose --env-file .env -f infra/docker-compose.pilot.yml up -d --build --wait
+```
+
+Then:
+
+1. Open `https://EDRAK_DOMAIN/v1/health` in a browser. It says `"status":"ok"`.
+2. Make invites (below) and sign up with a real address. The email must arrive, and not in spam.
+3. Write `https://EDRAK_DOMAIN` into `app/config/pilot.json` as `EDRAK_SERVER_URL`, and build the pilot app.
+4. Two phones on mobile data write to each other.
+
+For pushes, put the files of the README ("Signing and Firebase") into `/etc/edrak` on the machine, readable for the user 10001
+(`sudo chown 10001 /etc/edrak/* && sudo chmod 400 /etc/edrak/*`), name them in `.env` as `/etc/edrak/...`, and start again.
+
+### Keys
+
+- Keep a copy of `.env` in a safe place outside the machine. **Never change these in a running system without a reason:** a new
+  `EDRAK_HASH_KEY` or `EDRAK_TOKEN_KEY` signs everybody out, and with a new `EDRAK_QUEUE_KEY` everything that still waits for a phone is lost.
+- `POSTGRES_PASSWORD` counts only at the first start. Changing it later also needs `ALTER USER` in the database.
+
+### Every day
+
+In these lines `edrak` stands for `docker compose --env-file .env -f infra/docker-compose.pilot.yml`.
+
+| What | Command |
+|---|---|
+| A new version | `git pull`, then `edrak up -d --build --wait`. The tables are brought up to date first. Phones connect again by themselves |
+| How is it? | `edrak ps` |
+| What happened? | `edrak logs --since 1h server`. No text, email or address of a phone stands there |
+| Stop | `edrak down`. **Never with `-v`: that deletes the database** |
+| The commands below | `edrak exec server python -m edrak_server.cli --member NAME COMMAND` |
 
 ## Commands of the team
 
 They work on the database of the settings (`EDRAK_DATABASE_URL`), so on a laptop without settings they work on the
-laptop's own. From the main folder, or on the server in the folder of the server:
+laptop's own. From the main folder, on the public machine as in the table above:
 
 ```
 uv run python -m edrak_server.cli --member NAME COMMAND

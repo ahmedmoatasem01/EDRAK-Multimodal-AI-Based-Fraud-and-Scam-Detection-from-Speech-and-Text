@@ -1,0 +1,22 @@
+# Whether the public machine could start: builds its images and asks everything a question. Nothing is published.
+name: pilot
+
+on:
+  pull_request:
+    paths: [".github/workflows/pilot.yml", "infra/**", "server/**", "ai/**", "uv.lock"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: Start the public machine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash infra/check_pilot.sh

@@ -1,0 +1,36 @@
+# TLS for the public machine. Caddy gets the certificates by itself. It writes no line about requests.
+{
+	admin off
+	email {$ACME_EMAIL}
+	servers :443 {
+		listener_wrappers {
+			# LiveKit tells the phones that its relay is on port 443, because strict networks let only that through. So
+			# both share the port: what asks for the name of the relay goes there, everything else is web.
+			layer4 {
+				@relay tls sni {$TURN_DOMAIN}
+				route @relay {
+					tls
+					proxy 127.0.0.1:5349
+				}
+			}
+			tls
+		}
+	}
+}
+
+{$EDRAK_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 7MB
+	}
+	reverse_proxy 127.0.0.1:8000
+}
+
+{$LIVEKIT_DOMAIN} {
+	reverse_proxy 127.0.0.1:7880
+}
+
+# Only for the certificate.
+{$TURN_DOMAIN} {
+	respond 404
+}

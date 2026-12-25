@@ -25,6 +25,9 @@ service-account*.json
 /data/
 /models/
 
+# Made-up keys of infra/check_pilot.sh
+/infra/.check/
+
 # Databases and backups
 *.sqlite
 *.sqlite3

@@ -1,0 +1,20 @@
+# LiveKit on the public machine. The key comes from .env, the name of the relay from docker-compose.pilot.yml.
+port: 7880
+bind_addresses: ["127.0.0.1"]
+logging:
+  # Below this it writes the addresses of the phones.
+  level: warn
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: true
+turn:
+  enabled: true
+  udp_port: 3478
+  # Caddy takes TLS off (infra/caddy/Caddyfile).
+  tls_port: 5349
+  external_tls: true
+room:
+  # Two people and the listener.
+  max_participants: 3
+  empty_timeout: 60
