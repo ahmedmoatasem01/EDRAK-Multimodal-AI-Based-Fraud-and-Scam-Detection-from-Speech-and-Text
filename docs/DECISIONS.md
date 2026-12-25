@@ -198,3 +198,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 4.8 | The commands ask for the email and refuse one that is typed into the command | The terminal saves every command in a file, and an email must not stand there |
 | 2026-12-25 | 4.8 | An official site must be a name that a company can own: `bank.com.eg`, not `www.bank.com.eg`, `com.eg` or `github.io` | With a shared ending as "official", every scam page under it would look real |
 | 2026-12-25 | 4.8 | `show`, `unverify` and `restore` exist too | The plan names four commands. A mistake must be possible to take back |
+| 2026-12-25 | 4.9 | Before task 5.1 a phone learns that it was signed out at its next request or when the app opens | There is no live connection yet over which the server could say it at once |
+| 2026-12-25 | 4.9 | `/config` says "off" for chats, links, voice notes and calls | Rule R10: nothing checks yet. Phases 6 and 7 switch the parts on |
+| 2026-12-25 | 4.9 | On the phone only the refresh token is kept, in its encrypted store. The access token stays in the memory | A copy of the phone's data holds nothing that works |
+| 2026-12-25 | 4.9 | Somebody whose account is suspended or deleted sees that page also when they sign in | The pages and texts exist since 2.22. "Something went wrong" would be wrong here |

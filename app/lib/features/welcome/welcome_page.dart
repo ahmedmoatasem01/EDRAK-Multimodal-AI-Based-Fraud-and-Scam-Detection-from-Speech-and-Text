@@ -40,6 +40,8 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
       if (!mounted) return;
       if (error.code == 'invite_needed') {
         context.push(Routes.signIn, extra: token).ignore();
+      } else if (closedAccountPage(error) case final page?) {
+        context.go(page);
       } else {
         _problem = problemText(error);
       }

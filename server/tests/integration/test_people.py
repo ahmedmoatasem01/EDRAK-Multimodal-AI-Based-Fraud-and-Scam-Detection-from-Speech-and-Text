@@ -11,8 +11,8 @@ from edrak_server.guard import RateLimit
 from sqlalchemy import func, select
 
 NOT_FOUND = (404, "not_found")
-# The only requests without a sign-in (Appendix C).
-OPEN = {"/v1/health", "/v1/auth/{…}"}
+# The only requests without a sign-in, besides signing in itself (Appendix C).
+OPEN = {"/v1/health", "/v1/config"}
 
 
 def error(answer) -> tuple[int, str]:

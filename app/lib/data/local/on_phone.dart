@@ -2,7 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Small things that stay on this phone and never go to the server: the ticks of Help now and the number of my bank.
+/// Small things of this phone: the sign-in, the ticks of Help now and the number of my bank. The last two never go to
+/// the server.
 abstract interface class OnPhone {
   Future<String?> read(String key);
 

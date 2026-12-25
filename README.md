@@ -55,6 +55,25 @@ uv run alembic -c server/pyproject.toml upgrade head
 uv run uvicorn edrak_server.main:app --reload
 ```
 
+### The app with the real server
+
+`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile and contacts work;
+messages come with phase 5 and calls with phase 7, so until then the app says "Not sent".
+
+```
+flutter run --dart-define-from-file=config/server.json
+```
+
+A new account needs an invite: `uv run python -m edrak_server.cli --member NAME invites 1`, from the main folder. The code of the
+sign-in lands in Mailpit, http://localhost:8025. The address in the file is the laptop as an Android emulator sees it. For a real phone
+write the laptop's Wi-Fi address there and start the server with `--host 0.0.0.0`; do not commit that change.
+
+The test with two phones (task 4.9) uses one emulator, two new invites, and takes about a minute after the build:
+
+```
+flutter test integration_test/two_phones_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND -d <device>
+```
+
 ### With the PostgreSQL 18 that is already installed
 
 Instead of the one in Docker. `psql` asks for the password of your own `postgres` user:

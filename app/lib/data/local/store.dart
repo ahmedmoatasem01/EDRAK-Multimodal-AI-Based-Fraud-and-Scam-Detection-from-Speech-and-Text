@@ -279,8 +279,11 @@ class Store extends Notifier<StoreData> {
   Future<void> agree(String version) async =>
       _showMe(await _backend.consent(version));
 
-  Future<void> changeName(String name) async =>
-      _showMe(await _backend.changeName(name));
+  Future<void> changeName(String name) async {
+    _showMe(await _backend.changeName(name));
+    // The name is the last step of joining. Before it the server gives no contacts and no chats.
+    if (ref.mounted && !state.loaded) unawaited(_load());
+  }
 
   void _showMe(Profile me) {
     if (ref.mounted) state = state.copyWith(me: me);

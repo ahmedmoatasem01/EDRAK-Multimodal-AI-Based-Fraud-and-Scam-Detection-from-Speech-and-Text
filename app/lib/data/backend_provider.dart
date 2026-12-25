@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:edrak/config.dart';
 import 'package:edrak/data/fake/fake_backend.dart';
 import 'package:edrak/data/fake/scripted_person.dart';
 import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/data/repositories/server_backend.dart';
 
 /// What time it is. Tests set another one.
 final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
@@ -25,7 +28,13 @@ class ScriptChoice extends Notifier<Script> {
 /// The one door to the server. A new script starts a new back end.
 final backendProvider = Provider<Backend>((ref) {
   if (!Config.fakeBackend) {
-    throw UnsupportedError('The real back end comes with task 4.9');
+    final backend = ServerBackend(
+      url: Config.serverUrl,
+      phone: ref.watch(onPhoneProvider),
+      version: () async => (await PackageInfo.fromPlatform()).version,
+    );
+    ref.onDispose(() => unawaited(backend.close()));
+    return backend;
   }
   final backend = FakeBackend(
     ref.watch(scriptProvider),

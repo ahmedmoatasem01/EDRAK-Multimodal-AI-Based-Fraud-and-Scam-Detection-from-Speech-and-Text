@@ -1,0 +1,450 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:edrak/data/local/on_phone.dart';
+import 'package:edrak/data/models/decision.dart';
+import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
+import 'package:edrak/data/models/server_message.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
+
+/// The real server (Appendix C). Signing in, the profile and people work since task 4.9. The live connection and the
+/// messages come with phase 5, calls with phase 7.
+class ServerBackend implements Backend {
+  /// [adapter] is for tests.
+  ServerBackend({
+    required String url,
+    required this._phone,
+    required this._version,
+    HttpClientAdapter? adapter,
+  }) : _http = Dio(
+         BaseOptions(
+           baseUrl: '$url/v1',
+           connectTimeout: const Duration(seconds: 10),
+           sendTimeout: const Duration(seconds: 15),
+           receiveTimeout: const Duration(seconds: 15),
+           responseType: ResponseType.plain,
+           followRedirects: false,
+           validateStatus: (_) => true,
+         ),
+       ) {
+    if (adapter != null) _http.httpClientAdapter = adapter;
+  }
+
+  /// How long to wait before each new try without a connection.
+  static const retryWaits = [1, 2, 4, 8, 16, 30];
+
+  static const _refreshKey = 'refresh_token';
+  static const _deviceKey = 'device_id';
+
+  final OnPhone _phone;
+  final Future<String> Function() _version;
+  final Dio _http;
+  final _online = ValueNotifier(false);
+  final _messages = StreamController<ServerMessage>.broadcast();
+
+  /// Lives 15 minutes, in the memory only.
+  String? _access;
+  Future<String>? _renewing;
+
+  /// Grows with every sign-in and sign-out. An answer that belongs to an older one is thrown away.
+  int _turn = 0;
+  bool _started = false;
+  bool _closed = false;
+  Timer? _retry;
+  int _tries = 0;
+
+  /// Whether somebody signed in on this phone and did not sign out.
+  static Future<bool> signedIn(OnPhone phone) async =>
+      await phone.read(_refreshKey) != null;
+
+  // --- The connection ---
+
+  @override
+  ValueListenable<bool> get online => _online;
+
+  @override
+  Stream<ServerMessage> get messages => _messages.stream;
+
+  @override
+  void start() {
+    if (_started) return;
+    _started = true;
+    unawaited(_connect());
+  }
+
+  /// Until the live connection exists (task 5.1), "online" means that the server answers this account.
+  Future<void> _connect() async {
+    _retry?.cancel();
+    if (!_started || _closed || _online.value) return;
+    if (await _phone.read(_refreshKey) == null) return;
+    try {
+      await _ask('GET', '/me');
+    } on OfflineException {
+      // The next try is planned already.
+    } on BackendException {
+      // Signed out: the message is on its way. Anything else comes again with the next request.
+    }
+  }
+
+  void _reached({required bool yes}) {
+    if (_closed || !_started) return;
+    if (yes) {
+      _retry?.cancel();
+      _tries = 0;
+      _online.value = true;
+      return;
+    }
+    _online.value = false;
+    if (_retry?.isActive ?? false) return;
+    final wait = retryWaits[_tries.clamp(0, retryWaits.length - 1)];
+    _tries++;
+    _retry = Timer(Duration(seconds: wait), () => unawaited(_connect()));
+  }
+
+  @override
+  Future<void> close() async {
+    _closed = true;
+    _turn++;
+    _retry?.cancel();
+    _http.close(force: true);
+    await _messages.close();
+  }
+
+  /// Nothing goes out before task 5.1, so the store keeps every message and says "Not sent".
+  @override
+  bool send(PhoneMessage message) => false;
+
+  // --- Requests ---
+
+  /// A request with the access token. When the token is too old, it is renewed once.
+  Future<Object?> _ask(String method, String path, [Object? body]) async {
+    final token = _access ?? await _renew();
+    try {
+      return await _send(method, path, body: body, token: token);
+    } on _TokenRefused {
+      if (identical(_access, token)) _access = null;
+      // The renewal also says why, when this phone was signed out.
+      final next = _access ?? await _renew();
+      try {
+        return await _send(method, path, body: body, token: next);
+      } on _TokenRefused {
+        throw const BackendException('signed_out');
+      }
+    }
+  }
+
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Object? body,
+    String? token,
+  }) async {
+    final Response<String> answer;
+    try {
+      answer = await _http.request<String>(
+        path,
+        data: body == null ? null : jsonEncode(body),
+        options: Options(
+          method: method,
+          contentType: body == null ? null : Headers.jsonContentType,
+          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+        ),
+      );
+    } on DioException {
+      // Its text holds the whole request, so it goes no further.
+      if (token != null) _reached(yes: false);
+      throw const OfflineException();
+    }
+    final status = answer.statusCode ?? 0;
+    // From the machine in front of a server that is not there.
+    if (status == 502 || status == 503 || status == 504) {
+      if (token != null) _reached(yes: false);
+      throw const OfflineException();
+    }
+    final Object? content;
+    try {
+      final text = answer.data ?? '';
+      content = text.isEmpty ? null : jsonDecode(text);
+    } on FormatException {
+      throw const BackendException('server_error');
+    }
+    if (status >= 200 && status < 300) {
+      if (token != null) _reached(yes: true);
+      return content;
+    }
+    final (code, wait) = switch (content) {
+      {'error': {'code': final String code, 'retry_after_s': final num wait}} =>
+        (code, wait),
+      _ => ('server_error', 0),
+    };
+    if (status == 401 && token != null) throw const _TokenRefused();
+    if (status == 401 && path == _refreshPath) throw _SignedOutByServer(code);
+    throw BackendException(
+      code,
+      retryAfter: Duration(milliseconds: (wait * 1000).round()),
+    );
+  }
+
+  static const _refreshPath = '/auth/refresh';
+
+  /// Many requests can find out together that the token ended. They all wait for one renewal.
+  Future<String> _renew() =>
+      _renewing ??= _renewNow().whenComplete(() => _renewing = null);
+
+  Future<String> _renewNow() async {
+    final turn = _turn;
+    final refresh = await _phone.read(_refreshKey);
+    if (refresh == null) throw const BackendException('signed_out');
+    final Tokens tokens;
+    try {
+      tokens = Tokens.fromJson(
+        _map(await _send('POST', _refreshPath, body: {'refresh': refresh})),
+      );
+    } on _SignedOutByServer catch (answer) {
+      if (turn == _turn) {
+        await _forget();
+        if (!_closed) _messages.add(SignedOut(why: _why(answer.why)));
+      }
+      throw const BackendException('signed_out');
+    } on OfflineException {
+      _reached(yes: false);
+      rethrow;
+    }
+    if (turn != _turn) throw const BackendException('signed_out');
+    // First kept, then used: the old one works only for a minute more (rule R1).
+    await _phone.write(_refreshKey, tokens.refresh);
+    return _access = tokens.access;
+  }
+
+  static SignedOutWhy _why(String code) => switch (code) {
+    'other_phone' => SignedOutWhy.otherPhone,
+    'suspended' => SignedOutWhy.suspended,
+    'deleted' => SignedOutWhy.deleted,
+    _ => SignedOutWhy.expired,
+  };
+
+  Future<void> _forget() async {
+    _turn++;
+    _access = null;
+    _retry?.cancel();
+    _online.value = false;
+    await _phone.write(_refreshKey, null);
+  }
+
+  static Map<String, dynamic> _map(Object? content) =>
+      content is Map<String, dynamic>
+      ? content
+      : throw const BackendException('server_error');
+
+  static List<T> _list<T>(
+    Object? content,
+    T Function(Map<String, dynamic>) read,
+  ) => content is List
+      ? [for (final one in content) read(_map(one))]
+      : throw const BackendException('server_error');
+
+  /// The parts that come with later phases.
+  Future<T> _notYet<T>() async => throw const BackendException('not_yet');
+
+  // --- Signing in ---
+
+  /// The phone keeps its id, also for the next account.
+  Future<Device> _device() async {
+    var id = await _phone.read(_deviceKey);
+    if (id == null) await _phone.write(_deviceKey, id = const Uuid().v4());
+    return Device(
+      deviceId: id,
+      platform: defaultTargetPlatform == TargetPlatform.iOS
+          ? DevicePlatform.ios
+          : DevicePlatform.android,
+      appVersion: await _version(),
+    );
+  }
+
+  Future<bool> _signIn(String path, Object body) async {
+    final answer = SignedIn.fromJson(
+      _map(await _send('POST', path, body: body)),
+    );
+    _turn++;
+    _access = answer.access;
+    await _phone.write(_refreshKey, answer.refresh);
+    unawaited(_connect());
+    return answer.isNew;
+  }
+
+  @override
+  Future<void> startEmail(String email) =>
+      _send('POST', '/auth/email/start', body: EmailStart(email: email));
+
+  @override
+  Future<bool> verifyEmail({
+    required String email,
+    required String code,
+    String? invite,
+  }) async => _signIn(
+    '/auth/email/verify',
+    EmailVerify(
+      email: email,
+      code: code,
+      invite: invite,
+      device: await _device(),
+    ),
+  );
+
+  @override
+  Future<bool> signInWithGoogle({
+    required String idToken,
+    String? invite,
+  }) async => _signIn(
+    '/auth/google',
+    GoogleSignIn(idToken: idToken, invite: invite, device: await _device()),
+  );
+
+  /// The phone forgets the account in any case, also without a connection.
+  @override
+  Future<void> signOut() async {
+    final refresh = await _phone.read(_refreshKey);
+    await _forget();
+    if (refresh == null) return;
+    await _send('POST', '/auth/logout', body: {'refresh': refresh});
+  }
+
+  // --- Me ---
+
+  @override
+  Future<Profile> profile() async =>
+      Profile.fromJson(_map(await _ask('GET', '/me')));
+
+  @override
+  Future<Profile> changeName(String displayName) async => Profile.fromJson(
+    _map(await _ask('PATCH', '/me', NameChange(displayName: displayName))),
+  );
+
+  @override
+  Future<Profile> consent(String version) async => Profile.fromJson(
+    _map(
+      await _ask(
+        'POST',
+        '/me/consent',
+        Consent(version: version, ageOk: true, accepted: true),
+      ),
+    ),
+  );
+
+  @override
+  Future<void> savePushAddress(PushAddress address) =>
+      _ask('PUT', '/me/device', address);
+
+  @override
+  Future<void> deleteAccount() async {
+    await _ask('DELETE', '/me');
+    await _forget();
+  }
+
+  // --- People ---
+
+  @override
+  Future<List<Contact>> contacts() async =>
+      _list(await _ask('GET', '/contacts'), Contact.fromJson);
+
+  @override
+  Future<Person> findPerson(String email) async => Person.fromJson(
+    _map(await _ask('POST', '/contacts/find', EmailStart(email: email))),
+  );
+
+  @override
+  Future<Contact> saveContact(NewContact contact) async =>
+      Contact.fromJson(_map(await _ask('POST', '/contacts', contact)));
+
+  @override
+  Future<Contact> renameContact(String accountId, String savedName) async =>
+      Contact.fromJson(
+        _map(
+          await _ask(
+            'PATCH',
+            '/contacts/$accountId',
+            SavedNameChange(savedName: savedName),
+          ),
+        ),
+      );
+
+  @override
+  Future<Contact> removeContact(String accountId) async =>
+      Contact.fromJson(_map(await _ask('DELETE', '/contacts/$accountId')));
+
+  @override
+  Future<void> block(String accountId, [Block fromWarning = const Block()]) =>
+      _ask('PUT', '/blocks/$accountId', fromWarning);
+
+  @override
+  Future<void> unblock(String accountId) =>
+      _ask('DELETE', '/blocks/$accountId');
+
+  @override
+  Future<List<Conversation>> conversations() async =>
+      _list(await _ask('GET', '/conversations'), Conversation.fromJson);
+
+  @override
+  Future<Conversation> openConversation(String accountId) async =>
+      Conversation.fromJson(
+        _map(
+          await _ask(
+            'POST',
+            '/conversations',
+            OpenConversation(accountId: accountId),
+          ),
+        ),
+      );
+
+  @override
+  Future<ServerConfig> config() async =>
+      ServerConfig.fromJson(_map(await _send('GET', '/config')));
+
+  // --- Later phases ---
+
+  @override
+  Future<Decision?> protection(String conversationId) => _notYet();
+  @override
+  Future<SentNote> sendNote(NewNote note, Uint8List audio) => _notYet();
+  @override
+  Future<Uint8List> noteAudio(String noteId) => _notYet();
+  @override
+  Future<void> noteReceived(String noteId) => _notYet();
+  @override
+  Future<StartedCall> startCall(NewCall call) => _notYet();
+  @override
+  Future<CallState> answerCall(String callId) => _notYet();
+  @override
+  Future<CallState> declineCall(String callId) => _notYet();
+  @override
+  Future<CallState> cancelCall(String callId) => _notYet();
+  @override
+  Future<CallState> endCall(String callId) => _notYet();
+  @override
+  Future<CallState> acceptNotice(String callId, {required bool accept}) =>
+      _notYet();
+  @override
+  Future<CallAccess> joinCall(String callId) => _notYet();
+  @override
+  Future<CallInfo> callInfo(String callId) => _notYet();
+  @override
+  Future<void> report(Report report) => _notYet();
+  @override
+  Future<void> sandboxAction(SandboxAction action) => _notYet();
+}
+
+class _TokenRefused implements Exception {
+  const _TokenRefused();
+}
+
+class _SignedOutByServer implements Exception {
+  const _SignedOutByServer(this.why);
+
+  final String why;
+}
