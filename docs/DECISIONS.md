@@ -158,3 +158,4 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.22 | A page more than the plan names: "Please sign in again", for `expired` | The protocol has this reason, and going to the first page without a word looks like a mistake. To be approved at the stop after 2.22 |
 | 2026-12-25 | 2.22 | After `deleted` and `other_phone` everything of the account leaves this phone. After `suspended` and `expired` the number of the bank and the ticks of Help now stay. Task 5.2 must do the same with the chats, and delete them when another account signs in | A suspension can be a mistake, and after an expired session the same person comes back |
 | 2026-12-25 | 2.22 | An app whose version or whose server settings are unknown is not too old | A mistake here would shut out everybody |
+| 2026-12-25 | 2.22 | The letters of an avatar skip brackets and other signs: "Nour (sister)" is NS | It showed "N(". Seen on the emulator |
