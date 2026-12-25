@@ -1,0 +1,438 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/decision.dart';
+import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/server_message.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
+
+final storeProvider = NotifierProvider<Store, StoreData>(Store.new);
+
+/// Keeps what the back end sends, and sends what the person writes. All screens read from here.
+///
+/// The rules of Appendix C are here once, for the fake and for the real back end: an item is kept before its `ack`, a
+/// repeated item changes nothing, the highest `decision_seq` wins, unsent messages go out again after a break.
+///
+/// It lives in the memory only. The encrypted database comes under it in task 5.2.
+class Store extends Notifier<StoreData> {
+  /// Without a decision for this long, a message says "Not checked" (rule R10).
+  static const textWait = Duration(seconds: 10);
+  static const noteWait = Duration(seconds: 30);
+
+  /// Without an answer for this long, my message says "Not sent".
+  static const sendWait = Duration(seconds: 30);
+
+  /// "typing" ends by itself when the end gets lost.
+  static const typingWait = Duration(seconds: 6);
+
+  static const _uuid = Uuid();
+
+  late Backend _backend;
+  final _known = <String>{};
+  final _readSent = <String, int>{};
+  final _feedback = <String, SendFeedback>{};
+  final _timers = <String, Timer>{};
+
+  @override
+  StoreData build() {
+    final backend = _backend = ref.watch(backendProvider);
+    _known.clear();
+    _readSent.clear();
+    _feedback.clear();
+    void online() => _onOnline(backend.online.value);
+    final messages = backend.messages.listen(_onMessage);
+    backend.online.addListener(online);
+    ref.onDispose(() {
+      backend.online.removeListener(online);
+      unawaited(messages.cancel());
+      for (final timer in _timers.values) {
+        timer.cancel();
+      }
+      _timers.clear();
+    });
+    backend.start();
+    return const StoreData();
+  }
+
+  // --- What the person does ---
+
+  void send(String conversationId, String text) {
+    final line = ChatLine(
+      id: _uuid.v4(),
+      mine: true,
+      at: ref.read(clockProvider)().toUtc(),
+      text: text,
+      state: LineState.sending,
+    );
+    _change(
+      conversationId,
+      (chat) => chat.copyWith(lines: [...chat.lines, line]),
+    );
+    _sendLine(conversationId, line);
+  }
+
+  void sendAgain(String conversationId, String id) {
+    _changeLine(conversationId, id, (line) => line.inState(LineState.sending));
+    final line = state.chats[conversationId]!.lines.firstWhere(
+      (line) => line.id == id,
+    );
+    _sendLine(conversationId, line);
+  }
+
+  /// The chat is on the screen now, up to its last message.
+  void markSeen(String conversationId) {
+    final chat = state.chats[conversationId];
+    if (chat == null) return;
+    var last = chat.seenUpTo;
+    for (final line in chat.lines) {
+      if (!line.mine && (line.seq ?? 0) > last) last = line.seq!;
+    }
+    if (last > chat.seenUpTo) {
+      _change(conversationId, (chat) => chat.copyWith(seenUpTo: last));
+    }
+    _sendRead(conversationId, last);
+  }
+
+  void typing(String conversationId, {required bool on}) =>
+      _backend.send(SendTyping(conversationId: conversationId, on: on));
+
+  void hideWarning(String conversationId) =>
+      _change(conversationId, (chat) => chat.copyWith(hidden: true));
+
+  void showWarning(String conversationId) =>
+      _change(conversationId, (chat) => chat.copyWith(hidden: false));
+
+  void seeAlerts() {
+    if (state.alerts.every((alert) => alert.seen)) return;
+    state = state.copyWith(
+      alerts: [
+        for (final alert in state.alerts) Alert(alert.decision, seen: true),
+      ],
+    );
+  }
+
+  /// Goes out again after a break, until the server says that it is saved.
+  void feedback(Decision decision, FeedbackKind kind, {String? slotId}) {
+    final feedback = SendFeedback(
+      clientId: _uuid.v4(),
+      cardId: decision.cardId,
+      revision: decision.revision,
+      slotId: slotId,
+      kind: kind,
+      at: ref.read(clockProvider)().toUtc(),
+    );
+    _feedback[feedback.clientId] = feedback;
+    _backend.send(feedback);
+  }
+
+  // --- What the back end says ---
+
+  void _onOnline(bool online) {
+    state = state.copyWith(online: online);
+    if (!online) {
+      // Nobody can say that they still type, and "Not sent" would be wrong while there is no connection.
+      for (final chat in state.chats.values.where((chat) => chat.typing)) {
+        _change(chat.id, (chat) => chat.copyWith(typing: false));
+      }
+      _timers.keys
+          .where((key) => key.startsWith('send '))
+          .toList()
+          .forEach(_stop);
+      return;
+    }
+    unawaited(_load(all: true));
+    for (final chat in state.chats.values) {
+      for (final line in chat.lines) {
+        if (line.state == LineState.sending) _sendLine(chat.id, line);
+      }
+      if (_readSent.containsKey(chat.id)) _sendRead(chat.id, chat.seenUpTo);
+    }
+    _feedback.values.forEach(_backend.send);
+  }
+
+  void _onMessage(ServerMessage message) {
+    switch (message) {
+      case ServerItem():
+        if (_known.add(message.itemId)) _onItem(message);
+        _backend.send(Ack(itemIds: [message.itemId]));
+      case Accepted():
+        _onAccepted(message);
+      case Rejected(:final clientId):
+        _fail(clientId);
+      case ChatStatus():
+        _change(
+          message.conversationId,
+          (chat) => chat.copyWith(
+            deliveredUpTo: message.deliveredUpTo,
+            readUpTo: message.readUpTo,
+          ),
+        );
+      case Typing(:final conversationId, :final on):
+        _change(conversationId, (chat) => chat.copyWith(typing: on));
+        final key = 'typing $conversationId';
+        _stop(key);
+        if (on) {
+          _start(key, typingWait, () {
+            _change(conversationId, (chat) => chat.copyWith(typing: false));
+          });
+        }
+      case FeedbackSaved(:final clientId):
+        _feedback.remove(clientId);
+      case PartsChanged(:final parts):
+        state = state.copyWith(parts: parts);
+      case SignedOut(:final why):
+        state = state.copyWith(signedOut: why);
+      case Ready() || CallUpdate() || Pong() || ServerError():
+        break;
+    }
+  }
+
+  void _onItem(ServerItem item) {
+    switch (item) {
+      case MessageItem():
+        _onNewMessage(item);
+      case DecisionItem(:final decision):
+        _onDecision(decision);
+      case CallItem():
+        state = state.copyWith(
+          calls: [...state.calls, item]
+            ..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
+        );
+        final chat = state.chats[item.conversationId];
+        if (chat == null || state.personOf(chat) == null) unawaited(_load());
+      case ContactGoneItem(:final accountId):
+        state = state.copyWith(gone: {...state.gone, accountId});
+      case UnknownItem():
+        break;
+    }
+  }
+
+  void _onNewMessage(MessageItem item) {
+    final line = ChatLine(
+      id: item.eventId,
+      mine: false,
+      at: item.sentAt,
+      eventId: item.eventId,
+      seq: item.seq,
+      text: item.text,
+      note: item.note,
+    );
+    _stop('typing ${item.conversationId}');
+    _change(
+      item.conversationId,
+      (chat) => chat.copyWith(
+        accountId: item.from,
+        lines: _inOrder([...chat.lines, line]),
+        typing: false,
+      ),
+    );
+    if (!state.people.containsKey(item.from)) unawaited(_load());
+    _waitForCheck(
+      item.conversationId,
+      item.eventId,
+      item.note == null ? textWait : noteWait,
+    );
+  }
+
+  void _onAccepted(Accepted answer) {
+    _stop('send ${answer.clientId}');
+    final chat = _chatOf(answer.clientId);
+    if (chat == null) return;
+    _change(
+      chat.id,
+      (chat) => chat.copyWith(
+        lines: _inOrder([
+          for (final line in chat.lines)
+            line.id == answer.clientId ? line.accepted(answer) : line,
+        ]),
+      ),
+    );
+    _waitForCheck(chat.id, answer.eventId, textWait);
+  }
+
+  void _onDecision(Decision decision) {
+    final before = state.chats[decision.conversationId]?.current;
+    final newest = before == null || decision.decisionSeq > before.decisionSeq;
+    _change(decision.conversationId, (chat) {
+      final facts = chat.facts[decision.eventId];
+      final aboutMessage =
+          decision.checked != null &&
+          (facts == null || decision.decisionSeq > facts.decisionSeq);
+      return chat.copyWith(
+        facts: aboutMessage
+            ? {...chat.facts, decision.eventId: decision}
+            : chat.facts,
+        current: newest ? decision : chat.current,
+        hidden: chat.hidden && !(newest && _isNews(before!, decision)),
+      );
+    });
+    if (decision.checked != null) _stop('check ${decision.eventId}');
+    if (newest &&
+        decision.level != Level.safe &&
+        (before == null || !_sameWarning(before, decision))) {
+      state = state.copyWith(alerts: [Alert(decision), ...state.alerts]);
+    }
+  }
+
+  /// A closed card opens again for a stronger warning, for another request, and when the rules ask for a sound.
+  static bool _isNews(Decision before, Decision now) =>
+      now.level.index > before.level.index ||
+      now.ui.sound ||
+      (now.level != Level.safe && !_sameWarning(before, now));
+
+  static bool _sameWarning(Decision a, Decision b) =>
+      a.level == b.level &&
+      a.reason?.template == b.reason?.template &&
+      a.reason?.facts['object_type'] == b.reason?.facts['object_type'];
+
+  // --- Requests ---
+
+  bool _loading = false;
+  bool _loadAgain = false;
+
+  /// The people and the chats, and with [all] also my name and the parts that check. Without a connection it waits for
+  /// the next one.
+  Future<void> _load({bool all = false}) async {
+    if (all) {
+      unawaited(_ask(_backend.profile, (me) => state = state.copyWith(me: me)));
+      unawaited(
+        _ask(
+          _backend.config,
+          (config) => state = state.copyWith(parts: config.parts),
+        ),
+      );
+    }
+    if (_loading) {
+      _loadAgain = true;
+      return;
+    }
+    _loading = true;
+    await Future.wait([
+      _ask(_backend.contacts, (people) {
+        state = state.copyWith(
+          people: {for (final person in people) person.accountId: person},
+        );
+      }),
+      _ask(_backend.conversations, (conversations) {
+        for (final conversation in conversations) {
+          _change(
+            conversation.conversationId,
+            (chat) => chat.copyWith(
+              accountId: conversation.accountId,
+              deliveredUpTo: conversation.deliveredUpTo,
+              readUpTo: conversation.readUpTo,
+            ),
+          );
+        }
+        state = state.copyWith(loaded: true);
+      }),
+    ]);
+    _loading = false;
+    if (_loadAgain && ref.mounted) {
+      _loadAgain = false;
+      await _load();
+    }
+  }
+
+  Future<void> _ask<T>(
+    Future<T> Function() request,
+    void Function(T answer) then,
+  ) async {
+    final backend = _backend;
+    try {
+      final answer = await request();
+      // Another script may be playing by now.
+      if (ref.mounted && identical(backend, _backend)) then(answer);
+    } on OfflineException {
+      // The next connection asks again.
+    } on BackendException {
+      // Nothing to show: the screens keep what they have.
+    }
+  }
+
+  // --- Small parts ---
+
+  void _change(String conversationId, Chat Function(Chat chat) change) {
+    final chat = state.chats[conversationId] ?? Chat(conversationId);
+    state = state.copyWith(
+      chats: {...state.chats, conversationId: change(chat)},
+    );
+  }
+
+  void _changeLine(
+    String conversationId,
+    String id,
+    ChatLine Function(ChatLine line) change,
+  ) => _change(
+    conversationId,
+    (chat) => chat.copyWith(
+      lines: [
+        for (final line in chat.lines) line.id == id ? change(line) : line,
+      ],
+    ),
+  );
+
+  Chat? _chatOf(String lineId) {
+    for (final chat in state.chats.values) {
+      if (chat.lines.any((line) => line.id == lineId)) return chat;
+    }
+    return null;
+  }
+
+  static List<ChatLine> _inOrder(List<ChatLine> lines) {
+    final sent = lines.where((line) => line.seq != null).toList()
+      ..sort((a, b) => a.seq!.compareTo(b.seq!));
+    return [...sent, ...lines.where((line) => line.seq == null)];
+  }
+
+  void _sendLine(String conversationId, ChatLine line) {
+    final sent = _backend.send(
+      SendMessage(
+        clientId: line.id,
+        conversationId: conversationId,
+        text: line.text!,
+      ),
+    );
+    if (sent) _start('send ${line.id}', sendWait, () => _fail(line.id));
+  }
+
+  void _fail(String lineId) {
+    _stop('send $lineId');
+    final chat = _chatOf(lineId);
+    if (chat == null) return;
+    _changeLine(chat.id, lineId, (line) => line.inState(LineState.failed));
+  }
+
+  void _sendRead(String conversationId, int upToSeq) {
+    if (upToSeq <= (_readSent[conversationId] ?? 0)) return;
+    final read = Read(conversationId: conversationId, upToSeq: upToSeq);
+    // 0 means: still to send.
+    _readSent[conversationId] = _backend.send(read) ? upToSeq : 0;
+  }
+
+  void _waitForCheck(String conversationId, String eventId, Duration time) {
+    final facts = state.chats[conversationId]?.facts[eventId];
+    if (facts?.checked != null) return;
+    _start('check $eventId', time, () {
+      _change(
+        conversationId,
+        (chat) => chat.copyWith(late: {...chat.late, eventId}),
+      );
+    });
+  }
+
+  void _start(String key, Duration time, void Function() then) {
+    _stop(key);
+    _timers[key] = Timer(time, () {
+      _timers.remove(key);
+      then();
+    });
+  }
+
+  void _stop(String key) => _timers.remove(key)?.cancel();
+}

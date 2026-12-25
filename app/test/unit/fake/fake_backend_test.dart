@@ -1,5 +1,4 @@
 import 'package:edrak/data/fake/fake_backend.dart';
-import 'package:edrak/data/fake/scripted_phone.dart';
 import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/rest.dart';
@@ -8,6 +7,8 @@ import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'scripted_phone.dart';
 
 /// A back end with everything it sent, on the fake clock of the widget tests.
 class Play {

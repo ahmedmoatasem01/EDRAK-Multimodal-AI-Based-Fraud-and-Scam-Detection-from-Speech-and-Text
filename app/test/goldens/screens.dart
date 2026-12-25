@@ -1,5 +1,11 @@
+import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/design/widgets/footer.dart';
+import 'package:edrak/features/calls/calls_page.dart';
+import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:flutter/widgets.dart';
+
+import '../still_store.dart';
 
 /// A whole page in one state. [approved] is its picture in `design/ui_handoff/screens`, if it has one.
 class ScreenState {
@@ -11,6 +17,19 @@ class ScreenState {
 }
 
 void _nothing() {}
+
+/// A page inside the frame of Chats, Calls and Shield.
+Widget _inFrame(EdrakTab tab, StoreData data, Widget page) => withData(
+  data,
+  ShellFrame(
+    tab: tab,
+    newAlert: data.newAlert,
+    onTab: (_) {},
+    onNewChat: _nothing,
+    onNewCall: _nothing,
+    child: page,
+  ),
+);
 
 final screenStates = <ScreenState>[
   ScreenState(
@@ -25,5 +44,14 @@ final screenStates = <ScreenState>[
       onEmail: _nothing,
       problem: 'No connection. Try again.',
     ),
+  ),
+  ScreenState(
+    'screen_calls',
+    (_) => _inFrame(
+      EdrakTab.calls,
+      const StoreData(loaded: true, online: true, me: me),
+      const CallsPage(),
+    ),
+    approved: '02c_calls',
   ),
 ];

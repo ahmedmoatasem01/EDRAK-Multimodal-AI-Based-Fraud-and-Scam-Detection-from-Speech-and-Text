@@ -8,8 +8,7 @@ import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
 
-/// Plays the protected person and does what a phone must do: acknowledge, mark as read, send again after a break. The
-/// screens of phase 2 take over one part after the other; until then a script can run to its end without them.
+/// The smallest phone that lets a script run to its end, for the tests of the fake back end alone.
 class ScriptedPhone {
   ScriptedPhone(this._backend) {
     _subscriptions = [

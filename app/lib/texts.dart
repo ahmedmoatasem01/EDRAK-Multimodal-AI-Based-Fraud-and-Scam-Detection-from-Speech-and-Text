@@ -39,6 +39,7 @@ abstract final class Texts {
   static const recordVoiceNote = 'Record a voice note';
   static const send = 'Send';
   static const holdToSend = 'Send. Hold for 1.5 seconds to send a code';
+  static const yourProfile = 'Your profile';
   static const newChat = 'New chat';
   static const newCall = 'New call';
   static const newAlert = 'Shield, new alert';
