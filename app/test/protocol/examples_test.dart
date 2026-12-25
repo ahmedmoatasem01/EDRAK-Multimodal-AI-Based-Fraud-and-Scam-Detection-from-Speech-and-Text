@@ -240,6 +240,19 @@ void main() {
       expect(voice.marks!.single.fromS, lessThan(voice.marks!.single.toS!));
     });
 
+    test('a place after an emoji is counted as Dart counts', () {
+      final golden = jsonDecode(
+        File('../contracts/golden/EDRAK_golden_v0.json').readAsStringSync(),
+      ) as Json;
+      final conversation = (golden['conversations'] as List)
+          .cast<Json>()
+          .firstWhere((c) => c['id'] == 'G18');
+      final text =
+          ((conversation['events'] as List).first as Json)['text'] as String;
+      final mark = decision('caution_emoji').marks!.single;
+      expect(text.substring(mark.start!, mark.end!), '3,000 EGP');
+    });
+
     test('help now names what was done', () {
       expect(
         decision('help_now').help!.items.first.action,

@@ -216,6 +216,8 @@ def phone() -> dict[str, dict]:
         "item.message.voice_note": message("G15", 3),
         "item.decision.safe": item("decision", "decision-G04-3", decision_body("G04", 3)),
         "item.decision.caution": item("decision", "decision-G01-1", decision_body("G01", 1)),
+        # The amount stands after an emoji, which is one letter in Python and two units in Dart.
+        "item.decision.caution_emoji": item("decision", "decision-G18-1", decision_body("G18", 1, ("3,000 EGP",))),
         "item.decision.warn": item("decision", "decision-G01-3", decision_body("G01", 3, ("6-digit code",))),
         "item.decision.warn_link": item("decision", "decision-G06-1", decision_body("G06", 1, ("national ID",))),
         "item.decision.warn_in_call": item("decision", "decision-G02-7", decision_body("G02", 7)),

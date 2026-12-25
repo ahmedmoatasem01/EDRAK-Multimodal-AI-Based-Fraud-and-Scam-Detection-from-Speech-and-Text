@@ -1,7 +1,6 @@
 """The example messages fit the phone and listener protocols, and wrong messages do not."""
 
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -94,22 +93,19 @@ def test_the_examples_come_from_the_golden_set():
 
 
 def test_places_count_utf16_units():
-    link = EXAMPLES["phone/item.decision.warn_link"]
-    text = next(
-        event["text"]
-        for conversation in load(CONTRACTS / "golden/EDRAK_golden_v0.json")["conversations"]
-        if conversation["id"] == "G06"
-        for event in conversation["events"]
-        if event["seq"] == 1
-    )
-    units = text.encode("utf-16-le")
+    conversations = load(CONTRACTS / "golden/EDRAK_golden_v0.json")["conversations"]
+    first = {conversation["id"]: conversation["events"][0]["text"] for conversation in conversations}
 
-    def cut(place: dict) -> str:
+    def cut(conversation: str, place: dict) -> str:
+        units = first[conversation].encode("utf-16-le")
         return units[place["start"] * 2 : place["end"] * 2].decode("utf-16-le")
 
-    assert cut(link["links"][0]) == "https://quickpost-release.example/pay?ref=QP88213"
-    assert cut(link["marks"][0]) == "national ID"
-    assert re.search(r"[\U00010000-\U0010ffff]", EXAMPLES["phone/item.message.emoji"]["text"])
+    link = EXAMPLES["phone/item.decision.warn_link"]
+    assert cut("G06", link["links"][0]) == "https://quickpost-release.example/pay?ref=QP88213"
+    assert cut("G06", link["marks"][0]) == "national ID"
+    after_emoji = EXAMPLES["phone/item.decision.caution_emoji"]["marks"][0]
+    assert cut("G18", after_emoji) == "3,000 EGP"
+    assert first["G18"][after_emoji["start"] : after_emoji["end"]] != "3,000 EGP"  # counted as Python counts
 
 
 WRONG = {
