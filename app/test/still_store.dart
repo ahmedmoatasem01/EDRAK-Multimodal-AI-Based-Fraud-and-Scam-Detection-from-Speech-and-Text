@@ -1,4 +1,5 @@
 import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
@@ -51,11 +52,32 @@ class StillStore extends Store {
   }
 }
 
+/// What the phone keeps, in the memory of the test.
+class MemoryPhone implements OnPhone {
+  MemoryPhone([Map<String, String>? values]) : values = values ?? {};
+
+  final Map<String, String> values;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String? value) async {
+    if (value == null) {
+      values.remove(key);
+    } else {
+      values[key] = value;
+    }
+  }
+}
+
 /// [child] with [data] in the store.
-Widget withData(StoreData data, Widget child) => ProviderScope(
-  overrides: [
-    storeProvider.overrideWith(() => StillStore(data)),
-    clockProvider.overrideWithValue(() => pictureTime),
-  ],
-  child: child,
-);
+Widget withData(StoreData data, Widget child, {OnPhone? phone}) =>
+    ProviderScope(
+      overrides: [
+        onPhoneProvider.overrideWithValue(phone ?? MemoryPhone()),
+        storeProvider.overrideWith(() => StillStore(data)),
+        clockProvider.overrideWithValue(() => pictureTime),
+      ],
+      child: child,
+    );

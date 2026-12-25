@@ -176,6 +176,7 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | The "!" on a picture | Warning |
 | The seal beside a name | Verified |
 | Warning card, the cross | Hide warning |
+| Help now, the cross | Close |
 | Ticks | Sent / Read |
 | Voice note | Voice note / Voice note. EDRAK marked the part with the request. / Play voice note / Pause voice note |
 | Chat box | Record a voice note / Send / Send. Hold for 1.5 seconds to send a code |

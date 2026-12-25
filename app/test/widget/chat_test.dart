@@ -1,4 +1,5 @@
 import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/rest.dart';
@@ -27,12 +28,16 @@ Future<OpenApp> openChat(
   Script script, {
   Size size = const Size(390, 844),
   double text = 1,
+  OnPhone? phone,
+  Future<bool> Function(String number)? dial,
 }) async {
   final app = await OpenApp.start(
     tester,
     script: script,
     size: size,
     text: text,
+    phone: phone,
+    dial: dial,
   );
   final id = idOf(script);
   await app.until(() => app.data.chats[id]?.lines.isNotEmpty ?? false);

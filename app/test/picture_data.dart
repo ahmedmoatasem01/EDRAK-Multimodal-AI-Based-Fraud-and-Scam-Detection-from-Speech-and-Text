@@ -236,6 +236,21 @@ StoreData warnedChat({bool hidden = false, bool blocked = false}) {
   );
 }
 
+/// The chat of `06_help_now.png`: the code was shared.
+StoreData helpedChat([
+  List<HelpItem> items = const [
+    HelpItem(action: RiskyAction.discloseSecret, objectType: ObjectType.otp),
+  ],
+]) => chatOfThePicture(
+  current: warning(
+    seq: 5,
+    event: 'e4',
+    level: Level.helpNow,
+    template: 'help_now:done_request',
+    help: Help(template: 'help_now:steps', items: items),
+  ),
+);
+
 CallItem call(
   String id,
   DateTime at, {
