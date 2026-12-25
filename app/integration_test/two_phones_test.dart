@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:edrak/app.dart';
 import 'package:edrak/config.dart';
 import 'package:edrak/data/local/on_phone.dart';
@@ -20,15 +17,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:uuid/uuid.dart';
 
+import 'mailbox.dart';
+
 /// Task 4.9: two phones find each other through the real server. README, "The app with the real server".
 ///
 /// Nour's phone is this one, with every page and button. Mona's phone is the same connection without pages. The codes
 /// come out of Mailpit, as a person would read them.
 const _invites = String.fromEnvironment('EDRAK_TEST_INVITES');
-const _mailbox = String.fromEnvironment(
-  'EDRAK_TEST_MAILBOX',
-  defaultValue: 'http://10.0.2.2:8025',
-);
 
 class _Memory implements OnPhone {
   final _values = <String, String>{};
@@ -39,33 +34,6 @@ class _Memory implements OnPhone {
   @override
   Future<void> write(String key, String? value) async =>
       value == null ? _values.remove(key) : _values[key] = value;
-}
-
-Future<Map<String, dynamic>> _get(String address) async {
-  final client = HttpClient();
-  try {
-    final answer = await (await client.getUrl(Uri.parse(address))).close();
-    final text = await answer.transform(utf8.decoder).join();
-    return jsonDecode(text) as Map<String, dynamic>;
-  } finally {
-    client.close();
-  }
-}
-
-/// The newest code for this address, when it is not [old].
-Future<String> _codeFor(String email, {String? old}) async {
-  for (var tries = 0; tries < 50; tries++) {
-    final found = await _get('$_mailbox/api/v1/search?query=to:$email');
-    final mails = found['messages'] as List;
-    if (mails.isNotEmpty) {
-      final id = (mails.first as Map)['ID'];
-      final mail = await _get('$_mailbox/api/v1/message/$id');
-      final code = (mail['Text'] as String).substring(0, 6);
-      if (code != old) return code;
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-  }
-  throw StateError('no email came');
 }
 
 void main() {
@@ -139,7 +107,7 @@ void main() {
     expect(
       await mona.verifyEmail(
         email: monaMail,
-        code: await _codeFor(monaMail),
+        code: await codeFor(monaMail),
         invite: invites[0],
       ),
       isTrue,
@@ -155,7 +123,7 @@ void main() {
     await type(nourMail);
     await tap(find.text(Texts.sendCode));
     await until(find.text(Texts.enterCode(nourMail)));
-    final code = await _codeFor(nourMail);
+    final code = await codeFor(nourMail);
     await type(code == '000000' ? '000001' : '000000');
     await until(find.text(Texts.wrongCode(4)));
     await type(code);
@@ -216,10 +184,10 @@ void main() {
       if (one is SignedOut) why.add(one.why);
     });
     await other.startEmail(nourMail);
-    final again = await _codeFor(nourMail, old: code);
+    final again = await codeFor(nourMail, old: code);
     expect(await other.verifyEmail(email: nourMail, code: again), isFalse);
     expect((await other.contacts()).single.savedName, 'My sister');
-    await openApp();
+    // At once, over the live connection (task 5.1).
     await until(find.byType(SignedOutPage));
     expect(find.text(Texts.otherPhone), findsOneWidget);
     expect(why, isEmpty);

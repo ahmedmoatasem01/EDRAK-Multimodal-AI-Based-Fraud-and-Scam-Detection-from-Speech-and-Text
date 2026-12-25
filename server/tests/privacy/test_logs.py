@@ -160,6 +160,12 @@ def test_nothing_private_in_the_output_of_the_running_server(tmp_path):
             address = f"ws://127.0.0.1:{port}/v1/ws/{urllib.parse.quote(value)}?token={urllib.parse.quote(value)}"
             with pytest.raises(Exception), connect(address):  # noqa: B017
                 pass
+        # The live connection: as the first message, as the token of a hello, and as broken text.
+        for value in PRIVATE.values():
+            for first in (value, json.dumps({"type": value}), json.dumps({"type": "hello", "token": value, value: 1})):
+                with connect(f"ws://127.0.0.1:{port}/v1/ws") as phone:
+                    phone.send(first)
+                    answers.append(str(phone.recv(timeout=10)))
         # Not even HTTP.
         for value in PRIVATE.values():
             with socket.create_connection(("127.0.0.1", port)) as raw:

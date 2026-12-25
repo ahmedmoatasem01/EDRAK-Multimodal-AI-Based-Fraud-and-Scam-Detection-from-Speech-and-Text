@@ -57,8 +57,8 @@ uv run uvicorn edrak_server.main:app --reload
 
 ### The app with the real server
 
-`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile and contacts work;
-messages come with phase 5 and calls with phase 7, so until then the app says "Not sent".
+`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts and the
+live connection work; messages come with phase 5 and calls with phase 7, so until then the app says "Not sent".
 
 ```
 flutter run --dart-define-from-file=config/server.json
@@ -72,6 +72,14 @@ The test with two phones (task 4.9) uses one emulator, two new invites, and take
 
 ```
 flutter test integration_test/two_phones_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND -d <device>
+```
+
+The test with breaks (task 5.1) needs one new invite, an emulator, and port 8000 free, because it starts and stops the server
+itself. From `app/`, then from the main folder. It takes about two minutes after the build:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/break_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=INVITE
+uv run python tools/break_test.py emulator-5554
 ```
 
 ### With the PostgreSQL 18 that is already installed

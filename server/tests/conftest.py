@@ -9,10 +9,12 @@ import os
 import re
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import jwt
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -28,6 +30,7 @@ from jsonschema.exceptions import best_match
 from referencing import Registry, Resource
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from starlette.testclient import WebSocketTestSession
 
 SERVER = Path(__file__).resolve().parent.parent
 _CONTRACTS = [json.loads(path.read_text("utf-8")) for path in (SERVER.parent / "contracts").glob("*.schema.json")]
@@ -39,6 +42,8 @@ _PATHS = {
     for one in schema["$defs"].get("rest_exchange", {"oneOf": []})["oneOf"]
 }
 _EXCHANGE = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/rest_exchange"}, registry=_REGISTRY)
+_SENT = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/phone_message"}, registry=_REGISTRY)
+_RECEIVED = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/server_message"}, registry=_REGISTRY)
 _ERROR = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/error"}, registry=_REGISTRY)
 URL = os.environ.get("EDRAK_TEST_DATABASE_URL")
 
@@ -115,6 +120,34 @@ def database(_pattern: str) -> Iterator[str]:
     _admin(f"DROP DATABASE {name} WITH (FORCE)")
 
 
+class Live:
+    """The live connection of a phone. What goes both ways is compared with the contract."""
+
+    def __init__(self, socket: WebSocketTestSession) -> None:
+        self.socket = socket
+
+    def send(self, message: dict) -> None:
+        problem = best_match(_SENT.iter_errors(message))
+        assert problem is None, problem.message
+        self.socket.send_json(message)
+
+    def next(self) -> dict:
+        message = self.socket.receive_json()
+        problem = best_match(_RECEIVED.iter_errors(message))
+        assert problem is None, f"{message['type']}: {problem.message}"
+        return message
+
+    def ping(self) -> dict:
+        self.send({"type": "ping"})
+        return self.next()
+
+    def closed(self) -> int:
+        """The number with which the server closed it. Nothing else may come before."""
+        end = self.socket.receive()
+        assert end["type"] == "websocket.close", end
+        return end["code"]
+
+
 class Server:
     """The server with a database of its own, a clock that the test moves, and a mailbox in memory."""
 
@@ -166,6 +199,31 @@ class Server:
     def ask(self, me: dict, method: str, path: str, body: Any = None) -> Response:
         """A request with the access token of somebody who signed in."""
         return self.client.request(method, path, json=body, headers={"Authorization": f"Bearer {me['access']}"})
+
+    @contextmanager
+    def socket(self, path: str = "/v1/ws") -> Iterator[Live]:
+        with self.client.websocket_connect(path) as one:
+            yield Live(one)
+
+    @contextmanager
+    def live(self, me: dict) -> Iterator[Live]:
+        """A live connection that is ready."""
+        with self.socket() as phone:
+            phone.send(self.hello(me))
+            assert phone.next()["type"] == "ready"
+            yield phone
+
+    def hello(self, me: dict, **other: Any) -> dict:
+        """The first message of the phone that this token belongs to."""
+        session_id = uuid.UUID(jwt.decode(me["access"], options={"verify_signature": False})["sid"])
+        session = self.db(lambda db: db.get(m.Session, session_id))
+        return {
+            "type": "hello",
+            "token": me["access"],
+            "device_id": str(session.device_id),
+            "app_version": "0.1.0",
+            "protocol": 1,
+        } | other
 
     def join(self, email: str) -> dict:
         """A new account, signed in."""
