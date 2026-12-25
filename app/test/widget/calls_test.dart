@@ -127,6 +127,7 @@ void main() {
         text: text,
       );
       expect(find.text(Texts.noCalls), findsOneWidget);
+      await app.answer();
       await app.toTheEnd();
       await app.callIsOver();
       final row = find.byType(CallRow);
@@ -135,6 +136,7 @@ void main() {
       expect(find.textContaining('Warned, '), findsOneWidget);
       await app.tap(row);
       expect(find.byType(CallScreen), findsOneWidget);
+      await app.acceptNotice();
       await app.tap(find.bySemanticsLabel(Texts.endCall));
       await app.callIsOver();
       expect(find.byType(CallsPage), findsOneWidget);

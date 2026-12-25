@@ -68,6 +68,7 @@ void main() {
 
       await app.tap(find.widgetWithText(EdrakPillButton, Texts.call));
       expect(find.byType(CallScreen), findsOneWidget);
+      await app.acceptNotice();
       await app.tap(find.bySemanticsLabel(Texts.endCall));
       await app.callIsOver();
 

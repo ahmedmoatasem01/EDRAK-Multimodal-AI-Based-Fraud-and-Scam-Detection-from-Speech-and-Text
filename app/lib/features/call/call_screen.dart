@@ -16,6 +16,7 @@ import 'package:edrak/design/widgets/call_circles.dart';
 import 'package:edrak/design/widgets/call_dock.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/design/widgets/status_chip.dart';
+import 'package:edrak/features/call/call_notice.dart';
 import 'package:edrak/features/call/call_time.dart';
 import 'package:edrak/features/chat/standing.dart';
 import 'package:edrak/features/protection/call_warning.dart';
@@ -33,10 +34,12 @@ EdrakCallStatus callStatusOf(StoreData data, CurrentCall call) =>
 
 /// What happens while nobody can talk yet, or no longer. Null while they talk.
 String? callLineOf(CurrentCall call) => switch (call.state) {
+  // The question stands there.
+  _ when call.noticeOpen => null,
   CallState.ringing when call.incoming || call.callId != null => Texts.ringing,
   CallState.ringing => Texts.calling,
   CallState.answered || CallState.connecting => Texts.connecting,
-  CallState.connected => null,
+  CallState.connected => call.reconnecting ? Texts.reconnecting : null,
   CallState.ended when call.offline => Texts.noConnection,
   CallState.ended when call.connectedAt == null && !call.incoming =>
     switch (call.endReason) {
@@ -78,6 +81,41 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     }
   }
 
+  /// The buttons, and with them the notice of rule R3.
+  Widget _bottom(StoreData data, CurrentCall call) {
+    final store = ref.read(storeProvider.notifier);
+    final checks = data.checking.calls == PartState.on;
+    if (call.noticeOpen) {
+      return CallNoticePanel(
+        checks: checks,
+        onAccept: store.acceptNotice,
+        onDecline: store.declineNotice,
+      );
+    }
+    final rings = call.incoming && call.state == CallState.ringing;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // On a locked phone this is the only place where it can stand before the answer.
+        if (rings || call.noticeAgain) ...[
+          CallNoticeText(checks: checks),
+          const SizedBox(height: EdrakSpace.s12),
+        ],
+        if (rings)
+          EdrakRingDock(onDecline: store.endCall, onAnswer: store.answerCall)
+        else
+          EdrakCallDock(
+            warned: call.warning != null,
+            speaker: call.speaker,
+            muted: call.muted,
+            onSpeaker: store.switchSpeaker,
+            onMute: store.switchMute,
+            onEnd: store.endCall,
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(storeProvider);
@@ -87,9 +125,17 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
     }
     final call = _last = data.call ?? _last;
-    return Scaffold(
-      backgroundColor: EdrakColours.bgCall,
-      body: call == null ? null : _page(data, call),
+    return PopScope(
+      onPopInvokedWithResult: (popped, _) {
+        // Going back is a "no" to a call that did not start.
+        if (popped && (ref.read(storeProvider).call?.notStarted ?? false)) {
+          ref.read(storeProvider.notifier).declineNotice();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: EdrakColours.bgCall,
+        body: call == null ? null : _page(data, call),
+      ),
     );
   }
 
@@ -117,17 +163,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                 standing: person == null ? null : standingOf(person, chat),
               ),
             ),
-            LayoutId(
-              id: _Part.dock,
-              child: EdrakCallDock(
-                warned: call.warning != null,
-                speaker: call.speaker,
-                muted: call.muted,
-                onSpeaker: store.switchSpeaker,
-                onMute: store.switchMute,
-                onEnd: store.endCall,
-              ),
-            ),
+            LayoutId(id: _Part.dock, child: _bottom(data, call)),
             if (call.warning case final warning?)
               LayoutId(
                 id: _Part.warning,
@@ -149,7 +185,9 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                   Transform.translate(
                     offset: const Offset(-4, 0),
                     child: EdrakPress(
-                      onTap: () => _toChat(call.conversationId),
+                      onTap: call.notStarted
+                          ? store.declineNotice
+                          : () => _toChat(call.conversationId),
                       label: Texts.backToChat,
                       child: const EdrakIcon(
                         EdrakIcons.down,

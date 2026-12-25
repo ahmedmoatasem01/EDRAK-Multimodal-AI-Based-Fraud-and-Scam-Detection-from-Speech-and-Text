@@ -17,6 +17,9 @@ class CurrentCall {
     this.offline = false,
     this.warning,
     this.hidden = false,
+    this.noticeOk = false,
+    this.reconnecting = false,
+    this.noticeAgain = false,
   });
 
   /// Stays the same from the first moment on. The server gives [callId] a little later.
@@ -42,7 +45,23 @@ class CurrentCall {
   /// The person closed the card of [warning]. Its bar stays.
   final bool hidden;
 
+  /// The person said yes to the notice of rule R3.
+  final bool noticeOk;
+
+  /// The connection broke while they talk.
+  final bool reconnecting;
+
+  /// The text of the notice shows for a few seconds without a question.
+  final bool noticeAgain;
+
   bool get over => state == CallState.ended;
+
+  /// My own call that waits for my answer to the notice. The server and the other person know nothing of it.
+  bool get notStarted => !incoming && !noticeOk && callId == null && !over;
+
+  /// The caller is asked before the ringing starts, the other person after answering (rule R2).
+  bool get noticeOpen =>
+      notStarted || incoming && !noticeOk && state == CallState.answered;
 
   CurrentCall copyWith({
     String? callId,
@@ -55,6 +74,9 @@ class CurrentCall {
     bool? offline,
     Decision? warning,
     bool? hidden,
+    bool? noticeOk,
+    bool? reconnecting,
+    bool? noticeAgain,
   }) => CurrentCall(
     number: number,
     conversationId: conversationId,
@@ -69,5 +91,8 @@ class CurrentCall {
     offline: offline ?? this.offline,
     warning: warning ?? this.warning,
     hidden: hidden ?? this.hidden,
+    noticeOk: noticeOk ?? this.noticeOk,
+    reconnecting: reconnecting ?? this.reconnecting,
+    noticeAgain: noticeAgain ?? this.noticeAgain,
   );
 }

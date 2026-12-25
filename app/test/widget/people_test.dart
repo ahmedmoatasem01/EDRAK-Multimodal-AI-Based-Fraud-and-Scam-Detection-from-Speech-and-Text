@@ -142,6 +142,7 @@ void main() {
       app.data.chats[app.data.call!.conversationId]!.accountId,
       first.accountId,
     );
+    await app.acceptNotice();
     await app.tap(find.bySemanticsLabel(Texts.endCall));
     await app.callIsOver();
     expect(find.byType(CallScreen), findsNothing);
@@ -153,6 +154,7 @@ void main() {
     await app.tap(find.text(Texts.find));
     await app.tap(find.text(Texts.call));
     expect(find.byType(CallScreen), findsOneWidget);
+    await app.acceptNotice();
     await app.tap(find.bySemanticsLabel(Texts.endCall));
     await app.callIsOver();
     await app.close();

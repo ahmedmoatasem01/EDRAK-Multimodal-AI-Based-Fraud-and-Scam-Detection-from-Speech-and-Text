@@ -45,6 +45,9 @@ class Store extends Notifier<StoreData> {
   /// "Call ended" stays on the page for this long.
   static const callEndTime = Duration(seconds: 2);
 
+  /// So long the notice shows after a break.
+  static const noticeTime = Duration(seconds: 5);
+
   /// "typing" ends by itself when the end gets lost.
   static const typingWait = Duration(seconds: 6);
 
@@ -254,17 +257,95 @@ class Store extends Notifier<StoreData> {
     if (ref.mounted) state = state.copyWith(me: me);
   }
 
-  /// Does nothing while another call runs.
-  Future<void> startCall(String conversationId) async {
+  /// Opens the page of the call with the notice. Nothing is sent before [acceptNotice]. Does nothing while another call
+  /// runs.
+  void startCall(String conversationId) {
     if (state.call != null && !state.call!.over) return;
-    final backend = _backend;
+    _stop('call end');
     final call = CurrentCall(
       number: ++_callNumber,
       conversationId: conversationId,
       incoming: false,
     );
-    _stop('call end');
     state = state.copyWith(call: () => call);
+  }
+
+  /// Picks up. The notice shows at once, and [acceptNotice] waits until the server knows.
+  Future<void> answerCall() async {
+    final call = state.call;
+    if (call == null || !call.incoming || call.state != CallState.ringing) {
+      return;
+    }
+    _changeCall((call) => call.copyWith(state: CallState.answered));
+    final backend = _backend;
+    final answer = _answering = backend.answerCall(call.callId!);
+    try {
+      await answer;
+    } on OfflineException {
+      if (_isNow(call, backend)) {
+        _changeCall((call) => call.copyWith(state: CallState.ringing));
+      }
+    } on BackendException {
+      if (_isNow(call, backend)) _callOver();
+    }
+  }
+
+  Future<CallState>? _answering;
+
+  Future<void> acceptNotice() async {
+    final call = state.call;
+    if (call == null || !call.noticeOpen) return;
+    final starts = call.notStarted;
+    _changeCall((call) => call.copyWith(noticeOk: true));
+    if (starts) return _place(state.call!);
+    final backend = _backend;
+    try {
+      await _answering;
+      await backend.acceptNotice(call.callId!, accept: true);
+    } on OfflineException {
+      // The question comes back.
+      if (_isNow(call, backend)) {
+        _changeCall((call) => call.copyWith(noticeOk: false));
+      }
+    } on BackendException {
+      if (_isNow(call, backend)) _callOver();
+    }
+  }
+
+  /// "No" ends the call.
+  void declineNotice() {
+    final call = state.call;
+    if (call == null || !call.noticeOpen) return;
+    if (call.notStarted) {
+      state = state.copyWith(call: () => null);
+      return;
+    }
+    final id = call.callId!;
+    _endedCalls.add(id);
+    unawaited(_tellNo(id));
+    _callOver(call.copyWith(endReason: EndReason.noticeDeclined));
+  }
+
+  Future<void> _tellNo(String callId) async {
+    final backend = _backend;
+    try {
+      await _answering;
+      await backend.acceptNotice(callId, accept: false);
+    } on BackendException {
+      // It is over already.
+    } on OfflineException {
+      if (ref.mounted && identical(backend, _backend)) _callsToEnd.add(callId);
+    }
+  }
+
+  bool _isNow(CurrentCall call, Backend backend) =>
+      ref.mounted &&
+      identical(backend, _backend) &&
+      state.call?.number == call.number &&
+      !state.call!.over;
+
+  Future<void> _place(CurrentCall call) async {
+    final backend = _backend;
     CurrentCall? mine() {
       if (!ref.mounted || !identical(backend, _backend)) return null;
       final now = state.call;
@@ -273,10 +354,9 @@ class Store extends Notifier<StoreData> {
 
     try {
       final started = await backend.startCall(
-        // The notice before the ringing comes with 2.17.
         NewCall(
           clientId: _uuid.v4(),
-          conversationId: conversationId,
+          conversationId: call.conversationId,
           noticeOk: true,
         ),
       );
@@ -305,6 +385,7 @@ class Store extends Notifier<StoreData> {
   void endCall() {
     final call = state.call;
     if (call == null || call.over) return;
+    if (call.notStarted) return declineNotice();
     if (call.callId case final id?) {
       _endedCalls.add(id);
       unawaited(
@@ -409,7 +490,14 @@ class Store extends Notifier<StoreData> {
           .where((key) => key.startsWith('send '))
           .toList()
           .forEach(_stop);
+      if (state.call?.state == CallState.connected) {
+        _changeCall((call) => call.copyWith(reconnecting: true));
+      }
       return;
+    }
+    if (state.call?.reconnecting ?? false) {
+      _changeCall((call) => call.copyWith(reconnecting: false));
+      _noticeAgain();
     }
     unawaited(_load(all: true));
     for (final chat in state.chats.values) {
@@ -467,7 +555,11 @@ class Store extends Notifier<StoreData> {
       case FeedbackSaved(:final clientId):
         _feedback.remove(clientId);
       case PartsChanged(:final parts):
+        final checksCallsNow =
+            parts.calls == PartState.on && state.parts.calls != PartState.on;
         state = state.copyWith(parts: parts);
+        // They were told that this call is not checked. Now it is.
+        if (checksCallsNow) _noticeAgain();
       case SignedOut(:final why):
         state = state.copyWith(signedOut: why);
       case CallUpdate():
@@ -606,6 +698,8 @@ class Store extends Notifier<StoreData> {
   void _onCallUpdate(CallUpdate update) {
     if (_endedCalls.contains(update.callId)) return;
     var call = state.call;
+    // Somebody calls while I still read the notice of my own call. That one does not exist yet.
+    if (call?.notStarted ?? false) call = null;
     final mine =
         call != null &&
         !call.over &&
@@ -616,6 +710,7 @@ class Store extends Notifier<StoreData> {
     if (!mine) {
       if (update.state == CallState.ended || call != null && !call.over) return;
       _stop('call end');
+      _answering = null;
       call = CurrentCall(
         number: ++_callNumber,
         conversationId: update.conversationId,
@@ -657,6 +752,17 @@ class Store extends Notifier<StoreData> {
       if (!ref.mounted || !identical(backend, _backend)) return;
       if (state.call?.callId == callId) endCall();
     }
+  }
+
+  /// Rule R3: after a break the text shows again, and no tap is needed.
+  void _noticeAgain() {
+    if (state.call?.state != CallState.connected) return;
+    _changeCall((call) => call.copyWith(noticeAgain: true));
+    _start(
+      'call notice',
+      noticeTime,
+      () => _changeCall((call) => call.copyWith(noticeAgain: false)),
+    );
   }
 
   // --- Requests ---

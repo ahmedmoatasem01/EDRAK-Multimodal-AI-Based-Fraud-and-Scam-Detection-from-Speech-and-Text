@@ -215,3 +215,4 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | Chat list, the number | {n} unread |
 | Calls list, a row | Call {name} |
 | Call | Back to chat / Speaker / Mute / End call |
+| Somebody calls, the two round buttons | Decline / Answer |

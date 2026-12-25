@@ -5,11 +5,13 @@ import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/platform/phone_access.dart';
+import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,6 +98,24 @@ class OpenApp {
   /// The page of a call shows its end for two seconds.
   Future<void> callIsOver() async {
     await until(() => data.call == null);
+    await wait();
+  }
+
+  /// Says yes to the notice of a call, with a speech model or without one.
+  Future<void> acceptNotice() async {
+    final accept = find.text(Texts.accept);
+    await tap(accept.evaluate().isEmpty ? find.text(Texts.continueOn) : accept);
+  }
+
+  /// Waits until somebody calls, and picks up.
+  Future<void> answer() async {
+    await until(
+      () => find.bySemanticsLabel(Texts.answer).evaluate().isNotEmpty,
+    );
+    await wait();
+    await tap(find.bySemanticsLabel(Texts.answer));
+    await acceptNotice();
+    await until(() => data.call!.state == CallState.connected);
     await wait();
   }
 
