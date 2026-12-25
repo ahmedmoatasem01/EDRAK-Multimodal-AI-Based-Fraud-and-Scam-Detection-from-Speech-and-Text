@@ -6,8 +6,9 @@ import 'package:edrak/design/widgets/pill_button.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/contacts/person_page.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/router.dart';
+import 'package:edrak/features/report/report_page.dart';
+import 'package:edrak/features/chats/chat_row.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,8 +64,8 @@ void main() {
       expect(now().blocked, isFalse);
 
       await app.tap(find.text(Texts.report(name)));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(ReportPage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back).last);
 
       await app.tap(find.widgetWithText(EdrakPillButton, Texts.call));
       expect(find.byType(CallScreen), findsOneWidget);
@@ -78,7 +79,7 @@ void main() {
       await app.wait();
       await app.tap(find.widgetWithText(EdrakPillButton, Texts.message));
       expect(find.byType(ChatScreen), findsOneWidget);
-      await app.tap(find.bySemanticsLabel(Texts.more));
+      await app.tap(find.byType(PersonName).last);
       expect(find.byType(PersonPage), findsOneWidget);
       await app.tap(find.bySemanticsLabel(Texts.back));
       expect(find.byType(ChatScreen), findsOneWidget);

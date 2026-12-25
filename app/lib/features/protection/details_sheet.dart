@@ -23,9 +23,15 @@ Future<void> showDetails(
     context,
     builder: (_) => DetailsSheet(decision, onNotScam: onNotScam),
   );
-  if ((report ?? false) && context.mounted) {
-    context.push(Routes.report).ignore();
-  }
+  if (!(report ?? false) || !context.mounted) return;
+  final id = decision.conversationId;
+  final account = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(storeProvider).chats[id]?.accountId;
+  context
+      .push(account == null ? Routes.missedScam(id) : Routes.report(account))
+      .ignore();
 }
 
 /// The two actions that the card does not show: "Not a scam" and "Report".

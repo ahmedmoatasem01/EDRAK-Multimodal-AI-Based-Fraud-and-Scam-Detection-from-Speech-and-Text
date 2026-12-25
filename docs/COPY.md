@@ -175,6 +175,9 @@ They are approved together with their screens at the stop after task 2.22.
 | Link sheet | {site} / New or hidden site / Copies {site} / Not checked yet / No risk found / Copy / Open |
 | Details sheet | Not a scam / Report / Thanks. Saved. |
 | Report | Report a scam / Report {name} / It's a scam / Fake identity / Abuse / Something else / Send |
+| Report a scam that EDRAK missed | Which chat? / Which message? / No messages to report. / Send / Thanks. Saved. / OK |
+| Menu of a message | Copy / Report a scam |
+| Menu of a chat | Report a scam / Report {name} / Block / Unblock |
 | System pages | Update EDRAK to go on / You signed in on another phone / This account is suspended / Your account was deleted |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |
 | My profile | Your profile / Your name / People see this name in chats and calls. / Your bank's number / It stays on this phone. Help now calls it. / Save / Calls and notifications / Blocked people / Privacy / About / Sign out / Delete my account |

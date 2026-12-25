@@ -3,9 +3,9 @@ import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/widgets/pills.dart';
 import 'package:edrak/design/widgets/warning_card.dart';
 import 'package:edrak/features/call/call_screen.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/protection/details_sheet.dart';
+import 'package:edrak/features/report/report_page.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,8 +33,8 @@ void main() {
       await app.tap(find.text("Don't skip the check"));
       expect(find.text(reason), findsOneWidget);
       await app.tap(find.text(Texts.reportIt));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(ReportPage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back).last);
 
       await app.tap(find.text("Don't skip the check"));
       await app.tap(find.text(Texts.notScam));

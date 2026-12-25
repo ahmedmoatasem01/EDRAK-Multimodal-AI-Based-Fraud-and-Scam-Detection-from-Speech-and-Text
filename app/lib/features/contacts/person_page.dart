@@ -118,7 +118,7 @@ class _PersonPageState extends ConsumerState<PersonPage> {
             small: true,
             icon: EdrakIcons.flag,
             kind: EdrakPillKind.secondary,
-            onTap: () => context.push(Routes.report).ignore(),
+            onTap: () => context.push(Routes.report(person.accountId)).ignore(),
           ),
         ],
       ],

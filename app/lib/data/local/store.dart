@@ -512,6 +512,42 @@ class Store extends Notifier<StoreData> {
     return (_saved[feedback.clientId] = Completer()).future;
   }
 
+  /// The reports end when the server has saved them, and throw when it did not.
+  Future<void> reportPerson(
+    String accountId,
+    ReportReason reason, {
+    required String clientId,
+  }) => _backend.report(
+    Report(
+      clientId: clientId,
+      kind: ReportKind.person,
+      reason: reason,
+      accountId: accountId,
+    ),
+  );
+
+  /// With a decision it is feedback about that decision. Only a message that never got one needs a report.
+  Future<void> reportMissedScam(
+    String conversationId,
+    String eventId, {
+    required String clientId,
+  }) async {
+    final decision = state.chats[conversationId]?.facts[eventId];
+    if (decision != null) {
+      if (!state.online) throw const OfflineException();
+      return feedback(decision, FeedbackKind.reportMissedScam);
+    }
+    return _backend.report(
+      Report(
+        clientId: clientId,
+        kind: ReportKind.missedScam,
+        reason: ReportReason.scam,
+        conversationId: conversationId,
+        eventId: eventId,
+      ),
+    );
+  }
+
   // --- What the back end says ---
 
   void _onOnline(bool online) {

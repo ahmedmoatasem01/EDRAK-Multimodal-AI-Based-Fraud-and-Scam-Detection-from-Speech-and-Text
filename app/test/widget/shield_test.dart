@@ -3,11 +3,11 @@ import 'package:edrak/data/models/parts.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/widgets/warning_card.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shield/alert_row.dart';
 import 'package:edrak/features/shield/protection_card.dart';
 import 'package:edrak/features/shield/shield_page.dart';
+import 'package:edrak/features/report/missed_scam_page.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,8 +48,8 @@ void main() {
         scrollable: list.first,
       );
       await app.tap(find.text(Texts.reportScam));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(MissedScamChatsPage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back).last);
       await tester.drag(list.first, const Offset(0, 1000));
       await app.wait();
 
@@ -102,7 +102,7 @@ void main() {
     await app.until(() => app.data.chats[bank]?.warned ?? false);
     await app.wait();
     expect(app.data.newAlert, isTrue);
-    await app.tap(find.text('Back'));
+    await app.tap(find.bySemanticsLabel(Texts.back));
     await app.wait();
     expect(app.data.newAlert, isFalse);
     await app.toTheEnd();
