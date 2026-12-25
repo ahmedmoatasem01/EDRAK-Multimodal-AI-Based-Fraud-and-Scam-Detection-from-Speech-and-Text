@@ -178,6 +178,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Report a scam that EDRAK missed | Which chat? / Which message? / No messages to report. / Send / Thanks. Saved. / OK |
 | Menu of a message | Copy / Report a scam |
 | Menu of a chat | Report a scam / Report {name} / Block / Unblock |
+| Test payment, only in the pilot | Test payment / This is only a test. No money moves, and nothing you type is kept. / Amount / Pay / Test code / Send / Thanks. Saved. / OK |
 | System pages | Update EDRAK to go on / You signed in on another phone / This account is suspended / Your account was deleted |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |
 | My profile | Your profile / Your name / People see this name in chats and calls. / Your bank's number / It stays on this phone. Help now calls it. / Save / Calls and notifications / Blocked people / Privacy / About / Sign out / Delete my account |

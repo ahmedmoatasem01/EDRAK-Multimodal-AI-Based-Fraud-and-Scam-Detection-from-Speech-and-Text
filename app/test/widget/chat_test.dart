@@ -34,6 +34,7 @@ Future<OpenApp> openChat(
   Future<bool> Function(Uri address)? openLink,
   PhoneAccess? access,
   NoteMicrophone? microphone,
+  bool pilot = false,
 }) async {
   final app = await OpenApp.start(
     tester,
@@ -45,6 +46,7 @@ Future<OpenApp> openChat(
     openLink: openLink,
     access: access,
     microphone: microphone,
+    pilot: pilot,
   );
   final id = idOf(script);
   await app.until(() => app.data.chats[id]?.lines.isNotEmpty ?? false);

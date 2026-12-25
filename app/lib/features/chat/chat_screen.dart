@@ -32,6 +32,7 @@ import 'package:edrak/features/chat/note_recorder.dart';
 import 'package:edrak/features/protection/code_guard.dart';
 import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/features/protection/warning_place.dart';
+import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/offline_line.dart';
 import 'package:edrak/features/shell/times.dart';
@@ -462,6 +463,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               onSend: _send,
               // A call uses the microphone already (rule R4).
               onRecord: CallBar.shows(ref) ? null : _record,
+              onTestPayment: ref.watch(pilotProvider)
+                  ? () => context.push(Routes.testPayment(_id)).ignore()
+                  : null,
             ),
     );
   }

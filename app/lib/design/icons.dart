@@ -8,6 +8,7 @@ import 'tokens.dart';
 /// All are drawn on a 24 x 24 grid.
 enum EdrakIcons {
   mark(_mark, filled: true),
+  plus('<path d="M12 5v14M5 12h14"/>'),
   search('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'),
   microphone(
     '<rect x="9" y="3" width="6" height="11" rx="3"/>'

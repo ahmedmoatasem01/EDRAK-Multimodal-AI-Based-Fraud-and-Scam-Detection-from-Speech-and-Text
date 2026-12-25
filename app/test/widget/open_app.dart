@@ -10,6 +10,7 @@ import 'package:edrak/features/chat/links.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/profile/about_page.dart';
+import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/platform/note_microphone.dart';
 import 'package:edrak/platform/phone_access.dart';
@@ -48,6 +49,7 @@ class OpenApp {
     NoteMicrophone? microphone,
     Future<String?> Function()? google,
     PhoneAccess? access,
+    bool pilot = false,
   }) async {
     tester.view
       ..physicalSize = size
@@ -62,6 +64,7 @@ class OpenApp {
           onPhoneProvider.overrideWithValue(
             phone ?? MemoryPhone({'permissions_seen': '1'}),
           ),
+          pilotProvider.overrideWithValue(pilot),
           versionProvider.overrideWith((_) => '0.1.0'),
           phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),
