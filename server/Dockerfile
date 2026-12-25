@@ -19,7 +19,9 @@ COPY --from=build /edrak/.venv /edrak/.venv
 # The settings of Alembic stand in pyproject.toml.
 COPY server/pyproject.toml /edrak/server/
 COPY server/migrations /edrak/server/migrations
-ENV PATH=/edrak/.venv/bin:$PATH PYTHONUNBUFFERED=1 EDRAK_NOTE_DIR=/var/lib/edrak/notes
+COPY server/data/protected_brands.json /edrak/server/data/
+ENV PATH=/edrak/.venv/bin:$PATH PYTHONUNBUFFERED=1 EDRAK_NOTE_DIR=/var/lib/edrak/notes \
+    EDRAK_BRANDS_FILE=/edrak/server/data/protected_brands.json
 WORKDIR /edrak/server
 USER edrak
 EXPOSE 8000

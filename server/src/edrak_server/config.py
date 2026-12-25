@@ -62,6 +62,9 @@ class Settings:
     # For one account. Five minutes are more than a megabyte, and a full disk would stop everybody.
     notes_per_hour: int = 120
 
+    # The companies whose names scammers use. Empty: server/data/protected_brands.json of this repository.
+    brands_file: str = ""
+
     # The id of the web client in the team's Google project. Without it nobody can sign in with Google.
     google_client_id: str = ""
 
@@ -104,7 +107,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         else:
             values[one.name] = text
     settings = Settings(**values)
-    for name in ("firebase_file", "apns_key_file"):
+    for name in ("firebase_file", "apns_key_file", "brands_file"):
         if (path := getattr(settings, name)) and not Path(path).is_file():
             raise SettingsError(f"EDRAK_{name.upper()} names a file that is not there")
     if settings.apns_key_file and not (settings.apns_key_id and settings.apns_team_id):
