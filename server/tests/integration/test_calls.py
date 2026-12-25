@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 from edrak_server.db import models as m
 from edrak_server.services.livekit import NoRooms
-from edrak_server.services.push import Push
-from sqlalchemy import select
+from edrak_server.services.push import Busy, Push
+from sqlalchemy import select, update
 
 
 class Rooms:
@@ -36,8 +36,11 @@ class Rooms:
 class Post:
     def __init__(self) -> None:
         self.sent: list[tuple[str, Push]] = []
+        self.problems: list[Exception] = []
 
     async def send(self, address: str, push: Push) -> None:
+        if self.problems:
+            raise self.problems.pop(0)
         self.sent.append((address, push))
 
     async def close(self) -> None:
@@ -57,8 +60,11 @@ class World:
             assert server.ask(getattr(self, name), "PUT", "/v1/me/device", body).status_code == 204
         self._chats: dict[frozenset[str], str] = {}
         for one, other in ((self.sara, self.omar), (self.omar, self.mona), (self.mona, self.sara)):
-            answer = server.ask(one, "POST", "/v1/conversations", {"account_id": other["account_id"]})
-            self._chats[frozenset((one["account_id"], other["account_id"]))] = answer.json()["conversation_id"]
+            self.meet(one, other)
+
+    def meet(self, one: dict, other: dict) -> None:
+        answer = self.server.ask(one, "POST", "/v1/conversations", {"account_id": other["account_id"]})
+        self._chats[frozenset((one["account_id"], other["account_id"]))] = answer.json()["conversation_id"]
 
     def chat(self, one: dict, other: dict) -> str:
         return self._chats[frozenset((one["account_id"], other["account_id"]))]
@@ -115,7 +121,12 @@ class World:
     def pushes(self) -> list[tuple[str, str]]:
         for task in list(self.server.tools.pushes._running):
             self.server.client.portal.call(self._wait, task)
-        return [(address, push.line) for address, push in self.post.sent]
+        return [(address, push.line) for address, push in self.post.sent if push.kind != "call"]
+
+    def rings(self) -> list[tuple[str, dict[str, str]]]:
+        """The pushes that let a phone ring."""
+        self.pushes()
+        return [(address, push.ids()) for address, push in self.post.sent if push.kind == "call"]
 
     async def _wait(self, task) -> None:
         await task
@@ -230,6 +241,53 @@ def test_two_who_call_each_other_at_the_same_moment(world):
     assert (first["state"], second["state"]) == ("ringing", "ended")
     assert world.state(second["call_id"]) == ("ended", "busy")
     assert world.ask(world.omar, first["call_id"], "answer") == "answered"
+
+
+def test_a_push_lets_the_phone_ring(server, world):
+    call_id = world.call()["call_id"]
+    [(address, ids)] = world.rings()
+    assert address == "phone-of-omar"
+    ring = {"access": ids.pop("ring_token")}
+    assert ids == {"type": "call", "call_id": call_id, "conversation_id": world.chat(world.sara, world.omar)}
+    # A closed phone can ask with it whether it still rings, and say no.
+    assert server.ask(ring, "GET", f"/v1/calls/{call_id}").json()["state"] == "ringing"
+    assert server.ask(ring, "POST", f"/v1/calls/{call_id}/decline").json() == {"state": "ended"}
+    assert world.state(call_id) == ("ended", "declined")
+    # Nobody rings twice for one call, and nobody who talks hears a second one ring.
+    world.talking()
+    assert world.call(world.mona, world.omar)["state"] == "ended"
+    assert len(world.rings()) == 2
+
+
+def test_a_push_is_not_tried_again_for_a_call_that_is_over(server, world, monkeypatch):
+    monkeypatch.setattr("edrak_server.services.push._AGAIN_AFTER_S", (0.3,))
+    world.post.problems = [Busy()]
+    call_id = world.call()["call_id"]
+    world.ask(world.sara, call_id, "cancel")
+    assert world.rings() == []
+    world.post.problems = [Busy()]
+    world.call()
+    assert len(world.rings()) == 1
+
+
+def test_an_iphone_rings_at_its_address_for_calls(server, world):
+    phone = server.person("Lina")
+
+    async def is_an_iphone(db):
+        await db.execute(
+            update(m.Device).where(m.Device.account_id == uuid.UUID(phone["account_id"])).values(platform="ios")
+        )
+
+    server.db(is_an_iphone)
+    world.meet(world.sara, phone)
+    server.tools.pushes.senders["ios"] = world.post
+    where = {"push_token": "lina", "voip_token": None, "full_screen_ok": True}
+    server.ask(phone, "PUT", "/v1/me/device", where)
+    world.ask(world.sara, world.call(world.sara, phone)["call_id"], "cancel")
+    assert world.rings() == []
+    server.ask(phone, "PUT", "/v1/me/device", where | {"voip_token": "lina-calls"})
+    world.call(world.sara, phone)
+    assert [address for address, _ in world.rings()] == ["lina-calls"]
 
 
 def test_somebody_who_is_blocked_hears_it_ring_and_nobody_else_hears_anything(server, world):
@@ -418,9 +476,10 @@ def test_too_many_calls(server, world):
 def restart(world: World) -> None:
     """A new object knows nothing. It reads the open calls from the database."""
     server = world.server
-    old = server.tools.calls
-    new = server.tools.calls = type(old)(
-        server.tools.sessions, world.rooms, server.tools.queue, server.tools.live, server.tools.pushes, server.tools.now
+    tools = server.tools
+    old = tools.calls
+    new = tools.calls = type(old)(
+        tools.sessions, world.rooms, tools.queue, tools.live, tools.pushes, tools.tokens, tools.now
     )
     old._running.clear()
     server.client.portal.call(new._again)

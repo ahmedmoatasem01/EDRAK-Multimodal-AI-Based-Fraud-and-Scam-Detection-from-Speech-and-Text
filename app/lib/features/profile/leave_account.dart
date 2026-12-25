@@ -12,6 +12,7 @@ import 'package:edrak/data/push_address.dart';
 import 'package:edrak/data/repositories/server_backend.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/help/help_ticks.dart';
+import 'package:edrak/platform/call_phone.dart';
 import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/router.dart';
 
@@ -25,6 +26,7 @@ Future<void> forgetAccount(
   final phone = container.read(onPhoneProvider);
   final ticks = container.read(helpTicksProvider.notifier);
   final pushes = container.read(pushesProvider);
+  final calls = container.read(callPhoneProvider);
   final hasFile = container.read(keeperProvider) != null;
   router.go(page);
   container.read(accountHereProvider.notifier).change(here: false);
@@ -33,6 +35,7 @@ Future<void> forgetAccount(
     ..invalidate(keeperProvider);
   // Nobody waits for it: it can take long without a connection.
   unawaited(PushAddressKeeper.forget(pushes, phone));
+  unawaited(calls.forget());
   if (!forGood) return;
   // Not only the lists: the file with the chats goes too.
   if (hasFile) {

@@ -136,7 +136,20 @@ class _GooglePushes implements Pushes {
   }
 
   @override
-  Future<void> clear() => _notifications.cancelAll();
+  Future<void> clear() async {
+    // Only the messages. A call can ring on a line of its own while the app opens.
+    for (final line in await _notifications.getActiveNotifications()) {
+      if (line
+          case ActiveNotification(
+            :final id?,
+            :final tag,
+            channelId: final channel?,
+          )
+          when channel == _channel.id) {
+        await _notifications.cancel(id: id, tag: tag);
+      }
+    }
+  }
 }
 
 class _ApplePushes implements Pushes {

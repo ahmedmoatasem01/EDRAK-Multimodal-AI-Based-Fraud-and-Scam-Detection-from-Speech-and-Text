@@ -250,6 +250,15 @@ async def test_what_google_gets(google):
         "notification": {"title": "New message"},
         "android": {"priority": "high", "notification": {"tag": str(CHAT), "channel_id": "messages"}},
     }
+    # A call has no line, so that the app itself shows it. After 45 seconds nobody rings any more.
+    ring = Push("EDRAK call", "call", CHAT, CHAT, "the-token")
+    await sender.send("the-address", ring)
+    assert google.handler.asked.pop()[1]["message"] == {
+        "fid": "the-address",
+        "data": {"type": "call", "conversation_id": str(CHAT), "call_id": str(CHAT), "ring_token": "the-token"},
+        "android": {"priority": "high", "ttl": "45s"},
+    }
+    assert "the-token" not in repr(ring)
     google.handler.answers += [
         problem(404, "UNREGISTERED", "NOT_FOUND"),
         problem(403, "SENDER_ID_MISMATCH", "PERMISSION_DENIED"),

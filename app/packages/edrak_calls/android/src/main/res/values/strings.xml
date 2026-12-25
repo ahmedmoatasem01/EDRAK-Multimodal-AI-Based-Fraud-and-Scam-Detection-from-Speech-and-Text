@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copies of app/lib/texts.dart, for the moment when the app is closed. A test compares them. -->
+<resources>
+    <string name="edrak_push_call">EDRAK call</string>
+    <string name="edrak_not_in_contacts">Not in your contacts</string>
+    <string name="edrak_calls">Calls</string>
+    <string name="edrak_running_call">Call in progress</string>
+</resources>

@@ -15,6 +15,7 @@ import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/platform/note_microphone.dart';
 import 'package:edrak/platform/note_speaker.dart';
 import 'package:edrak/platform/phone_access.dart';
+import 'package:edrak/platform/call_phone.dart';
 import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
@@ -54,6 +55,7 @@ class OpenApp {
     PhoneAccess? access,
     bool pilot = false,
     Pushes? pushes,
+    CallPhone? calls,
   }) async {
     tester.view
       ..physicalSize = size
@@ -70,6 +72,7 @@ class OpenApp {
           ),
           pilotProvider.overrideWithValue(pilot),
           if (pushes != null) pushesProvider.overrideWithValue(pushes),
+          if (calls != null) callPhoneProvider.overrideWithValue(calls),
           versionProvider.overrideWith((_) => '0.1.0'),
           phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),

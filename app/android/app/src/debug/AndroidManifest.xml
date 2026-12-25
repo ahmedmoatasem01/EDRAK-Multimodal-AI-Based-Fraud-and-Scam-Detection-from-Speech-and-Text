@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The server on a laptop has no certificate. Only the Android part of a call needs this line: Dart does not ask.
+         The build for the testers does not have it. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

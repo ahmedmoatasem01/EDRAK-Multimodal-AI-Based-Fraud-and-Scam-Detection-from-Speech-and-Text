@@ -71,7 +71,9 @@ class Services:
         self.rooms = Rooms(settings)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
-        self.calls = Calls(self.sessions, self.rooms, self.queue, self.live, self.pushes, lambda: self.now())
+        self.calls = Calls(
+            self.sessions, self.rooms, self.queue, self.live, self.pushes, self.tokens, lambda: self.now()
+        )
         # Somebody who calls again and again would be a way to wake a person at night.
         self.call_limit = RateLimit(settings.calls_per_hour / 60, settings.calls_at_once)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)

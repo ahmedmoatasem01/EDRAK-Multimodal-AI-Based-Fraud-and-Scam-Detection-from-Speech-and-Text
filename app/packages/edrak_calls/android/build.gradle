@@ -1,0 +1,38 @@
+group = "com.edrakteam.edrak_calls"
+version = "0.1.0"
+
+apply plugin: "com.android.library"
+
+// From version 9 on the Android plugin compiles Kotlin itself, unless gradle.properties says no. Without this question
+// Flutter warns that a later version will not build.
+def major = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize(".")[0] as int
+def own = !project.hasProperty("android.builtInKotlin") ||
+    Boolean.parseBoolean(project.property("android.builtInKotlin").toString())
+if (major < 9 || !own) {
+    pluginManager.apply("kotlin-android")
+}
+
+android {
+    namespace = "com.edrakteam.edrak_calls"
+    compileSdk = 37
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdk = 26
+    }
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // The call notification of Android 12 also for the phones before it.
+    implementation("androidx.core:core:1.18.0")
+}

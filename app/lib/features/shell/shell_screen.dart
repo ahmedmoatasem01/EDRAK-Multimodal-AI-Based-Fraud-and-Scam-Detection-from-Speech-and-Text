@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import 'package:edrak/design/motion.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/features/shell/edges.dart';
+import 'package:edrak/platform/call_phone.dart';
 import 'package:edrak/router.dart';
 
 /// The frame of Chats, Calls and Shield: the page, the fade under it, and the footer.
@@ -38,11 +41,19 @@ class ShellScreen extends ConsumerWidget {
         context.push(Routes.call);
       });
     final tab = EdrakTab.values[pages.currentIndex];
+    final inCall = ref.watch(
+      storeProvider.select((data) => data.call?.over == false),
+    );
     return PopScope(
-      // Back goes to Chats first, and only from there out of the app.
-      canPop: tab == EdrakTab.chats,
+      // Back goes to Chats first, and only from there out of the app. A call goes on without its page.
+      canPop: tab == EdrakTab.chats && !inCall,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) pages.goBranch(EdrakTab.chats.index);
+        if (popped) return;
+        if (tab == EdrakTab.chats) {
+          unawaited(ref.read(callPhoneProvider).hide());
+        } else {
+          pages.goBranch(EdrakTab.chats.index);
+        }
       },
       child: ShellFrame(
         tab: tab,
