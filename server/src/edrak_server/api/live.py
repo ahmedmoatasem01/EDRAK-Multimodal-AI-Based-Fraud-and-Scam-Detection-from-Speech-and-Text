@@ -142,6 +142,8 @@ class _Talk:
         try:
             await here.enter(connection)
             self._tools.pushes.is_back(who.account_id)
+            if call := await self._tools.calls.now_for(who.account_id):
+                connection.send(call)
             parts = (self._read(connection), self._write(connection), self._deliver(connection))
             jobs = [asyncio.create_task(part) for part in parts]
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)

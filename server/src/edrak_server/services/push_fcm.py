@@ -25,8 +25,7 @@ class Firebase:
             android=messaging.AndroidConfig(
                 # Otherwise a phone that sleeps hears it much later.
                 priority="high",
-                # One line on the screen for each chat.
-                notification=messaging.AndroidNotification(tag=str(push.conversation_id), channel_id=_CHANNEL),
+                notification=messaging.AndroidNotification(tag=push.place(), channel_id=_CHANNEL),
             ),
         )
         try:

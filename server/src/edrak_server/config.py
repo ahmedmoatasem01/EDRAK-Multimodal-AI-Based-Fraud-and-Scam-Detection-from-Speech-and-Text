@@ -39,6 +39,10 @@ class Settings:
     # Searches for a person by email. More would let somebody go through a list of addresses.
     searches_per_hour: int = 30
 
+    # For one account.
+    calls_per_hour: int = 60
+    calls_at_once: int = 10
+
     # The live connection. The phone says hello at once and sends a ping every 25 seconds. The number of messages is
     # high, because a phone that was offline sends everything it kept.
     hello_timeout_s: int = 5

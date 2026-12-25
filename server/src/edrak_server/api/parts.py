@@ -69,9 +69,11 @@ class Services:
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.feedbacks = Feedbacks(self.sessions, self.worker, self.live.news_for)
         self.rooms = Rooms(settings)
-        self.calls = Calls(self.sessions, self.rooms)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
+        self.calls = Calls(self.sessions, self.rooms, self.queue, self.live, self.pushes, lambda: self.now())
+        # Somebody who calls again and again would be a way to wake a person at night.
+        self.call_limit = RateLimit(settings.calls_per_hour / 60, settings.calls_at_once)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
@@ -155,13 +157,14 @@ async def _me(request: Request, tools: Tools) -> Who:
 Me = Annotated[Who, Depends(_me)]
 
 
-async def _member(me: Me, tools: Tools) -> Who:
+async def member(request: Request, tools: Tools) -> Who:
+    me = await _me(request, tools)
     await tools.profiles.need_member(me.account_id)
     return me
 
 
 # The same, after joining is finished. Everything that touches other people needs it.
-Member = Annotated[Who, Depends(_member)]
+Member = Annotated[Who, Depends(member)]
 
 
 # Only plain letters: a look-alike letter in an address would be another person.

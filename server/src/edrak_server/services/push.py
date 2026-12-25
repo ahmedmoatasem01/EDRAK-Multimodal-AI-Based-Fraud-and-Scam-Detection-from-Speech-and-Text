@@ -32,12 +32,17 @@ _AGAIN_AFTER_S = (2, 8)
 
 @dataclass(frozen=True)
 class Push:
-    line: Literal["New message", "Check this chat before you reply"]
-    kind: Literal["message", "warning"]
+    line: Literal["New message", "Check this chat before you reply", "Missed call"]
+    kind: Literal["message", "warning", "missed_call"]
     conversation_id: uuid.UUID
 
     def ids(self) -> dict[str, str]:
         return {"type": self.kind, "conversation_id": str(self.conversation_id)}
+
+    def place(self) -> str:
+        """One line on the screen for the messages of a chat, and one for its calls: a missed call never takes the place
+        of a warning."""
+        return f"call-{self.conversation_id}" if self.kind == "missed_call" else str(self.conversation_id)
 
 
 class AddressGone(Exception):
@@ -85,6 +90,9 @@ class Pushes:
         """A decision about this event has a sound."""
         self._start(account_id, conversation_id, event_id, "decision")
 
+    def missed_call(self, account_id: uuid.UUID, conversation_id: uuid.UUID, item_id: uuid.UUID) -> None:
+        self._start(account_id, conversation_id, item_id, "call")
+
     def _start(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID, kind: str) -> None:
         if not self.senders:
             return
@@ -112,6 +120,9 @@ class Pushes:
                 # Also when it was blocked or fetched in the meantime.
                 if not await self._waits(account_id, event_id, kind):
                     return
+                if kind == "call":
+                    await self._send(account_id, Push("Missed call", "missed_call", conversation_id))
+                    return
                 quiet = self._is_quiet(key)
                 if kind == "decision":
                     self._warned.add(key)
@@ -127,7 +138,8 @@ class Pushes:
     async def _waits(self, account_id: uuid.UUID, event_id: uuid.UUID, kind: str) -> bool:
         item = m.QueueItem
         waiting = exists().where(
-            item.event_id == event_id,
+            # A call has no event of its own. Its item says it all.
+            (item.item_id if kind == "call" else item.event_id) == event_id,
             item.recipient_account_id == account_id,
             # A decision about it that still waits is no new message.
             item.kind == kind,

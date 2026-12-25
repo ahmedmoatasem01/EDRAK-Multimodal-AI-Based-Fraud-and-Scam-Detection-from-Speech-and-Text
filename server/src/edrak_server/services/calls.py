@@ -1,37 +1,405 @@
-"""Calls (rule R2)."""
+"""Calls (rule R2): `ringing → answered → connecting → connected → ended`.
 
+The caller has accepted the notice before it rings, the other person after answering. Only then does the room open, and
+the server alone decides when a call is connected: when both phones are in the room.
+
+Every call gets an end. A phone can say so. Otherwise the clock does it, or LiveKit, which knows who is in the room. The
+messages of LiveKit only make the server look there, so one that is lost or late changes nothing. After a restart the
+server goes on with the calls that it finds open.
+"""
+
+import asyncio
+import logging
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.db import models as m
 from edrak_server.errors import ApiError
-from edrak_server.services.livekit import Rooms
+from edrak_server.logging import log
+from edrak_server.services.live import Live
+from edrak_server.services.livekit import NoRooms, Rooms
+from edrak_server.services.messages import know
+from edrak_server.services.push import Pushes
+from edrak_server.services.queue import Queue
 
-# Both have accepted the notice.
-_OPEN_DOOR = ("connecting", "connected")
+Reason = Literal["hung_up", "declined", "notice_declined", "missed", "busy", "cancelled", "failed"]
+
+_RING_TIME = timedelta(seconds=45)
+# To read the notice after answering.
+_NOTICE_TIME = timedelta(seconds=60)
+# Until both phones are in the room.
+_CONNECT_TIME = timedelta(seconds=30)
+# Somebody without a network has so long to come back.
+_LOST_TIME = timedelta(seconds=20)
+# How often the server looks into the room without a message of LiveKit.
+_LOOK_EVERY = timedelta(seconds=5)
+
+_ROOM_IS_OPEN = ("connecting", "connected")
+# The other person did not take part, and hears of it.
+_MISSED = ("missed", "busy", "cancelled")
+
+
+@dataclass
+class _Running:
+    """What the server keeps in mind about an open call. All of it can be found again after a restart."""
+
+    state: str
+    since: datetime
+    look_at: datetime
+    # The person who is called has blocked the caller. Nothing may show it: the caller hears it ring.
+    hidden: bool
+    # Since when one of the two is not in the room.
+    alone_since: datetime | None = None
 
 
 class Calls:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], rooms: Rooms) -> None:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        rooms: Rooms,
+        queue: Queue,
+        live: Live,
+        pushes: Pushes,
+        now: Callable[[], datetime],
+    ) -> None:
         self._sessions = sessions
         self._rooms = rooms
+        self._queue = queue
+        self._live = live
+        self._pushes = pushes
+        self._now = now
+        self._running: dict[uuid.UUID, _Running] = {}
+        # What waits for the phone of somebody who missed a call, until the end of the call is saved.
+        self._missed: dict[uuid.UUID, uuid.UUID] = {}
+        self._jobs: set[asyncio.Task[None]] = set()
+
+    # --- What the phones ask for ---
+
+    async def start(self, me: uuid.UUID, client_id: uuid.UUID, conversation_id: uuid.UUID) -> m.Call:
+        """The caller has accepted the notice. The same [client_id] again gives the same call."""
+        now = self._now()
+        ended: list[m.Call] = []
+        async with self._sessions.begin() as db:
+            known = await db.scalar(select(m.Call).where(m.Call.caller_id == me, m.Call.client_id == client_id))
+            if known is not None:
+                return known
+            chat = await db.get(m.Conversation, conversation_id)
+            if chat is None or me not in (chat.account_a_id, chat.account_b_id):
+                raise ApiError(404, "not_found")
+            other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
+            # Two calls with one of these people never start at the same moment. Always in one order, so that nobody
+            # waits for ever.
+            both = (
+                select(m.AccountRow).where(m.AccountRow.account_id.in_((me, other))).order_by(m.AccountRow.account_id)
+            )
+            accounts = {one.account_id: one for one in await db.scalars(both.with_for_update(key_share=True))}
+            if accounts[other].status not in ("active", "suspended"):
+                raise ApiError(410, "account_gone")
+            if await _has_blocked(db, me, other):
+                raise ApiError(403, "not_allowed")
+
+            # A phone that starts a call is in no other one. What it forgot to end is over.
+            for old in await db.scalars(_open().where(_talks(me)).with_for_update()):
+                await self._end(db, old, _by_hand(old, me), now)
+                ended.append(old)
+            call = m.Call(
+                call_id=uuid.uuid4(),
+                conversation_id=conversation_id,
+                client_id=client_id,
+                caller_id=me,
+                callee_id=other,
+                state="ringing",
+                created_at=now,
+                notice_caller_at=now,
+                unchecked_s=0,
+            )
+            db.add(call)
+            await db.flush()
+            await know(db, me, other, now)
+            hidden = await _has_blocked(db, other, me)
+            if not hidden:
+                await know(db, other, me, now)
+                # Whoever hears a phone ring is busy too. A hidden call rings nowhere.
+                unknown = [call.call_id, *(one for one, running in self._running.items() if running.hidden)]
+                if await db.scalar(select(_open().where(_in_call(other), m.Call.call_id.not_in(unknown)).exists())):
+                    await self._end(db, call, "busy", now)
+                    ended.append(call)
+        for one in ended:
+            self._after(one)
+        if call.state == "ringing":
+            self._running[call.call_id] = _Running("ringing", now, now + _RING_TIME, hidden)
+            self._tell(call)
+        return call
+
+    async def answer(self, me: uuid.UUID, call_id: uuid.UUID) -> str:
+        def change(call: m.Call) -> None:
+            if call.state == "ringing" and call.callee_id == me:
+                call.state = "answered"
+
+        return (await self._change(me, call_id, change)).state
+
+    async def notice(self, me: uuid.UUID, call_id: uuid.UUID, accept: bool) -> str:
+        """The person who was called has read the notice. After a yes the room is open before anybody hears of it."""
+        opened = False
+        if accept:
+            call = await self.read(me, call_id)
+            if call.state == "answered" and call.callee_id == me:
+                try:
+                    await self._rooms.open(call_id)
+                    opened = True
+                except NoRooms as error:
+                    log("no_room", level=logging.ERROR, error=error, call_id=call_id)
+
+        def change(call: m.Call) -> Reason | None:
+            if call.state != "answered" or call.callee_id != me:
+                return None
+            if not accept:
+                return "notice_declined"
+            if not opened:
+                return "failed"
+            call.state, call.notice_callee_at = "connecting", self._now()
+            return None
+
+        call = await self._change(me, call_id, change)
+        if opened and call.state not in _ROOM_IS_OPEN:
+            await self._rooms.close(call_id)
+        return call.state
+
+    async def leave(self, me: uuid.UUID, call_id: uuid.UUID) -> str:
+        """`/cancel` and `/end`. What it means follows from who says it and when, so a phone that does not
+        know yet that the other one has answered still ends the call."""
+        return (await self._change(me, call_id, lambda call: _by_hand(call, me))).state
+
+    async def decline(self, me: uuid.UUID, call_id: uuid.UUID) -> str:
+        """Only before both have accepted. A phone that a push has woken can do this and nothing else."""
+
+        def change(call: m.Call) -> Reason | None:
+            return _by_hand(call, me) if call.callee_id == me and call.state not in _ROOM_IS_OPEN else None
+
+        return (await self._change(me, call_id, change)).state
 
     async def token(self, me: uuid.UUID, call_id: uuid.UUID) -> str:
         """The way into the room, only for the two people of this call, and only while it runs."""
+        call = await self.read(me, call_id)
+        if call.state not in _ROOM_IS_OPEN:
+            raise ApiError(409, "not_now")
+        return self._rooms.phone_token(call_id, me)
+
+    async def read(self, me: uuid.UUID, call_id: uuid.UUID) -> m.Call:
         async with self._sessions() as db:
-            call = await _mine(db, me, call_id)
-            if call.state not in _OPEN_DOOR:
-                raise ApiError(409, "not_now")
-            return self._rooms.phone_token(call_id, me)
+            return await _mine(db, me, call_id)
+
+    async def now_for(self, me: uuid.UUID) -> dict | None:
+        """For a phone that connects while it is in a call, or while it rings. Whoever calls knows that it rings."""
+        async with self._sessions() as db:
+            call = await db.scalar(_open().where(_in_call(me)).order_by(m.Call.created_at.desc()).limit(1))
+        if call is None or (call.state == "ringing" and (call.caller_id == me or self._is_hidden(call))):
+            return None
+        return _message(call)
+
+    # --- The clock and LiveKit ---
+
+    async def run(self) -> None:
+        """Until the server stops."""
+        await self._again()
+        while True:
+            await asyncio.sleep(1)
+            await self.look_at_all()
+
+    async def _again(self) -> None:
+        """After a restart. What rang for too long is over at once. The others have the full time again."""
+        now = self._now()
+        while True:
+            try:
+                async with self._sessions() as db:
+                    blocked = exists().where(
+                        m.Block.blocker_id == m.Call.callee_id, m.Block.blocked_id == m.Call.caller_id
+                    )
+                    found = await db.execute(select(m.Call, blocked).where(m.Call.state != "ended"))
+                    for call, hidden in found:
+                        rings = call.state == "ringing"
+                        since = call.created_at if rings else now
+                        self._running.setdefault(call.call_id, _Running(call.state, since, now, rings and hidden))
+                return
+            except Exception as error:
+                log("calls_not_read", level=logging.ERROR, error=error)
+                await asyncio.sleep(5)
+
+    async def look_at_all(self) -> None:
+        now = self._now()
+        for call_id in [call_id for call_id, one in self._running.items() if one.look_at <= now]:
+            try:
+                await self.look(call_id)
+            except Exception as error:
+                # The database is away. It is tried again in a second.
+                log("call_not_checked", level=logging.ERROR, error=error, call_id=call_id)
+
+    async def look(self, call_id: uuid.UUID) -> None:
+        """Whether this call goes on. Also after each message of LiveKit about it."""
+        call = self._running.get(call_id)
+        if call is None:
+            return
+        now = self._now()
+        age = now - call.since
+        if call.state == "ringing":
+            if age >= _RING_TIME:
+                await self._over(call_id, "ringing", "missed", now)
+        elif call.state == "answered":
+            if age >= _NOTICE_TIME:
+                await self._over(call_id, "answered", "failed", now)
+        else:
+            await self._look_into_the_room(call_id, call, now)
+
+    async def _over(self, call_id: uuid.UUID, state: str, why: Reason, at: datetime) -> None:
+        """Unless a phone was faster, and the call is not in this [state] any more."""
+        await self._change(None, call_id, lambda call: why if call.state == state else None, at)
+
+    async def _look_into_the_room(self, call_id: uuid.UUID, seen: _Running, now: datetime) -> None:
+        state = seen.state
+        try:
+            inside = len(await self._rooms.inside(call_id))
+        except NoRooms:
+            inside = 0
+        seen.look_at = now + _LOOK_EVERY
+        if inside >= 2:
+            seen.alone_since = None
+            if state == "connecting":
+
+                def connect(call: m.Call) -> None:
+                    if call.state == "connecting":
+                        call.state, call.connected_at = "connected", now
+
+                await self._change(None, call_id, connect)
+        elif state == "connecting":
+            seen.look_at = min(seen.look_at, seen.since + _CONNECT_TIME)
+            if now >= seen.since + _CONNECT_TIME:
+                await self._over(call_id, state, "failed", now)
+        else:
+            seen.alone_since = since = seen.alone_since or now
+            seen.look_at = min(seen.look_at, since + _LOST_TIME)
+            if now >= since + _LOST_TIME:
+                # It was over when the sound stopped, not when nobody waited any more.
+                await self._over(call_id, state, "failed", since)
+
+    # --- What all of them share ---
+
+    async def _change(
+        self,
+        me: uuid.UUID | None,
+        call_id: uuid.UUID,
+        change: Callable[[m.Call], Reason | None],
+        at: datetime | None = None,
+    ) -> m.Call:
+        """[change] moves an open call on, or gives back why it ends. A call that is over stays as it is."""
+        async with self._sessions.begin() as db:
+            call = await _mine(db, me, call_id, lock=True)
+            before = call.state
+            if before == "ended":
+                return call
+            why = change(call)
+            if why is not None:
+                await self._end(db, call, why, at or self._now())
+        if call.state != before:
+            self._after(call)
+        return call
+
+    async def _end(self, db: AsyncSession, call: m.Call, why: Reason, at: datetime) -> None:
+        call.state, call.end_reason, call.ended_at = "ended", why, at
+        talked = max(0.0, (at - call.connected_at).total_seconds()) if call.connected_at else 0.0
+        content = {
+            "call_id": str(call.call_id),
+            "conversation_id": str(call.conversation_id),
+            "from": str(call.caller_id),
+            "started_at": call.created_at.timestamp(),
+            "duration_s": talked,
+            "end_reason": why,
+            "warned": False,
+        }
+        self._queue.put(db, call.caller_id, "call", content, self._now())
+        if not self._is_hidden(call):
+            item = self._queue.put(db, call.callee_id, "call", content, self._now())
+            if why in _MISSED:
+                self._missed[call.call_id] = item
+
+    def _after(self, call: m.Call) -> None:
+        """It is saved. Now the others hear of it."""
+        self._tell(call)
+        if call.state != "ended":
+            if running := self._running.get(call.call_id):
+                now = self._now()
+                running.state, running.since = call.state, now
+                running.look_at = now + (_NOTICE_TIME if call.state == "answered" else _LOOK_EVERY)
+            return
+        for account_id in (call.caller_id, call.callee_id):
+            self._live.news_for(account_id)
+        if item := self._missed.pop(call.call_id, None):
+            self._pushes.missed_call(call.callee_id, call.conversation_id, item)
+        self._running.pop(call.call_id, None)
+        if call.notice_callee_at is not None:
+            job = asyncio.create_task(self._rooms.close(call.call_id))
+            self._jobs.add(job)
+            job.add_done_callback(self._jobs.discard)
+
+    def _tell(self, call: m.Call) -> None:
+        self._live.send(call.caller_id, _message(call))
+        if not self._is_hidden(call):
+            self._live.send(call.callee_id, _message(call))
+
+    def _is_hidden(self, call: m.Call) -> bool:
+        running = self._running.get(call.call_id)
+        return running is not None and running.hidden
 
 
-async def _mine(db: AsyncSession, me: uuid.UUID, call_id: uuid.UUID) -> m.Call:
-    """Somebody else's call is the same as no call."""
-    call = await db.scalar(
-        select(m.Call).where(m.Call.call_id == call_id, or_(m.Call.caller_id == me, m.Call.callee_id == me))
-    )
+def _message(call: m.Call) -> dict:
+    message = {
+        "type": "call",
+        "call_id": str(call.call_id),
+        "conversation_id": str(call.conversation_id),
+        "state": call.state,
+        # Nothing listens yet (rule R10).
+        "checked": False,
+    }
+    return message | {"end_reason": call.end_reason} if call.state == "ended" else message
+
+
+def _by_hand(call: m.Call, me: uuid.UUID) -> Reason:
+    """One of the two ends it."""
+    if call.state in _ROOM_IS_OPEN:
+        return "hung_up"
+    if call.caller_id == me:
+        return "cancelled"
+    return "declined" if call.state == "ringing" else "notice_declined"
+
+
+def _open():
+    return select(m.Call).where(m.Call.state != "ended")
+
+
+def _in_call(account_id: uuid.UUID):
+    return or_(m.Call.caller_id == account_id, m.Call.callee_id == account_id)
+
+
+def _talks(account_id: uuid.UUID):
+    """Not when it only rings there."""
+    return or_(m.Call.caller_id == account_id, and_(m.Call.callee_id == account_id, m.Call.state != "ringing"))
+
+
+async def _mine(db: AsyncSession, me: uuid.UUID | None, call_id: uuid.UUID, *, lock: bool = False) -> m.Call:
+    """Somebody else's call is the same as no call. Without [me] the server itself asks."""
+    question = select(m.Call).where(m.Call.call_id == call_id)
+    if me is not None:
+        question = question.where(_in_call(me))
+    call = await db.scalar(question.with_for_update() if lock else question)
     if call is None:
         raise ApiError(404, "not_found")
     return call
+
+
+async def _has_blocked(db: AsyncSession, who: uuid.UUID, whom: uuid.UUID) -> bool:
+    return bool(await db.scalar(select(exists().where(m.Block.blocker_id == who, m.Block.blocked_id == whom))))
