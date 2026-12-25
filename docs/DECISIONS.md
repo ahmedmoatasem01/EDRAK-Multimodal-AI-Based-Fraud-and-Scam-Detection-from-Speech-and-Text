@@ -126,3 +126,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.13 | "Test ring" is a call notification with the phone's own ringtone for 10 seconds. The ringing over a locked screen comes with 7.4 and has its own channel | Android never lets an app change the sound of a channel. To be approved at the stop after 2.22 |
 | 2026-12-25 | 2.13 | `MainActivity.kt` answers three small questions: the maker, whether full-screen calls are allowed, and the page of the settings for it | No installed package tells them |
 | 2026-12-25 | 2.13 | The help names the menus of Samsung, Xiaomi, Oppo, Realme, Vivo and Infinix as they are generally known | The names differ between versions. Task 7.4 checks them on real phones. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.14 | The field "Save as" is empty and does not suggest the name that the person gave themself | A saved name is one the user trusts, and EDRAK's checks build on it. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.14 | The searched email is kept only in the memory of the page and never in a page address | An address of a page can end up in a log |
+| 2026-12-25 | 2.14 | Blocked people stay in "New chat" with "You blocked {name}." and are missing in "New call" | The chat is the place to unblock, and a call is not possible |

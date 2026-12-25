@@ -168,7 +168,61 @@ class Store extends Notifier<StoreData> {
     );
   }
 
-  /// These two throw when the server cannot be reached.
+  // These throw when the server cannot be reached or says no.
+
+  /// Somebody new is not in [StoreData.people] before they are saved or get a chat.
+  Future<Contact> findPerson(String email) async {
+    final person = await _backend.findPerson(email);
+    return state.people[person.accountId] ??
+        Contact(
+          accountId: person.accountId,
+          displayName: person.displayName,
+          savedName: null,
+          verifiedBusiness: person.verifiedBusiness,
+          officialDomains: const [],
+          blocked: false,
+          conversationId: null,
+        );
+  }
+
+  Future<Contact> savePerson(Contact person, String name) async {
+    final backend = _backend;
+    final saved = person.saved
+        ? await backend.renameContact(person.accountId, name)
+        : await backend.saveContact(
+            NewContact(accountId: person.accountId, savedName: name),
+          );
+    if (ref.mounted && identical(backend, _backend)) _showPerson(saved);
+    return saved;
+  }
+
+  /// The id of my chat with this person. It is made when there is none.
+  Future<String> chatWith(Contact person) async {
+    for (final chat in state.chats.values) {
+      if (chat.accountId == person.accountId) return chat.id;
+    }
+    final backend = _backend;
+    final conversation = await backend.openConversation(person.accountId);
+    if (ref.mounted && identical(backend, _backend)) {
+      if (!state.people.containsKey(person.accountId)) _showPerson(person);
+      _showConversation(conversation);
+    }
+    return conversation.conversationId;
+  }
+
+  void _showPerson(Contact person) => state = state.copyWith(
+    people: {...state.people, person.accountId: person},
+  );
+
+  void _showConversation(Conversation conversation) => _change(
+    conversation.conversationId,
+    (chat) => chat.copyWith(
+      accountId: conversation.accountId,
+      deliveredUpTo: conversation.deliveredUpTo,
+      readUpTo: conversation.readUpTo,
+    ),
+  );
+
   Future<void> agree(String version) async =>
       _showMe(await _backend.consent(version));
 
@@ -613,16 +667,7 @@ class Store extends Notifier<StoreData> {
         );
       }),
       _ask(_backend.conversations, (conversations) {
-        for (final conversation in conversations) {
-          _change(
-            conversation.conversationId,
-            (chat) => chat.copyWith(
-              accountId: conversation.accountId,
-              deliveredUpTo: conversation.deliveredUpTo,
-              readUpTo: conversation.readUpTo,
-            ),
-          );
-        }
+        conversations.forEach(_showConversation);
         state = state.copyWith(loaded: true);
       }),
     ]);

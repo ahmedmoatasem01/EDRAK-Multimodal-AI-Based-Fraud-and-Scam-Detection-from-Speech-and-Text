@@ -2,6 +2,7 @@ import 'package:edrak/design/widgets/avatar.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chats/chats_page.dart';
+import 'package:edrak/features/contacts/people_page.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/texts.dart';
@@ -20,15 +21,15 @@ void main() {
       expect(find.text('NH'), findsOneWidget);
 
       await app.tap(find.bySemanticsLabel(Texts.newChat));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(PeoplePage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back));
 
       await app.tap(find.bySemanticsLabel(Texts.calls));
       expect(find.byType(CallsPage), findsOneWidget);
       expect(find.byType(ChatsPage), findsNothing);
       await app.tap(find.bySemanticsLabel(Texts.newCall));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(PeoplePage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back));
       expect(find.byType(CallsPage), findsOneWidget);
 
       await app.tap(find.bySemanticsLabel(Texts.shield));

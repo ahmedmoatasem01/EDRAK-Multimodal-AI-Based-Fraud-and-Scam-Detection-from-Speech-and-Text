@@ -5,6 +5,7 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,6 +35,20 @@ class StillStore extends Store {
   @override
   void feedback(Decision decision, FeedbackKind kind, {String? slotId}) =>
       feedbacks.add((kind, slotId));
+
+  /// Two answers: somebody new, or nobody.
+  @override
+  Future<Contact> findPerson(String email) async => email == 'hr@mail.example'
+      ? const Contact(
+          accountId: 'hr',
+          displayName: 'HR Department',
+          savedName: null,
+          verifiedBusiness: false,
+          officialDomains: [],
+          blocked: false,
+          conversationId: null,
+        )
+      : throw const BackendException('not_found');
 
   @override
   void typing(String conversationId, {required bool on}) {}

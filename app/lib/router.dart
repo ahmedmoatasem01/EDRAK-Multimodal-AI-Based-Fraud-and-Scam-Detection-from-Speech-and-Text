@@ -5,6 +5,8 @@ import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
+import 'package:edrak/features/contacts/add_person_page.dart';
+import 'package:edrak/features/contacts/people_page.dart';
 import 'package:edrak/features/gallery/dev_menu_screen.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
@@ -27,6 +29,7 @@ abstract final class Routes {
   static const shield = '/shield';
   static const newChat = '/new-chat';
   static const newCall = '/new-call';
+  static const addPerson = '/add-person';
   static const me = '/me';
   static const chatMenu = '/chat-menu';
   static const call = '/call';
@@ -79,13 +82,18 @@ GoRouter edrakRouter() => GoRouter(
       path: Routes.chat(':id'),
       builder: (_, state) => ChatScreen(state.pathParameters['id']!),
     ),
-    GoRoute(
-      path: Routes.newChat,
-      builder: (_, _) => const LaterScreen('New chat', task: '2.14'),
-    ),
+    GoRoute(path: Routes.newChat, builder: (_, _) => const PeoplePage()),
     GoRoute(
       path: Routes.newCall,
-      builder: (_, _) => const LaterScreen('New call', task: '2.14'),
+      builder: (_, _) => const PeoplePage(forCall: true),
+    ),
+    GoRoute(
+      path: Routes.addPerson,
+      builder: (_, state) => AddPersonPage(
+        forCall: state.uri.queryParameters.containsKey('call'),
+        // Never in the address (rule of the protocol for emails).
+        email: state.extra as String? ?? '',
+      ),
     ),
     GoRoute(
       path: Routes.chatMenu,

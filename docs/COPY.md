@@ -154,7 +154,8 @@ They are approved together with their screens at the stop after task 2.22.
 | Consent | Before you start / the privacy text below / I am 18 or older / EDRAK may check my messages, voice notes and calls / I agree / Not now |
 | Consent, after "Not now" | EDRAK needs your OK / EDRAK can only protect you when it may check your messages, voice notes and calls. You also have to be 18 or older. Without this you cannot join. / Back / Leave |
 | Your name | Your name / People see this name in chats and calls. / Continue |
-| Contact search | No EDRAK account with this email |
+| New chat and new call | Add by email / No contacts yet. Add one. |
+| Contact search | Their email / Find / No EDRAK account with this email / Save as / Save / Message / Call |
 | Permissions | Let EDRAK ring / Notifications, so calls can ring / Microphone, for calls and voice notes / Full-screen calls, so a locked phone can ring / Allow / On / Settings / Test ring / Stop / Continue |
 | Permission refused | Without notifications, calls do not ring. Warnings stay inside the app. / Without the microphone, you cannot call or record voice notes. / Without this, a call on a locked phone may stay unseen. |
 | Test ring | It rings for 10 seconds. / Nothing rang. Try again. |

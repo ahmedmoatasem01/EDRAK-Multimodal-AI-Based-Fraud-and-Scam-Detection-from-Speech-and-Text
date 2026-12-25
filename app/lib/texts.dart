@@ -160,6 +160,13 @@ abstract final class Texts {
   static const leave = 'Leave';
   static const yourName = 'Your name';
   static const nameSeen = 'People see this name in chats and calls.';
+  static const addByEmail = 'Add by email';
+  static const noContacts = 'No contacts yet. Add one.';
+  static const theirEmail = 'Their email';
+  static const find = 'Find';
+  static const noAccount = 'No EDRAK account with this email';
+  static const saveAs = 'Save as';
+  static const save = 'Save';
   static const pushCall = 'EDRAK call';
   static const letRing = 'Let EDRAK ring';
   static const notificationsWhy = 'Notifications, so calls can ring';

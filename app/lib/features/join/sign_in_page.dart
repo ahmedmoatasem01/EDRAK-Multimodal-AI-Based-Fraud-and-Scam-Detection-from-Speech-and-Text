@@ -10,7 +10,7 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
 import 'package:edrak/design/widgets/search_field.dart';
-import 'package:edrak/features/join/form_page.dart';
+import 'package:edrak/features/shell/form_page.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -31,7 +31,6 @@ class SignInPage extends ConsumerStatefulWidget {
 class _SignInPageState extends ConsumerState<SignInPage> {
   /// Rule R1.
   static const _tries = 5;
-  static final _looksLikeEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s.]+$');
 
   final _email = TextEditingController();
   final _code = TextEditingController();
@@ -181,7 +180,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     ],
   );
 
-  bool get _emailFits => _looksLikeEmail.hasMatch(_address);
+  bool get _emailFits => looksLikeEmail(_address);
 
   Widget _codePage() => FormPage(
     key: const ValueKey(_Step.code),

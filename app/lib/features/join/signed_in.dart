@@ -41,3 +41,8 @@ String problemText(Object error) => switch (error) {
   BackendException() => Texts.wentWrong,
   _ => Texts.noConnection,
 };
+
+final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s.]+$');
+
+/// Only so far that a mistake is seen before it is sent.
+bool looksLikeEmail(String text) => _email.hasMatch(text.trim());

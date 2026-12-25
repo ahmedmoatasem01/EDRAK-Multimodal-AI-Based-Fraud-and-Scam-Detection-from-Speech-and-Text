@@ -13,6 +13,8 @@ import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
+import 'package:edrak/features/contacts/add_person_page.dart';
+import 'package:edrak/features/contacts/people_page.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
@@ -62,6 +64,21 @@ Widget _join(Widget page) => ProviderScope(
     storeProvider.overrideWith(() => StillStore(const StoreData(loaded: true))),
   ],
   child: page,
+);
+
+final _someContacts = StoreData(
+  loaded: true,
+  online: true,
+  me: me,
+  people: {
+    for (final one in [
+      person('mona', 'Mona Adel'),
+      person('bank', 'Horizon Bank', verified: true),
+      person('omar', 'Omar', blocked: true),
+      person('sara', 'سارة محمود'),
+    ])
+      one.accountId: one,
+  },
 );
 
 Widget _access(PhoneAccess phone) => ProviderScope(
@@ -152,6 +169,33 @@ final screenStates = <ScreenState>[
       ),
     ),
     act: (tester) => _press(tester, Texts.testRing),
+  ),
+  ScreenState(
+    'screen_new_chat',
+    (_) => withData(_someContacts, const PeoplePage()),
+  ),
+  ScreenState(
+    'screen_new_call_empty',
+    (_) => withData(
+      const StoreData(loaded: true, online: true, me: me),
+      const PeoplePage(forCall: true),
+    ),
+  ),
+  ScreenState(
+    'screen_add_unknown',
+    (_) => _join(const AddPersonPage()),
+    act: (tester) async {
+      await _type(tester, 'nobody@mail.example');
+      await _press(tester, Texts.find);
+    },
+  ),
+  ScreenState(
+    'screen_add_found',
+    (_) => _join(const AddPersonPage()),
+    act: (tester) async {
+      await _type(tester, 'hr@mail.example');
+      await _press(tester, Texts.find);
+    },
   ),
   ScreenState(
     'screen_chats',

@@ -54,26 +54,7 @@ class FormPage extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (onBack == null)
-                        const SizedBox(height: EdrakTouch.minTarget)
-                      else
-                        Transform.translate(
-                          offset: const Offset(-12, 0),
-                          child: EdrakPress(
-                            onTap: onBack,
-                            label: Texts.back,
-                            child: const EdrakIcon(
-                              EdrakIcons.back,
-                              size: 24,
-                              color: EdrakColours.ink,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: EdrakSpace.s16),
-                      Semantics(
-                        header: true,
-                        child: Text(title, style: EdrakType.titleScreen600),
-                      ),
+                      PageHead(title, onBack: onBack),
                       const SizedBox(height: EdrakSpace.s20),
                       ...children,
                     ],
@@ -104,4 +85,41 @@ class FormPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The arrow, and under it the title.
+class PageHead extends StatelessWidget {
+  const PageHead(this.title, {required this.onBack, super.key});
+
+  final String title;
+
+  /// Null: there is no way back from here.
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (onBack == null)
+        const SizedBox(height: EdrakTouch.minTarget)
+      else
+        Transform.translate(
+          offset: const Offset(-12, 0),
+          child: EdrakPress(
+            onTap: onBack,
+            label: Texts.back,
+            child: const EdrakIcon(
+              EdrakIcons.back,
+              size: 24,
+              color: EdrakColours.ink,
+            ),
+          ),
+        ),
+      const SizedBox(height: EdrakSpace.s16),
+      Semantics(
+        header: true,
+        child: Text(title, style: EdrakType.titleScreen600),
+      ),
+    ],
+  );
 }
