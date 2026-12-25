@@ -383,8 +383,8 @@ class FakeBackend implements Backend {
   }
 
   /// A message that is not in the script changes nothing: its decision repeats what holds for the chat.
-  void _repeat(_Chat chat, String eventId) {
-    if (_parts.chats == PartState.off) return;
+  void _repeat(_Chat chat, String eventId, {String? noteId}) {
+    if (noteId == null && _parts.chats == PartState.off) return;
     final last = chat.last;
     _send(chat, {
       if (last == null) ...{
@@ -409,6 +409,7 @@ class FakeBackend implements Backend {
       'card_id': 'own-$eventId',
       'revision': 0,
       'event_id': eventId,
+      if (noteId != null) ...{'note_id': noteId, 'part': 1},
       'checked': true,
       'links': const <Object>[],
       'marks': const <Object>[],
@@ -605,6 +606,12 @@ class FakeBackend implements Backend {
     );
     _notes[sent.noteId] = note.durationS;
     _otherReads(chat, sent.seq);
+    if (_parts.voiceNotes != PartState.off) {
+      _after(
+        script.decision,
+        () => _repeat(chat, sent.eventId, noteId: sent.noteId),
+      );
+    }
     return _sentNotes[note.clientId] = sent;
   });
 

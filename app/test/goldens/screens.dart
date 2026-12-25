@@ -15,6 +15,7 @@ import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chat/link_sheet.dart';
 import 'package:edrak/features/chat/links.dart';
+import 'package:edrak/features/chat/note_recorder.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/contacts/add_person_page.dart';
 import 'package:edrak/features/contacts/people_page.dart';
@@ -30,6 +31,7 @@ import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/features/onboarding/permissions_page.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/texts.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +90,15 @@ final _someContacts = StoreData(
       one.accountId: one,
   },
 );
+
+class _StillRecorder extends NoteRecorder {
+  _StillRecorder(this.draft);
+
+  final NoteDraft draft;
+
+  @override
+  NoteDraft? build() => draft;
+}
 
 /// A sheet needs pages of its own to come up over [page], inside the size of the picture.
 class _OnRoute extends StatelessWidget {
@@ -407,6 +418,28 @@ final screenStates = <ScreenState>[
       const HelpScreen('chat-bank'),
     ),
   ),
+  for (final (name, draft) in [
+    ('recording', const NoteDraft('chat-bank', length: Duration(seconds: 7))),
+    (
+      'recorded',
+      NoteDraft(
+        'chat-bank',
+        length: const Duration(seconds: 42),
+        sound: Uint8List(0),
+      ),
+    ),
+  ])
+    ScreenState(
+      'screen_chat_$name',
+      (_) => ProviderScope(
+        overrides: [
+          storeProvider.overrideWith(() => StillStore(chatOfThePicture())),
+          clockProvider.overrideWithValue(() => pictureTime),
+          noteRecorderProvider.overrideWith(() => _StillRecorder(draft)),
+        ],
+        child: const ChatScreen('chat-bank'),
+      ),
+    ),
   for (final risk in LinkRisk.values)
     ScreenState(
       'screen_link_${risk.name}',

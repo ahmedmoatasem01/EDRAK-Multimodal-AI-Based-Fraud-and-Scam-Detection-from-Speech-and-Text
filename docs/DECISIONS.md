@@ -145,3 +145,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.18 | Until the server has answered, the phone finds links itself, only to say "Not checked yet". Links in messages are underlined | A link that cannot be tapped would be copied by hand into a browser. To be approved at the stop after 2.22 |
 | 2026-12-25 | 2.18 | "Copies {site}" shows only when the chat has one risky site | The reason of a decision names the copied site but not the link it means |
 | 2026-12-25 | 2.18 | "Open" is white only when no risk was found | At "New or hidden site" and "Not checked yet" opening is not the thing to do. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.19 | A tap starts the recording, another one stops it. Nobody has to hold the button | Holding for up to five minutes is hard, and a slip would send or lose the note. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.19 | After 5 minutes, when a call starts, or when the app goes to the background, the recording stops and stays until it is sent or cancelled. Leaving the chat or blocking the person forgets it | Nothing is sent without a tap, and nobody is recorded by a page they do not see |
+| 2026-12-25 | 2.19 | A note shorter than one second cannot be sent | That is a tap by accident |
+| 2026-12-25 | 2.19 | `crypto` 3.0.8 is now named in `pubspec.yaml` | The protocol wants the SHA-256 of a note. The package was here already, through others |
+| 2026-12-25 | 2.19 | One new icon, a square for "Stop" | The approved icons have none |

@@ -11,6 +11,7 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/rest.dart';
+import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/design/motion.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
@@ -26,12 +27,14 @@ import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_header.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/chat/note_player.dart';
+import 'package:edrak/features/chat/note_recorder.dart';
 import 'package:edrak/features/protection/code_guard.dart';
 import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/features/protection/warning_place.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/offline_line.dart';
 import 'package:edrak/features/shell/times.dart';
+import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
 
@@ -51,6 +54,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final _text = EdrakMessageController();
   final _scroll = ScrollController();
   late final Store _store = ref.read(storeProvider.notifier);
+  late final NoteRecorder _recorder;
+
+  /// The name of my unsent note for the player.
+  static const _draft = 'draft';
+
+  /// The phone does not let EDRAK use the microphone.
+  bool _refused = false;
 
   /// What was here when the page opened does not come in with a movement.
   Set<String>? _old;
@@ -70,6 +80,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   @override
   void initState() {
     super.initState();
+    _recorder = ref.read(noteRecorderProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _text.addListener(_onText);
   }
@@ -77,6 +88,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // Not while the page is taken down: it would change what other pages show.
+    scheduleMicrotask(() => _recorder.leave(_id));
     _undo?.cancel();
     _text.dispose();
     _scroll.dispose();
@@ -84,7 +97,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => _markSeen();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _markSeen();
+    // Nobody should be recorded who does not see it.
+    if (state == AppLifecycleState.paused) unawaited(_recorder.stop());
+  }
 
   /// Read means that the person could see it: this page is in front, and so is the app.
   void _markSeen() {
@@ -119,6 +136,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Future<void> _block(Contact person, {Decision? from}) async {
     FocusScope.of(context).unfocus();
+    unawaited(_recorder.cancel());
     _undo?.cancel();
     setState(() {
       _failed = false;
@@ -146,6 +164,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (text.isEmpty) return;
     _store.send(_id, text);
     _text.clear();
+    _toNewest();
+  }
+
+  Future<void> _record() async {
+    ref.read(notePlayerProvider.notifier).stop();
+    FocusScope.of(context).unfocus();
+    final start = await _recorder.start(_id);
+    if (!mounted) return _recorder.leave(_id);
+    setState(() => _refused = start == RecordStart.refused);
+  }
+
+  void _toNewest() {
     if (_scroll.hasClients) {
       final motion = EdrakMotions.fade.of(context);
       unawaited(
@@ -215,6 +245,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       ref.read(notePlayerProvider.notifier).stop();
                     }
                     setState(() => _failed = false);
+                  },
+                ),
+              ),
+            if (_refused)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: EdrakSnackbar(
+                  Texts.noMicrophone,
+                  action: Texts.settings,
+                  onAction: () {
+                    setState(() => _refused = false);
+                    unawaited(
+                      ref
+                          .read(phoneAccessProvider)
+                          .openSettings(Access.microphone),
+                    );
                   },
                 ),
               ),
@@ -331,7 +377,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
+  Widget _recordBox(NoteDraft draft) {
+    final play = ref.watch(
+      notePlayerProvider.select((play) => play.noteId == _draft ? play : null),
+    );
+    final player = ref.read(notePlayerProvider.notifier);
+    final at = play?.at ?? Duration.zero;
+    return EdrakRecordBox(
+      recording: draft.recording,
+      bars: noteBars,
+      time: draft.recording
+          // Not rounded up: "0:01" comes after one second.
+          ? lengthOf(draft.length.inSeconds)
+          : lengthOf((draft.length - at).inMilliseconds / 1000),
+      playing: play?.playing ?? false,
+      played: at.inMilliseconds / draft.length.inMilliseconds.clamp(1, 1 << 31),
+      onCancel: () {
+        if (play != null) player.stop();
+        unawaited(_recorder.cancel());
+      },
+      onStop: _recorder.stop,
+      onPlay: CallBar.shows(ref)
+          ? null
+          : () => player.toggle(
+              VoiceNote(noteId: _draft, durationS: draft.seconds),
+              here: true,
+            ),
+      onSend: draft.longEnough
+          ? () {
+              if (play != null) player.stop();
+              unawaited(_recorder.send());
+              _toNewest();
+            }
+          : null,
+    );
+  }
+
   Widget _bottom(Contact? person, {required bool gone}) {
+    final draft = ref.watch(noteRecorderProvider);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -358,15 +441,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     action: Texts.unblock,
                     onAction: () => _unblock(person),
                   )
+          : draft?.chatId == _id
+          ? _recordBox(draft!)
           : EdrakChatBox(
               controller: _text,
               maxLength: SendMessage.maxLength,
               holdToSend: _text.marks.isNotEmpty,
               onSend: _send,
               // A call uses the microphone already (rule R4).
-              onRecord: CallBar.shows(ref)
-                  ? null
-                  : () => context.push(Routes.record),
+              onRecord: CallBar.shows(ref) ? null : _record,
             ),
     );
   }

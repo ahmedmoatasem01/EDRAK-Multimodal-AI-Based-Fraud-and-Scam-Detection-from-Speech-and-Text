@@ -10,6 +10,7 @@ import 'marked_text.dart';
 import 'pills.dart';
 import 'press.dart';
 import 'search_field.dart';
+import 'voice_bubble.dart';
 
 /// The text that is being written. It shows [marks], such as a code, in orange.
 class EdrakMessageController extends TextEditingController {
@@ -111,6 +112,115 @@ class EdrakChatBox extends StatelessWidget {
           ),
         ],
       ),
+    ],
+  );
+}
+
+/// The same line while a voice note is recorded, and after it until it is sent. No approved picture shows it: it uses the
+/// parts of [EdrakChatBox] and of the voice bubble.
+class EdrakRecordBox extends StatelessWidget {
+  const EdrakRecordBox({
+    required this.recording,
+    required this.bars,
+    required this.time,
+    required this.onCancel,
+    required this.onStop,
+    required this.onPlay,
+    required this.onSend,
+    this.playing = false,
+    this.played = 0,
+    super.key,
+  });
+
+  final bool recording;
+  final List<double> bars;
+  final String time;
+  final bool playing;
+  final double played;
+  final VoidCallback onCancel;
+  final VoidCallback onStop;
+
+  /// Null while a call is running (rule R4).
+  final VoidCallback? onPlay;
+
+  /// Null while it is too short.
+  final VoidCallback? onSend;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      EdrakPress(
+        onTap: onCancel,
+        label: Texts.cancel,
+        child: const EdrakIcon(
+          EdrakIcons.close,
+          size: 20,
+          color: EdrakColours.ink2,
+        ),
+      ),
+      const SizedBox(width: 4),
+      Expanded(
+        child: Container(
+          height: EdrakTouch.minTarget,
+          padding: const EdgeInsets.only(right: EdrakSpace.s14),
+          decoration: BoxDecoration(
+            color: EdrakColours.field,
+            border: Border.all(color: EdrakColours.fieldLine),
+            borderRadius: BorderRadius.circular(EdrakRadius.tile),
+          ),
+          child: Row(
+            children: [
+              EdrakPress(
+                onTap: recording ? onStop : onPlay,
+                label: recording
+                    ? Texts.stop
+                    : playing
+                    ? Texts.pauseVoiceNote
+                    : Texts.playVoiceNote,
+                child: EdrakIcon(
+                  recording
+                      ? EdrakIcons.stop
+                      : playing
+                      ? EdrakIcons.pause
+                      : EdrakIcons.play,
+                  size: 18,
+                  color: !recording && onPlay == null
+                      ? EdrakColours.ink3
+                      : EdrakColours.ink,
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: recording
+                      ? Texts.recording
+                      : Texts.voiceNote(marked: false),
+                  child: ClipRect(
+                    child: EdrakNoteBars(
+                      bars,
+                      moves: recording || playing,
+                      played: played,
+                      rest: recording ? EdrakColours.end : EdrakColours.vnBar,
+                      done: EdrakColours.ink,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: EdrakSpace.s10),
+              Text(
+                time,
+                style: EdrakType.note500.copyWith(
+                  color: EdrakColours.ink2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(width: EdrakSpace.s8),
+      _Round(EdrakIcons.send, label: Texts.send, onTap: onSend),
     ],
   );
 }

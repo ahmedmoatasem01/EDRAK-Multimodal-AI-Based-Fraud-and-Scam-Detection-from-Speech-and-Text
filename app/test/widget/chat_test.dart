@@ -10,7 +10,8 @@ import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chat/standing.dart';
 import 'package:edrak/features/chats/chats_page.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,8 @@ Future<OpenApp> openChat(
   OnPhone? phone,
   Future<bool> Function(String number)? dial,
   Future<bool> Function(Uri address)? openLink,
+  PhoneAccess? access,
+  NoteMicrophone? microphone,
 }) async {
   final app = await OpenApp.start(
     tester,
@@ -40,6 +43,8 @@ Future<OpenApp> openChat(
     phone: phone,
     dial: dial,
     openLink: openLink,
+    access: access,
+    microphone: microphone,
   );
   final id = idOf(script);
   await app.until(() => app.data.chats[id]?.lines.isNotEmpty ?? false);
@@ -80,11 +85,6 @@ void main() {
         text: text,
       );
       await app.toTheEnd();
-      for (final label in [Texts.recordVoiceNote]) {
-        await app.tap(find.bySemanticsLabel(label));
-        expect(find.byType(LaterScreen), findsOneWidget, reason: label);
-        await app.tap(find.text('Back'));
-      }
       await tester.enterText(find.byType(TextField), '  A new line  ');
       await app.wait();
       await app.tap(find.bySemanticsLabel(Texts.send));

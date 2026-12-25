@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -73,6 +75,7 @@ class Store extends Notifier<StoreData> {
     _known.clear();
     _readSent.clear();
     _feedback.clear();
+    _ownNotes.clear();
     _saved.clear();
     _callsToEnd.clear();
     _endedCalls.clear();
@@ -99,6 +102,30 @@ class Store extends Notifier<StoreData> {
       mine: true,
       at: ref.read(clockProvider)().toUtc(),
       text: text,
+      state: LineState.sending,
+    );
+    _change(
+      conversationId,
+      (chat) => chat.copyWith(lines: [...chat.lines, line]),
+    );
+    _sendLine(conversationId, line);
+  }
+
+  /// The sound of my own notes, by `note_id`. The encrypted place on the phone comes with task 5.6.
+  final _ownNotes = <String, Uint8List>{};
+
+  /// My own note needs no download.
+  bool hasNote(String noteId) => _ownNotes.containsKey(noteId);
+
+  void sendNote(String conversationId, double seconds, Uint8List sound) {
+    final id = _uuid.v4();
+    _ownNotes[id] = sound;
+    final line = ChatLine(
+      id: id,
+      mine: true,
+      at: ref.read(clockProvider)().toUtc(),
+      // The server gives the real name of the note.
+      note: VoiceNote(noteId: id, durationS: seconds),
       state: LineState.sending,
     );
     _change(
@@ -865,7 +892,59 @@ class Store extends Notifier<StoreData> {
     return [...sent, ...lines.where((line) => line.seq == null)];
   }
 
+  Future<void> _uploadNote(String conversationId, ChatLine line) async {
+    final backend = _backend;
+    final note = line.note!;
+    final sound = _ownNotes[note.noteId]!;
+    try {
+      final sent = await backend.sendNote(
+        NewNote(
+          clientId: line.id,
+          conversationId: conversationId,
+          durationS: note.durationS,
+          sha256: '${sha256.convert(sound)}',
+        ),
+        sound,
+      );
+      if (!ref.mounted || !identical(backend, _backend)) return;
+      _ownNotes[sent.noteId] = sound;
+      _ownNotes.remove(note.noteId);
+      final answer = Accepted(
+        clientId: line.id,
+        eventId: sent.eventId,
+        seq: sent.seq,
+        at: line.at,
+      );
+      _change(
+        conversationId,
+        (chat) => chat.copyWith(
+          lines: _inOrder([
+            for (final one in chat.lines)
+              one.id == line.id
+                  ? one.accepted(
+                      answer,
+                      note: VoiceNote(
+                        noteId: sent.noteId,
+                        durationS: note.durationS,
+                      ),
+                    )
+                  : one,
+          ]),
+        ),
+      );
+      _waitForCheck(conversationId, sent.eventId, noteWait);
+    } on OfflineException {
+      // It goes out again with the next connection.
+    } on BackendException {
+      if (ref.mounted && identical(backend, _backend)) _fail(line.id);
+    }
+  }
+
   void _sendLine(String conversationId, ChatLine line) {
+    if (line.note != null) {
+      unawaited(_uploadNote(conversationId, line));
+      return;
+    }
     final sent = _backend.send(
       SendMessage(
         clientId: line.id,

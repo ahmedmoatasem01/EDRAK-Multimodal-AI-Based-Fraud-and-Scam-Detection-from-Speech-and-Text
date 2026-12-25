@@ -34,14 +34,14 @@ class ChatLine {
   final VoiceNote? note;
   final LineState state;
 
-  ChatLine accepted(Accepted answer) => ChatLine(
+  ChatLine accepted(Accepted answer, {VoiceNote? note}) => ChatLine(
     id: id,
     mine: mine,
     at: answer.at,
     eventId: answer.eventId,
     seq: answer.seq,
     text: text,
-    note: note,
+    note: note ?? this.note,
   );
 
   ChatLine inState(LineState state) => ChatLine(

@@ -15,6 +15,7 @@ import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/shell/times.dart';
 
 /// The bars of the approved picture. The app cannot see the sound before it has it (5.6), so all notes look like this.
+final noteBars = [for (final bar in _bars) bar / 26];
 const _bars = [
   8, 14, 20, 12, 22, 16, 10, 18, 24, 14, 9, //
   16, 20, 12, 8, 15, 19, 11, 7, 13, 17, 10,
@@ -76,7 +77,7 @@ class ChatLineView extends ConsumerWidget {
     );
     final seconds = (play?.at.inMilliseconds ?? 0) / 1000;
     return EdrakVoiceBubble(
-      bars: [for (final bar in _bars) bar / 26],
+      bars: noteBars,
       duration: lengthOf(note.durationS - seconds),
       marked: markedBars(marks, note.durationS),
       mine: line.mine,
@@ -87,7 +88,12 @@ class ChatLineView extends ConsumerWidget {
       // Not while a call is running (rule R4).
       onPlay: CallBar.shows(ref)
           ? null
-          : () => ref.read(notePlayerProvider.notifier).toggle(note),
+          : () => ref
+                .read(notePlayerProvider.notifier)
+                .toggle(
+                  note,
+                  here: ref.read(storeProvider.notifier).hasNote(note.noteId),
+                ),
       onRetry: again,
     );
   }

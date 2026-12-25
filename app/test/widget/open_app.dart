@@ -11,6 +11,7 @@ import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
+import 'package:edrak/platform/note_microphone.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
@@ -44,6 +45,7 @@ class OpenApp {
     OnPhone? phone,
     Future<bool> Function(String number)? dial,
     Future<bool> Function(Uri address)? openLink,
+    NoteMicrophone? microphone,
     Future<String?> Function()? google,
     PhoneAccess? access,
   }) async {
@@ -63,6 +65,8 @@ class OpenApp {
           versionProvider.overrideWith((_) => '0.1.0'),
           phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),
+          if (microphone != null)
+            noteMicrophoneProvider.overrideWithValue(microphone),
           linkOpenerProvider.overrideWithValue(
             openLink ?? (_) => throw StateError('EDRAK opened a link itself'),
           ),
