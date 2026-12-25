@@ -65,6 +65,10 @@ class Settings:
 
     # Whether the server checks messages at all. Off is for tests of the rest: the phones then say so (rule R10).
     checking: OnOff = "on"
+    # What the listener shows when it connects. It is another program, maybe on another machine.
+    listener_key: str = field(default="only-for-a-laptop-listener-key-0", repr=False)
+    # So long the server waits for the words of a voice note. After 30 seconds the phone shows "Not checked".
+    note_wait_s: int = 25
     # The companies whose names scammers use. Empty: server/data/protected_brands.json of this repository.
     brands_file: str = ""
 

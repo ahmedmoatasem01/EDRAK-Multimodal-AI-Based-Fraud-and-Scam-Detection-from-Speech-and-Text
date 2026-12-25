@@ -45,6 +45,11 @@ class Said:
     note_id: uuid.UUID | str | None = None
     part: int | None = None
 
+    @property
+    def words(self) -> str:
+        """What was typed or heard."""
+        return " ".join(w.w for w in self.transcript.words) if self.transcript else self.text
+
 
 @dataclass(frozen=True)
 class Contact:
@@ -112,7 +117,7 @@ class CardBuilder:
         """Masks an event in the context of its sender. `asked` is what the other person wants from the sender."""
         start = time.perf_counter()
         spoken = said.channel in WITH_SPEECH
-        text = " ".join(w.w for w in said.transcript.words) if said.transcript else said.text
+        text = said.words
         if said.channel in ("call_started", "call_ended", "call_audio"):
             text = ""
         found = tuple(links.find(text, self.brands, self._link_model)) if text and not spoken else ()
@@ -155,7 +160,7 @@ class CardBuilder:
         said, masked = event.said, event.masked
         return {
             "schema": "edrak.card/1",
-            "card_id": card_id or card_id_of(said.event_id, viewer),
+            "card_id": card_id or card_id_of(said.event_id, viewer, said.part),
             "conversation_id": str(said.conversation_id),
             "note_id": str(said.note_id) if said.note_id else None,
             "part": said.part,
@@ -209,9 +214,9 @@ class CardBuilder:
         }
 
 
-def card_id_of(event_id: uuid.UUID | str, viewer: uuid.UUID | str) -> str:
-    """Names the viewer too, so the two people of a chat never share one."""
-    return f"{event_id}:{viewer}"
+def card_id_of(event_id: uuid.UUID | str, viewer: uuid.UUID | str, part: int | None = None) -> str:
+    """Names the viewer too, so the two people of a chat never share one. Each part of a voice note has its own."""
+    return f"{event_id}:{viewer}" if part is None else f"{event_id}.{part}:{viewer}"
 
 
 # --- What a person knows of the other ---------------------------------------------------------------------------------

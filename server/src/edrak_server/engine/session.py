@@ -15,7 +15,7 @@ from edrak_ai.registry import Slots
 
 from .card_builder import CardBuilder, Contact, Prepared, Said
 from .links import Brand, Link
-from .masking import Asked
+from .masking import Asked, Tail
 from .reading import Reader, Reading, nothing_read
 from .reference.edrak_floor import render
 from .state import PersonState
@@ -83,17 +83,33 @@ class Engine:
             for person in (sender, other)
             if person is not None
         ]
-        if other is not None and revision == 0 and event.source != "none":
-            raw = " ".join(w.w for w in said.transcript.words) if said.transcript else said.text
-            other.state.asked = Asked.by(raw, unread=not event.supported)
+        if other is not None and revision == 0:
+            _remember_what_is_asked(other, [event])
         return event, outcomes
 
-    def prepare(self, said: Said, sender: Person) -> Prepared:
+    def analyse_note(
+        self, parts: Sequence[Said], sender: Person, other: Person | None, *, now: datetime
+    ) -> list[Outcome]:
+        """A voice note, part by part. A number can go on in the next part, so all of them are masked first."""
+        events: list[Prepared] = []
+        tail = None
+        for said in parts:
+            event = self.prepare(said, sender, tail)
+            tail = event.masked.tail
+            events.append(event)
+            _settle(events)
+        people = [person for person in (sender, other) if person is not None]
+        outcomes = [self._for(person, event, now, 0, None) for event in events for person in people]
+        if other is not None:
+            _remember_what_is_asked(other, events)
+        return outcomes
+
+    def prepare(self, said: Said, sender: Person, tail: Tail | None = None) -> Prepared:
         """Masks it in the context of the sender (rule L1): the last message of the other person, and the secrets that
         are still asked from the sender."""
         state = sender.state
         still = Asked.by(None, [s["object_type"] for s in state.tracker.slots if s["status"] == "pending"])
-        event = self._builder.prepare(said, Asked(state.asked.kinds | still.kinds, state.asked.unread))
+        event = self._builder.prepare(said, Asked(state.asked.kinds | still.kinds, state.asked.unread), tail)
         known = [link.later(**facts) if (facts := self._site_facts(link)) else link for link in event.links]
         return event.with_links(known, self._builder.brands) if known else event
 
@@ -198,3 +214,23 @@ class Engine:
             state=state,
             by_itself=by_itself,
         )
+
+
+def _remember_what_is_asked(person: Person, events: Sequence[Prepared]) -> None:
+    """What a bare reply of this person can answer now. A sound without words changes nothing."""
+    said = [event for event in events if event.source != "none"]
+    if said:
+        words = " ".join(event.said.words for event in said)
+        person.state.asked = Asked.by(words, unread=not all(event.supported for event in said))
+
+
+def _settle(events: list[Prepared]) -> None:
+    """The last part shows what the digits at the end of the parts before it were."""
+    kind = events[-1].masked.began_before
+    place = len(events) - 2
+    while kind is not None and place >= 0:
+        earlier = events[place]
+        events[place] = earlier.settled(kind)
+        if earlier.masked.began_before is None:
+            return
+        place -= 1

@@ -9,11 +9,12 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
+from edrak_ai.interfaces import Transcript
 from edrak_ai.registry import Slots
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -31,6 +32,10 @@ from edrak_server.services.queue import Queue
 _AGAIN_AFTER_S = 5
 # How often it looks whether something ended by itself. The shortest time in the rules is 48 hours.
 _LOOK_EVERY_S = 30
+
+
+# The note, its event and its sound. None: nobody heard it.
+Hear = Callable[[uuid.UUID, uuid.UUID, bytes], Awaitable[Sequence[Transcript] | None]]
 
 
 @dataclass(frozen=True)
@@ -51,12 +56,15 @@ class Worker:
         slots: Slots,
         *,
         now: Callable[[], datetime],
+        hear: Hear,
         tell: Callable[[uuid.UUID], None],
         with_rules: bool = False,
     ) -> None:
-        """[tell]: something new waits in the queue of this account. [with_rules]: only in development."""
+        """[hear] gives the words of a voice note. [tell]: something new waits in the queue of this account.
+        [with_rules]: only in development."""
         self._sessions, self._queue, self._notes = sessions, queue, notes
         self._engine, self._slots = engine, slots
+        self._hear = hear
         self._now, self._tell, self._with_rules = now, tell, with_rules
         self._release_id = ""
         self._ready = asyncio.Event()
@@ -117,34 +125,48 @@ class Worker:
             del self._chats[conversation_id]
 
     async def _all(self, conversation_id: uuid.UUID) -> None:
-        while (done := await self._next(conversation_id)) is not None:
+        while (oldest := await self._oldest(conversation_id)) is not None:
+            # A sound is heard before the transaction, because that takes long.
+            heard = None if oldest.note_id is None else await self._listen(oldest)
+            done = await self._next(oldest, heard)
             for account_id in done.told:
                 self._tell(account_id)
             await self._notes.remove(done.files)
         for account_id in await self._end(conversation_id):
             self._tell(account_id)
 
-    async def _next(self, conversation_id: uuid.UUID) -> Done | None:
-        """The oldest event that is not checked yet, in one transaction (rule L6). None: there is none."""
+    async def _oldest(self, conversation_id: uuid.UUID) -> m.Event | None:
+        """The oldest event that is not checked yet."""
+        async with self._sessions() as db:
+            return await db.scalar(_not_checked(conversation_id))
+
+    async def _listen(self, event: m.Event) -> Sequence[Transcript] | None:
+        """The words of a voice note, part by part. None: nobody heard it."""
+        if event.dropped or event.note_id is None:
+            return None
+        sound = await self._notes.for_the_engine(event.event_id)
+        return None if sound is None else await self._hear(event.note_id, event.event_id, sound)
+
+    async def _next(self, oldest: m.Event, heard: Sequence[Transcript] | None) -> Done:
+        """Checks this event and saves everything about it in one transaction (rule L6)."""
+        conversation_id = oldest.conversation_id
         async with self._sessions.begin() as db:
             await _alone(db, conversation_id)
-            event = await db.scalar(
-                select(m.Event)
-                .where(m.Event.conversation_id == conversation_id, m.Event.analysed_at.is_(None))
-                .order_by(m.Event.seq)
-                .limit(1)
-            )
-            if event is None:
-                return None
+            event = await db.scalar(_not_checked(conversation_id))
+            if event is None or event.event_id != oldest.event_id:
+                # Another server was faster.
+                return Done([], [])
             now = self._now()
-            outcomes = await self._check(db, event, now)
+            outcomes = await self._check(db, event, heard, now)
             for outcome in outcomes:
                 await self._save(db, event, outcome, now)
             await self._queue.analysed(db, event.event_id, now)
             files = await self._notes.analysed(db, event.event_id) if event.note_id else []
-        return Done([one.viewer for one in outcomes], files)
+        return Done(list(dict.fromkeys(one.viewer for one in outcomes)), files)
 
-    async def _check(self, db: AsyncSession, event: m.Event, now: datetime) -> list[Outcome]:
+    async def _check(
+        self, db: AsyncSession, event: m.Event, heard: Sequence[Transcript] | None, now: datetime
+    ) -> list[Outcome]:
         chat = await db.get_one(m.Conversation, event.conversation_id)
         sender_id = event.sender_account_id
         other_id = chat.account_b_id if chat.account_a_id == sender_id else chat.account_a_id
@@ -165,6 +187,9 @@ class Worker:
             part=1 if event.note_id else None,
         )
         # Not in this loop: a real model takes its time, and the other phones must not wait for it.
+        if event.note_id is not None:
+            parts = [_part(said, n, one) for n, one in enumerate(heard, 1)] if heard else [said]
+            return await asyncio.to_thread(self._engine.analyse_note, parts, sender, other, now=now)
         _, outcomes = await asyncio.to_thread(self._engine.analyse, said, sender, other, now=now)
         return outcomes
 
@@ -287,6 +312,18 @@ class Worker:
             by_itself=row.checked is None,
             with_rules=self._with_rules,
         )
+
+
+def _not_checked(conversation_id: uuid.UUID) -> Select[tuple[m.Event]]:
+    waiting = (m.Event.conversation_id == conversation_id, m.Event.analysed_at.is_(None))
+    return select(m.Event).where(*waiting).order_by(m.Event.seq).limit(1)
+
+
+def _part(note: Said, number: int, heard: Transcript) -> Said:
+    """One part of a voice note. Its times count from the start of the note."""
+    words = heard.words
+    segment = (words[0].start_s, max(words[0].start_s, words[-1].end_s)) if words else (0.0, 0.0)
+    return replace(note, part=number, transcript=heard, segment=segment)
 
 
 async def _alone(db: AsyncSession, conversation_id: uuid.UUID) -> None:

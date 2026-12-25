@@ -109,6 +109,15 @@ adb shell am start -n com.edrakteam.edrak/.MainActivity
 adb logcat -s flutter
 ```
 
+### Voice notes with typed words
+
+There is no speech model yet, so a voice note shows "Not checked". This program takes the place of the listener: it asks for the words of each
+voice note that is sent, and the server checks those words. Start it from the main folder, next to the server:
+
+```powershell
+uv run python tools/say.py
+```
+
 ### With the PostgreSQL 18 that is already installed
 
 Instead of the one in Docker. `psql` asks for the password of your own `postgres` user:

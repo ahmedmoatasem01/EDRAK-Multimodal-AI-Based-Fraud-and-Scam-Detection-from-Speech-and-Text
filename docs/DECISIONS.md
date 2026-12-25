@@ -277,3 +277,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 6.6 | The server looks every 30 seconds whether something has ended | The shortest time in the rules is 48 hours |
 | 2026-12-25 | 6.6 | When HELP NOW ends after 48 hours and the request for the code is still open, the chat goes back to WARN and not to SAFE | That is what the rules say: a typed code does not close the request. It ends 14 days after it was last asked |
 | 2026-12-25 | 6.6 | A decision by time starts no new hint, for example "uses the name of a saved contact" | Time only ends things |
+| 2026-12-25 | 6.7 | The messages behind a voice note in the same chat wait until it is heard, 25 seconds at most | One after the other (R7). Otherwise "send me the code" in a note would come after the code itself. The messages are delivered at once in any case. If the pilot shows that the wait is too long, a note can be handled as a late fact |
+| 2026-12-25 | 6.7 | When the listener misses one part of a note, the whole note is "Not checked" | Half a check must not look like a full one (R10) |
+| 2026-12-25 | 6.7 | New secret `EDRAK_LISTENER_KEY`: the listener shows it when it connects | The pilot does not start without its own key |

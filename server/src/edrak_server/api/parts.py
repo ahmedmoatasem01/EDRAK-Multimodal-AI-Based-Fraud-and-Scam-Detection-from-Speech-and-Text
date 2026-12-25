@@ -21,6 +21,7 @@ from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
 from edrak_server.services.google import Google
+from edrak_server.services.listeners import Listeners
 from edrak_server.services.live import Live
 from edrak_server.services.messages import Accepted, Messages
 from edrak_server.services.names import plain_name
@@ -53,6 +54,7 @@ class Services:
         self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
         self.slots = Slots()
+        self.listeners = Listeners(settings.note_wait_s)
         self.worker = self._worker() if settings.checking == "on" else None
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
@@ -71,6 +73,7 @@ class Services:
             Engine(self.slots, brands),
             self.slots,
             now=lambda: self.now(),
+            hear=self.listeners.hear,
             tell=self.live.news_for,
             with_rules=settings.environment == "dev",
         )
