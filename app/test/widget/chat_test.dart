@@ -213,6 +213,13 @@ void main() {
     expect(places('line of nobody'), isNull);
   });
 
+  test('the newest decision marks its message once, not twice', () {
+    final chat = warnedChat().chats['chat-bank']!;
+    expect(chat.facts[chat.current!.eventId], same(chat.current));
+    final line = chat.lines.singleWhere((line) => line.eventId == 'e4');
+    expect(chat.marksOf(line), hasLength(1));
+  });
+
   test('a chat of 5,000 messages', () {
     final chat = longChat().chats['chat-bank']!;
     final entries = entriesOf(chat);
