@@ -185,15 +185,23 @@ class Store extends Notifier<StoreData> {
         );
   }
 
-  Future<Contact> savePerson(Contact person, String name) async {
-    final backend = _backend;
-    final saved = person.saved
-        ? await backend.renameContact(person.accountId, name)
-        : await backend.saveContact(
+  Future<Contact> savePerson(Contact person, String name) => _changePerson(
+    person.saved
+        ? _backend.renameContact(person.accountId, name)
+        : _backend.saveContact(
             NewContact(accountId: person.accountId, savedName: name),
-          );
-    if (ref.mounted && identical(backend, _backend)) _showPerson(saved);
-    return saved;
+          ),
+  );
+
+  /// The chat stays. The person counts as somebody unknown again.
+  Future<Contact> removePerson(String accountId) =>
+      _changePerson(_backend.removeContact(accountId));
+
+  Future<Contact> _changePerson(Future<Contact> request) async {
+    final backend = _backend;
+    final person = await request;
+    if (ref.mounted && identical(backend, _backend)) _showPerson(person);
+    return person;
   }
 
   /// The id of my chat with this person. It is made when there is none.

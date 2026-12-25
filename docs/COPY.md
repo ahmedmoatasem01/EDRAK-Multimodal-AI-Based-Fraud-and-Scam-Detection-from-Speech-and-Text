@@ -156,6 +156,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Your name | Your name / People see this name in chats and calls. / Continue |
 | New chat and new call | Add by email / No contacts yet. Add one. |
 | Contact search | Their email / Find / No EDRAK account with this email / Save as / Save / Message / Call |
+| The person | Not in your contacts / Their own name: {name} / Verified business / Official sites / Message / Call / Save as / Save / Remove from contacts / Block / Unblock / Report {name} |
 | Permissions | Let EDRAK ring / Notifications, so calls can ring / Microphone, for calls and voice notes / Full-screen calls, so a locked phone can ring / Allow / On / Settings / Test ring / Stop / Continue |
 | Permission refused | Without notifications, calls do not ring. Warnings stay inside the app. / Without the microphone, you cannot call or record voice notes. / Without this, a call on a locked phone may stay unseen. |
 | Test ring | It rings for 10 seconds. / Nothing rang. Try again. |

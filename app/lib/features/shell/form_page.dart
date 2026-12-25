@@ -18,6 +18,7 @@ class FormPage extends StatelessWidget {
     required this.buttons,
     this.note,
     this.onBack,
+    this.seal = false,
     super.key,
   });
 
@@ -30,6 +31,9 @@ class FormPage extends StatelessWidget {
 
   /// Null: there is no way back from here.
   final VoidCallback? onBack;
+
+  /// The seal of a verified business behind the title.
+  final bool seal;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +58,7 @@ class FormPage extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      PageHead(title, onBack: onBack),
+                      PageHead(title, onBack: onBack, seal: seal),
                       const SizedBox(height: EdrakSpace.s20),
                       ...children,
                     ],
@@ -89,12 +93,18 @@ class FormPage extends StatelessWidget {
 
 /// The arrow, and under it the title.
 class PageHead extends StatelessWidget {
-  const PageHead(this.title, {required this.onBack, super.key});
+  const PageHead(
+    this.title, {
+    required this.onBack,
+    this.seal = false,
+    super.key,
+  });
 
   final String title;
 
   /// Null: there is no way back from here.
   final VoidCallback? onBack;
+  final bool seal;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -118,7 +128,15 @@ class PageHead extends StatelessWidget {
       const SizedBox(height: EdrakSpace.s16),
       Semantics(
         header: true,
-        child: Text(title, style: EdrakType.titleScreen600),
+        child: seal
+            ? Row(
+                children: [
+                  Flexible(child: Text(title, style: EdrakType.titleScreen600)),
+                  const SizedBox(width: EdrakSpace.s8),
+                  const EdrakSeal(size: 20),
+                ],
+              )
+            : Text(title, style: EdrakType.titleScreen600),
       ),
     ],
   );

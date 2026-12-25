@@ -167,6 +167,10 @@ abstract final class Texts {
   static const noAccount = 'No EDRAK account with this email';
   static const saveAs = 'Save as';
   static const save = 'Save';
+  static String ownName(String name) => 'Their own name: $name';
+  static const verifiedBusiness = 'Verified business';
+  static const officialSites = 'Official sites';
+  static const removeContact = 'Remove from contacts';
   static const pushCall = 'EDRAK call';
   static const letRing = 'Let EDRAK ring';
   static const notificationsWhy = 'Notifications, so calls can ring';

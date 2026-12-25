@@ -153,7 +153,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
-  void _later() => context.push(Routes.chatMenu);
+  void _openPerson(Contact? person) {
+    if (person == null) return;
+    context.push(Routes.person(person.accountId)).ignore();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,11 +238,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               chat: chat,
               onBack: () =>
                   context.canPop() ? context.pop() : context.go(Routes.chats),
-              onPerson: _later,
+              onPerson: () => _openPerson(person),
               onCall: gone || (person?.blocked ?? false)
                   ? null
                   : () => _store.startCall(_id),
-              onMore: _later,
+              // The menu with "Report" comes with task 2.20.
+              onMore: () => _openPerson(person),
             ),
             const CallBar(margin: EdgeInsets.fromLTRB(12, 8, 12, 0)),
           ],

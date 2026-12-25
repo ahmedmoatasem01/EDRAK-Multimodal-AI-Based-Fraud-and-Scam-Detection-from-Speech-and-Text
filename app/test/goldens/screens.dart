@@ -15,6 +15,7 @@ import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/contacts/add_person_page.dart';
 import 'package:edrak/features/contacts/people_page.dart';
+import 'package:edrak/features/contacts/person_page.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
@@ -196,6 +197,30 @@ final screenStates = <ScreenState>[
       await _type(tester, 'hr@mail.example');
       await _press(tester, Texts.find);
     },
+  ),
+  ScreenState(
+    'screen_person_business',
+    (_) => withData(
+      StoreData(
+        loaded: true,
+        online: true,
+        me: me,
+        people: {businessWithSites.accountId: businessWithSites},
+      ),
+      const PersonPage('bank'),
+    ),
+  ),
+  ScreenState(
+    'screen_person_unknown',
+    (_) => withData(
+      StoreData(
+        loaded: true,
+        online: true,
+        me: me,
+        people: {'hr': person('hr', 'HR Department', saved: false)},
+      ),
+      const PersonPage('hr'),
+    ),
   ),
   ScreenState(
     'screen_chats',

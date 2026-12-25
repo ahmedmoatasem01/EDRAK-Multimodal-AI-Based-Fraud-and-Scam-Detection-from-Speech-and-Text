@@ -129,3 +129,5 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.14 | The field "Save as" is empty and does not suggest the name that the person gave themself | A saved name is one the user trusts, and EDRAK's checks build on it. To be approved at the stop after 2.22 |
 | 2026-12-25 | 2.14 | The searched email is kept only in the memory of the page and never in a page address | An address of a page can end up in a log |
 | 2026-12-25 | 2.14 | Blocked people stay in "New chat" with "You blocked {name}." and are missing in "New call" | The chat is the place to unblock, and a call is not possible |
+| 2026-12-25 | 2.15 | A saved person whose own name is another one shows "Their own name: {name}" | Somebody can take the name of a bank later. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.15 | The official sites are plain text and cannot be opened | EDRAK never opens a link by itself, and the way to a site is the link sheet of 2.18 |
