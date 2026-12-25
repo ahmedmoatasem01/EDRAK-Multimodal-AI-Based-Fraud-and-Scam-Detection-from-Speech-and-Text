@@ -322,6 +322,29 @@ async def test_what_apple_gets(apple, logs):
 
 
 @pytest.mark.anyio
+async def test_a_call_for_an_iphone(apple, logs):
+    call = Push("EDRAK call", "call", CHAT, uuid.UUID(int=7), "the-ring-token")
+    await apple.sender.send("the-address", call)
+    [request] = apple.asked
+    # No name and no text: the phone knows who it is.
+    assert json.loads(request.content) == {
+        "aps": {},
+        "type": "call",
+        "conversation_id": str(CHAT),
+        "call_id": str(uuid.UUID(int=7)),
+        "ring_token": "the-ring-token",
+    }
+    assert request.headers["apns-topic"] == "com.edrakteam.edrak.voip"
+    assert request.headers["apns-push-type"] == "voip"
+    # Apple keeps it for nobody: a phone that was off must not ring later.
+    assert request.headers["apns-expiration"] == "0"
+    assert "apns-collapse-id" not in request.headers
+    assert "the-address" not in logs.getvalue()
+    assert "the-ring-token" not in logs.getvalue()
+    await apple.sender.close()
+
+
+@pytest.mark.anyio
 async def test_what_apple_answers(apple):
     cases = [
         (httpx.Response(410, json={"reason": "Unregistered"}), AddressGone),

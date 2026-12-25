@@ -1,3 +1,6 @@
+// The way of the call library to work with Apple's call page. Its version is fixed in pubspec.yaml, so it cannot change
+// without notice.
+// ignore_for_file: experimental_member_use
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +9,7 @@ import 'package:livekit_client/livekit_client.dart';
 
 import 'package:edrak/config.dart';
 import 'package:edrak/data/models/rest.dart';
+import 'package:edrak/platform/call_phone.dart';
 import 'package:edrak/platform/phone_access.dart';
 
 /// What happened to the sound of a running call.
@@ -45,7 +49,10 @@ abstract interface class CallAudio {
 /// With the fake back end nobody says anything.
 final callAudioProvider = Provider<CallAudio>((ref) {
   if (Config.fakeBackend) return const _SilentCall();
-  final audio = LiveKitCall(ref.watch(phoneAccessProvider));
+  final audio = LiveKitCall(
+    ref.watch(phoneAccessProvider),
+    ref.watch(callPhoneProvider).sound,
+  );
   ref.onDispose(() => unawaited(audio.leave()));
   return audio;
 });
@@ -78,9 +85,13 @@ class _SilentCall implements CallAudio {
 }
 
 class LiveKitCall implements CallAudio {
-  LiveKitCall(this._phone);
+  LiveKitCall(this._phone, [this._turn]);
 
   final PhoneAccess _phone;
+
+  /// On an iPhone: whether the call may use the sound now. Null: always.
+  final ValueListenable<bool>? _turn;
+  bool _follows = false;
   Room? _room;
 
   /// For the device tests, which measure the sound.
@@ -99,6 +110,27 @@ class LiveKitCall implements CallAudio {
     if (access == AccessState.ask) access = await _phone.ask(Access.microphone);
     return access == AccessState.on;
   }
+
+  /// Apple says when a call gets the sound, and only then microphone and speaker may start. Until then the room waits
+  /// with both.
+  Future<void> _waitForTurn(ValueListenable<bool> turn) async {
+    if (!_follows) {
+      _follows = true;
+      await LiveKitClient.initialize();
+      await AudioManager.instance.setAudioSessionManagementMode(
+        AudioSessionManagementMode.externalCallSystem,
+      );
+      turn.addListener(() => unawaited(_giveTurn(turn).onError((_, _) {})));
+    }
+    await _giveTurn(turn);
+  }
+
+  static Future<void> _giveTurn(ValueListenable<bool> turn) =>
+      AudioManager.instance.setEngineAvailability(
+        turn.value
+            ? AudioEngineAvailability.defaultAvailability
+            : AudioEngineAvailability.none,
+      );
 
   Future<void> _next(Future<void> Function() step) {
     final work = _last.then((_) => step());
@@ -127,6 +159,7 @@ class LiveKitCall implements CallAudio {
       ..on<RoomReconnectedEvent>((_) => tell(CallSound.flows))
       ..on<RoomDisconnectedEvent>((_) => tell(CallSound.lost));
     try {
+      if (_turn case final turn?) await _waitForTurn(turn);
       // First the ear, so that nothing private comes out of the loudspeaker for a moment.
       await AudioManager.instance.setSpeakerOutputPreferred(speaker);
       await room.connect(access.livekitUrl, access.livekitToken);

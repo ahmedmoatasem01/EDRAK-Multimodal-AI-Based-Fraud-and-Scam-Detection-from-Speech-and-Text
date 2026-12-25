@@ -75,6 +75,7 @@ void main() {
       'ring k1 Omar?',
       'talk k1 Omar?',
       'talk k1 Omar? since',
+      'mute k1 true',
       'end k1',
     ]);
   });
@@ -95,6 +96,35 @@ void main() {
     await news(tester, CallState.ringing);
     expect(store.state.call!.state, CallState.answered);
     expect(server.asked, ['answer']);
+  });
+
+  check('a call that only the phone knows brings the connection back', (
+    tester,
+  ) async {
+    phone.given.add((CallWish.rings, 'k1'));
+    expect(server.expected, ['k1']);
+    phone.given.add((CallWish.answered, 'k1'));
+    expect(server.expected, ['k1', 'k1']);
+  });
+
+  check('muted here, and on the page of the phone', (tester) async {
+    await news(tester, CallState.ringing);
+    await store.answerCall();
+    await store.acceptNotice();
+    await news(tester, CallState.connected);
+    store.switchMute();
+    await tester.pump();
+    expect(phone.did.last, 'mute k1 true');
+    // An iPhone says it again.
+    phone.given.add((CallWish.muted, 'k1'));
+    await tester.pump();
+    expect(store.state.call!.muted, isTrue);
+    phone
+      ..did.clear()
+      ..given.add((CallWish.unmuted, 'k1'));
+    await tester.pump();
+    expect(store.state.call!.muted, isFalse);
+    expect(phone.did, isEmpty, reason: 'the phone knows it already');
   });
 
   check('another call than the one that was answered only rings', (

@@ -20,7 +20,8 @@ class _Server extends Fake implements Backend {
   @override
   Future<void> savePushAddress(PushAddress address) async {
     if (problem case final problem?) throw problem;
-    told.add('${address.pushToken} ${address.fullScreenOk}');
+    final calls = address.voipToken == null ? '' : ' ${address.voipToken}';
+    told.add('${address.pushToken} ${address.fullScreenOk}$calls');
   }
 }
 
@@ -55,6 +56,7 @@ void main() {
   late MemoryPhone phone;
   late TestPhone access;
   late PushAddressKeeper keeper;
+  late ValueNotifier<String?> calls;
 
   Future<void> begin({bool signedIn = true, String? known}) async {
     server = _Server();
@@ -69,6 +71,7 @@ void main() {
       pushes: pushes,
       phone: phone,
       access: access,
+      calls: calls = ValueNotifier(null),
     );
     addTearDown(keeper.close);
     await keeper.begin();
@@ -115,6 +118,15 @@ void main() {
       expect(phone.values['push_address'], 'two');
     },
   );
+
+  test('an iPhone has a second address, for calls', () async {
+    await begin(known: 'one');
+    server.online.value = true;
+    await pumpEventQueue();
+    calls.value = 'ring';
+    await pumpEventQueue();
+    expect(server.told, ['one false', 'one false ring']);
+  });
 
   test('what did not get through is told at the next connection', () async {
     await begin(known: 'one');

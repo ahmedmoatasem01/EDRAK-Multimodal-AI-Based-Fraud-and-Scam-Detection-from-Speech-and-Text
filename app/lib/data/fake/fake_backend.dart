@@ -715,6 +715,9 @@ class FakeBackend implements Backend {
 
   /// The other person picks up after three seconds.
   @override
+  void expectCall(String callId) {}
+
+  @override
   Future<StartedCall> startCall(NewCall call) => _answer(() {
     final chat = _chats[call.conversationId];
     if (chat == null) throw const BackendException('not_your_chat');

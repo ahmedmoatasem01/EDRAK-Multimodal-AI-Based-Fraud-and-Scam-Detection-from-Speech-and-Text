@@ -52,6 +52,9 @@ class ServerBackend implements Backend {
   /// So long an app that is back may need to connect before anybody reads "No connection".
   static const comeBack = Duration(seconds: 3);
 
+  /// So long an expected call may need to show itself.
+  static const callComes = Duration(minutes: 1);
+
   /// Whose sign-in this is. It stays after the sign-in ended, so that the same person finds the chats again.
   static const accountKey = 'account_id';
   static const _refreshKey = 'refresh_token';
@@ -107,6 +110,7 @@ class ServerBackend implements Backend {
 
   /// The call of this phone, from its first ring to its end. Also after a request: the message can be later.
   String? _call;
+  Timer? _expected;
 
   /// Messages of this phone that the server has not answered yet.
   final _unanswered = <String>{};
@@ -164,6 +168,18 @@ class ServerBackend implements Backend {
     _letGo = Timer(lastAnswers, _hangUp);
   }
 
+  @override
+  void expectCall(String callId) {
+    if (_call != null) return;
+    _call = callId;
+    _resting = false;
+    _letGo?.cancel();
+    _tries = 0;
+    if (_connection == null) unawaited(_connect());
+    // The call can be over before the connection is there, and then no message comes about it.
+    _expected = Timer(callComes, () => _callIs(callId, CallState.ended));
+  }
+
   void _hangUp() {
     _letGo?.cancel();
     _retry?.cancel();
@@ -174,6 +190,7 @@ class ServerBackend implements Backend {
   }
 
   void _callIs(String id, CallState state) {
+    _expected?.cancel();
     if (state != CallState.ended) {
       _call = id;
     } else if (_call == id) {
@@ -292,6 +309,7 @@ class ServerBackend implements Backend {
     _patience?.cancel();
     _unanswered.clear();
     _call = null;
+    _expected?.cancel();
     _shaky = false;
     _tries = 0;
     if (!_closed) _online.value = false;

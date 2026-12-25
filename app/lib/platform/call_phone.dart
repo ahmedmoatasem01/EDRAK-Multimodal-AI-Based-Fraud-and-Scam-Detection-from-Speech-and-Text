@@ -10,14 +10,21 @@ import 'package:edrak/config.dart';
 /// Who calls, for the moment when the app is closed. [saved] is false for somebody who is not in the contacts.
 typedef CallerName = ({String name, bool saved});
 
-/// What the person did with a call outside of the pages of the app: on the line of the notification.
-enum CallWish { answered, declined, hungUp }
+/// What the person did with a call outside of the pages of the app: on the line of the notification, or on Apple's own
+/// page. [rings]: nobody did anything yet, but the phone knows of the call from a push.
+enum CallWish { rings, answered, declined, hungUp, muted, unmuted }
 
 /// The call as the phone itself sees it: it rings, also when the app is closed, it stays alive while two people talk, and
 /// its page may lie over the lock.
 abstract interface class CallPhone {
   /// With the id of the call.
   Stream<(CallWish, String)> get wishes;
+
+  /// Null: the app takes the sound itself. An iPhone gives it to a call, and takes it back.
+  ValueListenable<bool>? get sound;
+
+  /// Where the pushes of calls reach an iPhone. Null on Android, which has one address for everything.
+  ValueListenable<String?> get address;
 
   /// By the id of the chat. The phone keeps them encrypted, only for the ringing.
   Future<void> know(String server, Map<String, CallerName> names);
@@ -29,6 +36,7 @@ abstract interface class CallPhone {
 
   /// Picked up, or calling. [since]: they hear each other from then on.
   Future<void> talk(String callId, CallerName? who, {DateTime? since});
+  Future<void> mute(String callId, {required bool on});
   Future<void> end(String callId);
 
   /// The page of a call may lie over the lock of the phone, and no other page.
@@ -42,17 +50,23 @@ abstract interface class CallPhone {
 }
 
 final callPhoneProvider = Provider<CallPhone>(
-  (_) => !Config.fakeBackend && defaultTargetPlatform == TargetPlatform.android
-      ? _AndroidPhone()
-      : const NoCallPhone(),
+  (_) => Config.fakeBackend ? const NoCallPhone() : _ThisPhone(),
 );
 
 /// With the fake back end only the page rings.
 class NoCallPhone implements CallPhone {
   const NoCallPhone();
 
+  static final _noAddress = ValueNotifier<String?>(null);
+
   @override
   Stream<(CallWish, String)> get wishes => const Stream.empty();
+
+  @override
+  ValueListenable<bool>? get sound => null;
+
+  @override
+  ValueListenable<String?> get address => _noAddress;
 
   @override
   Future<void> know(String server, Map<String, CallerName> names) async {}
@@ -67,6 +81,9 @@ class NoCallPhone implements CallPhone {
   Future<void> talk(String callId, CallerName? who, {DateTime? since}) async {}
 
   @override
+  Future<void> mute(String callId, {required bool on}) async {}
+
+  @override
   Future<void> end(String callId) async {}
 
   @override
@@ -79,10 +96,20 @@ class NoCallPhone implements CallPhone {
   Future<void> hide() async {}
 }
 
-class _AndroidPhone implements CallPhone {
-  // It lives as long as the app.
+class _ThisPhone implements CallPhone {
+  // They live as long as the app.
   final _wishes = StreamController<(CallWish, String)>();
+  final _sound = ValueNotifier(false);
+  final _address = ValueNotifier<String?>(null);
   bool _listens = false;
+
+  static bool get _isApple => defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  ValueListenable<bool>? get sound => _isApple ? _sound : null;
+
+  @override
+  ValueListenable<String?> get address => _address;
 
   @override
   Stream<(CallWish, String)> get wishes {
@@ -94,10 +121,14 @@ class _AndroidPhone implements CallPhone {
   }
 
   Future<void> _listen() => _quietly(() async {
-    final answered = await AndroidCalls.listen((what, callId) {
-      final wish = CallWish.values.asNameMap()[what];
-      if (wish != null) _wishes.add((wish, callId));
-    });
+    final answered = await PhoneCalls.listen(
+      (what, callId) {
+        final wish = CallWish.values.asNameMap()[what];
+        if (wish != null) _wishes.add((wish, callId));
+      },
+      onSound: ({required on}) => _sound.value = on,
+      onAddress: (address) => _address.value = address,
+    );
     if (answered != null) _wishes.add((CallWish.answered, answered));
   });
 
@@ -112,7 +143,7 @@ class _AndroidPhone implements CallPhone {
 
   @override
   Future<void> know(String server, Map<String, CallerName> names) => _quietly(
-    () => AndroidCalls.know({
+    () => PhoneCalls.know({
       'server': server,
       'names': {
         for (final MapEntry(:key, :value) in names.entries)
@@ -122,27 +153,32 @@ class _AndroidPhone implements CallPhone {
   );
 
   @override
-  Future<void> forget() => _quietly(AndroidCalls.forget);
+  Future<void> forget() => _quietly(PhoneCalls.forget);
 
   @override
   Future<void> ring(String callId, CallerName? who) => _quietly(
-    () => AndroidCalls.ring(callId, name: who?.name, saved: who?.saved ?? true),
+    () => PhoneCalls.ring(callId, name: who?.name, saved: who?.saved ?? true),
   );
 
   @override
   Future<void> talk(String callId, CallerName? who, {DateTime? since}) =>
-      _quietly(() => AndroidCalls.talk(callId, name: who?.name, since: since));
+      _quietly(() => PhoneCalls.talk(callId, name: who?.name, since: since));
 
   @override
-  Future<void> end(String callId) => _quietly(() => AndroidCalls.end(callId));
+  Future<void> mute(String callId, {required bool on}) async {
+    if (_isApple) await _quietly(() => PhoneCalls.mute(callId, on: on));
+  }
 
   @override
-  Future<void> showCall() => _quietly(AndroidCalls.showCall);
+  Future<void> end(String callId) => _quietly(() => PhoneCalls.end(callId));
+
+  @override
+  Future<void> showCall() => _quietly(PhoneCalls.showCall);
 
   @override
   Future<void> leaveCall({required bool ask}) =>
-      _quietly(() => AndroidCalls.leaveCall(ask: ask));
+      _quietly(() => PhoneCalls.leaveCall(ask: ask));
 
   @override
-  Future<void> hide() => _quietly(AndroidCalls.hide);
+  Future<void> hide() => _quietly(PhoneCalls.hide);
 }

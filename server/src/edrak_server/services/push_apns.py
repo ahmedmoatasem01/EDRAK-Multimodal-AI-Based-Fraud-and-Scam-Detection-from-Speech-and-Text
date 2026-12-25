@@ -23,22 +23,25 @@ class Apple:
         self._key = Path(settings.apns_key_file).read_text("ascii")
         self._key_id = settings.apns_key_id
         self._team_id = settings.apns_team_id
-        self._headers = {
-            "apns-topic": settings.app_id,
-            "apns-push-type": "alert",
-            "apns-priority": "10",
-        }
+        self._app_id = settings.app_id
         # Apple only speaks HTTP/2.
         self._http = httpx.AsyncClient(base_url=settings.apns_url, http2=True, timeout=10, transport=transport)
         self._token = ""
         self._token_at = 0.0
 
     async def send(self, address: str, push: Push) -> None:
-        body = {"aps": {"alert": {"title": push.line}, "sound": "default"}} | push.ids()
-        headers = self._headers | {
-            "authorization": f"bearer {self._proof()}",
-            "apns-collapse-id": push.place(),
-        }
+        headers = {"authorization": f"bearer {self._proof()}", "apns-priority": "10"}
+        if push.kind == "call":
+            # Wakes the app itself, which shows Apple's own call page. A call is now or never: Apple keeps nothing.
+            body = {"aps": {}} | push.ids()
+            headers |= {"apns-topic": f"{self._app_id}.voip", "apns-push-type": "voip", "apns-expiration": "0"}
+        else:
+            body = {"aps": {"alert": {"title": push.line}, "sound": "default"}} | push.ids()
+            headers |= {
+                "apns-topic": self._app_id,
+                "apns-push-type": "alert",
+                "apns-collapse-id": push.place(),
+            }
         try:
             answer = await self._http.post(f"/3/device/{address}", json=body, headers=headers)
         except httpx.TransportError as error:

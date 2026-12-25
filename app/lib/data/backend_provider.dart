@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -34,6 +35,14 @@ final backendProvider = Provider<Backend>((ref) {
       phone: ref.watch(onPhoneProvider),
       version: () async => (await PackageInfo.fromPlatform()).version,
     );
+    // A call started the app on an iPhone, and nobody sees it. It connects when the call is expected, or when somebody
+    // opens it.
+    final here = WidgetsBinding.instance.lifecycleState;
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        here != AppLifecycleState.resumed &&
+        here != AppLifecycleState.inactive) {
+      backend.rest();
+    }
     final life = AppLifecycleListener(
       onResume: backend.wake,
       onPause: backend.rest,

@@ -36,18 +36,28 @@ abstract final class AppleWarning {
       _channel.invokeMethod<void>('give', {'sound': sound, 'vibrate': vibrate});
 }
 
-/// A call on an Android phone. The other side is `EdrakCallsPlugin.kt`.
-abstract final class AndroidCalls {
+/// A call, as the phone itself sees it. The other side is `EdrakCallsPlugin.kt` or `CallPart.swift`.
+abstract final class PhoneCalls {
   static const _channel = MethodChannel('edrak_calls/calls');
 
-  /// [onWish] gets `answered`, `declined` or `hungUp`, and the id of the call. Gives back the call that was answered
-  /// before the app was there.
+  /// [onWish] gets `answered`, `declined` or `hungUp`, on an iPhone also `rings`, `muted` or `unmuted`, and the id of
+  /// the call. Only an iPhone has the other two: whether a call may use the sound now, and the address of this phone
+  /// for the pushes of calls. Gives back the call that was answered before the app was there.
   static Future<String?> listen(
-    void Function(String what, String callId) onWish,
-  ) {
-    _channel.setMethodCallHandler(
-      (call) async => onWish(call.method, call.arguments as String),
-    );
+    void Function(String what, String callId) onWish, {
+    required void Function({required bool on}) onSound,
+    required void Function(String address) onAddress,
+  }) {
+    _channel.setMethodCallHandler((call) async {
+      switch ((call.method, call.arguments)) {
+        case ('sound', final bool on):
+          onSound(on: on);
+        case ('address', final String address):
+          onAddress(address);
+        case (final what, final String callId):
+          onWish(what, callId);
+      }
+    });
     return _channel.invokeMethod<String>('listen');
   }
 
@@ -75,6 +85,10 @@ abstract final class AndroidCalls {
     'name': name,
     'since': since?.millisecondsSinceEpoch,
   });
+
+  /// Only on an iPhone: Apple's own page of the call has the same button.
+  static Future<void> mute(String callId, {required bool on}) =>
+      _channel.invokeMethod<void>('mute', {'call_id': callId, 'on': on});
 
   static Future<void> end(String callId) =>
       _channel.invokeMethod<void>('end', {'call_id': callId});

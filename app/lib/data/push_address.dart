@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,7 @@ import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/data/repositories/server_backend.dart';
+import 'package:edrak/platform/call_phone.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/platform/pushes.dart';
 
@@ -20,6 +22,7 @@ final pushAddressProvider = Provider<void>((ref) {
     pushes: ref.watch(pushesProvider),
     phone: ref.watch(onPhoneProvider),
     access: ref.watch(phoneAccessProvider),
+    calls: ref.watch(callPhoneProvider).address,
   );
   final life = AppLifecycleListener(onResume: keeper.resumed);
   ref
@@ -34,6 +37,7 @@ class PushAddressKeeper {
     required this._pushes,
     required this._phone,
     required this._access,
+    required this._calls,
   });
 
   static const _key = 'push_address';
@@ -42,6 +46,7 @@ class PushAddressKeeper {
   final Pushes _pushes;
   final OnPhone _phone;
   final PhoneAccess _access;
+  final ValueListenable<String?> _calls;
 
   StreamSubscription<String>? _addresses;
   bool _started = false;
@@ -50,10 +55,11 @@ class PushAddressKeeper {
   bool _again = false;
 
   /// What the server knows from this start of the app.
-  (String, bool)? _told;
+  (String, String?, bool)? _told;
 
   Future<void> begin() async {
     _backend.online.addListener(_look);
+    _calls.addListener(_look);
     _addresses = _pushes.addresses.listen((address) async {
       await _phone.write(_key, address);
       _look();
@@ -72,6 +78,7 @@ class PushAddressKeeper {
   void close() {
     _closed = true;
     _backend.online.removeListener(_look);
+    _calls.removeListener(_look);
     unawaited(_addresses?.cancel());
   }
 
@@ -104,16 +111,18 @@ class PushAddressKeeper {
     final address = await _phone.read(_key);
     if (address == null) return;
     final fullScreen = await _access.state(Access.fullScreen) == AccessState.on;
-    if (_closed || _told == (address, fullScreen)) return;
+    final calls = _calls.value;
+    final now = (address, calls, fullScreen);
+    if (_closed || _told == now) return;
     try {
       await _backend.savePushAddress(
         PushAddress(
           pushToken: address,
-          voipToken: null,
+          voipToken: calls,
           fullScreenOk: fullScreen,
         ),
       );
-      _told = (address, fullScreen);
+      _told = now;
     } on OfflineException {
       // The next connection tries it again.
     } on BackendException {
