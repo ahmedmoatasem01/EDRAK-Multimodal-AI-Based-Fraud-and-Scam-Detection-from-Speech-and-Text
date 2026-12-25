@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+from edrak_server.api.parts import Tools
+
 router = APIRouter()
 
 # The oldest app that still fits this server, and the version of the live connection (Appendix C).
@@ -8,8 +10,6 @@ PROTOCOL = 1
 
 
 @router.get("/config")
-async def config() -> dict:
-    """Without a sign-in. A part is `off` until something really checks it (rule R10): chats and links from phase 6 on,
-    voice notes and calls from phase 7 on."""
-    parts = dict.fromkeys(("chats", "links", "voice_notes", "calls"), "off")
-    return {"min_app_version": MIN_APP_VERSION, "protocol": PROTOCOL, "parts": parts}
+async def config(tools: Tools) -> dict:
+    """Without a sign-in."""
+    return {"min_app_version": MIN_APP_VERSION, "protocol": PROTOCOL, "parts": tools.parts()}

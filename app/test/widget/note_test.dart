@@ -27,6 +27,9 @@ class _Microphone implements NoteMicrophone {
   final did = <String>[];
 
   @override
+  bool listens = false;
+
+  @override
   Future<bool> start() async {
     did.add('start');
     return works;

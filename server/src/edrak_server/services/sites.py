@@ -93,6 +93,11 @@ class Sites:
         self._running: dict[Hashable, asyncio.Task[None]] = {}
 
     @property
+    def has_list(self) -> bool:
+        """It knows a list of dangerous links."""
+        return bool(self._key)
+
+    @property
     def asks(self) -> bool:
         return self._ages or bool(self._key)
 

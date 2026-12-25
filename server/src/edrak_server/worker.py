@@ -40,6 +40,8 @@ _LOOK_EVERY_S = 30
 
 # A model that takes longer than this counts as broken.
 _ENGINE_S = 20
+# So many messages that broke the engine, one after the other, mean that it does not work at all.
+_BROKEN = 3
 # When the engine could not end something, it tries again after this.
 _NOT_AT_ONCE = timedelta(hours=1)
 
@@ -53,10 +55,20 @@ Hear = Callable[[uuid.UUID, uuid.UUID, bytes], Awaitable[Sequence[Transcript] | 
 
 
 @dataclass(frozen=True)
+class News:
+    """A new decision waits in the queue of this person. [loud]: it is a warning with a sound."""
+
+    account_id: uuid.UUID
+    conversation_id: uuid.UUID
+    event_id: uuid.UUID
+    loud: bool
+
+
+@dataclass(frozen=True)
 class Done:
     """One event is finished: who gets a decision, and which sound files nobody needs any more."""
 
-    told: Sequence[uuid.UUID]
+    told: Sequence[News]
     files: Sequence[str]
     # What others may know about its links.
     questions: Sequence[Question] = ()
@@ -74,15 +86,18 @@ class Worker:
         now: Callable[[], datetime],
         hear: Hear,
         sites: Sites,
-        tell: Callable[[uuid.UUID], None],
+        tell: Callable[[News], None],
+        changed: Callable[[], None] = lambda: None,
         with_rules: bool = False,
     ) -> None:
-        """[hear] gives the words of a voice note. [sites] knows more about links, a little later. [tell]: something new
-        waits in the queue of this account. [with_rules]: only in development."""
+        """[hear] gives the words of a voice note. [sites] knows more about links, a little later. [changed]: see
+        [works]. [with_rules]: only in development."""
         self._sessions, self._queue, self._notes = sessions, queue, notes
         self._engine, self._slots = engine, slots
         self._hear, self._sites = hear, sites
         self._now, self._tell, self._with_rules = now, tell, with_rules
+        self._changed = changed
+        self._broken = 0
         self._release_id = ""
         self._ready = asyncio.Event()
         self._always: list[asyncio.Task[None]] = []
@@ -90,6 +105,16 @@ class Worker:
         self._chats: dict[uuid.UUID, asyncio.Task[None]] = {}
         self._more: set[uuid.UUID] = set()
         self._asking: set[asyncio.Task[None]] = set()
+
+    @property
+    def works(self) -> bool:
+        """Messages are really checked now (rule R10)."""
+        return self._ready.is_set() and self._broken < _BROKEN
+
+    def _count(self, broken: int) -> None:
+        before, self._broken = self.works, broken
+        if self.works != before:
+            self._changed()
 
     # --- Start and end ---
     def start(self) -> None:
@@ -112,6 +137,7 @@ class Worker:
                 waiting = list(await db.scalars(open_chats))
                 unknown = await _not_looked_up(db, self._now()) if self._sites.asks else []
             self._ready.set()
+            self._changed()
             for chat in waiting:
                 self.wake(chat)
             for event_id, chat, questions in unknown:
@@ -150,12 +176,12 @@ class Worker:
             # A sound is heard before the transaction, because that takes long.
             heard = None if oldest.note_id is None else await self._listen(oldest)
             done = await self._next(oldest, heard)
-            for account_id in done.told:
-                self._tell(account_id)
+            for one in done.told:
+                self._tell(one)
             await self._notes.remove(done.files)
             self._look_up(oldest.event_id, conversation_id, done.questions)
-        for account_id in await self._end(conversation_id):
-            self._tell(account_id)
+        for one in await self._end(conversation_id):
+            self._tell(one)
 
     async def _oldest(self, conversation_id: uuid.UUID) -> m.Event | None:
         """The oldest event that is not checked yet."""
@@ -173,11 +199,14 @@ class Worker:
         """Checks this event and saves everything about it in one transaction (rule L6). When the engine fails, the
         decision says that this message is not checked."""
         try:
-            return await self._try(oldest, heard)
+            done = await self._try(oldest, heard)
+            self._count(broken=0)
+            return done
         except Exception as error:
             if _comes_back(error):
                 raise
             log("engine_broken", level=logging.ERROR, error=error.__cause__ or error, event_id=oldest.event_id)
+            self._count(broken=self._broken + 1)
             return await self._try(oldest, None, broken=True)
 
     async def _try(self, oldest: m.Event, heard: Sequence[Transcript] | None, *, broken: bool = False) -> Done:
@@ -197,7 +226,7 @@ class Worker:
                 await self._save(db, event, outcome, now)
             await self._queue.analysed(db, event.event_id, now)
             files = await self._notes.analysed(db, event.event_id) if event.note_id else []
-        return Done(list(dict.fromkeys(one.viewer for one in outcomes)), files, questions)
+        return Done(_news(conversation_id, event.event_id, outcomes), files, questions)
 
     async def _check(
         self, db: AsyncSession, event: m.Event, heard: Sequence[Transcript] | None, now: datetime
@@ -288,12 +317,12 @@ class Worker:
                 # The first decision stays.
                 log("engine_broken", level=logging.ERROR, error=error.__cause__ or error, event_id=event_id)
                 return
-            for account_id in told:
-                self._tell(account_id)
+            for one in told:
+                self._tell(one)
 
         await _until_it_works(work, conversation_id=conversation_id)
 
-    async def _add_facts(self, event_id: uuid.UUID, conversation_id: uuid.UUID, facts: Sequence[Facts]) -> list:
+    async def _add_facts(self, event_id: uuid.UUID, conversation_id: uuid.UUID, facts: Sequence[Facts]) -> list[News]:
         """Gives back who gets a new decision."""
         told = []
         async with self._sessions.begin() as db:
@@ -328,7 +357,7 @@ class Worker:
                 db.add(m.Card(**key, **whose, body=one.card, places=one.places, created_at=now))
                 await db.flush()
                 await self._save_decision(db, whose, event_id, one, now)
-                told.append(me)
+                told += _news(conversation_id, event_id, [one])
         return told
 
     async def _save_decision(
@@ -379,9 +408,9 @@ class Worker:
         for chat in chats:
             self.wake(chat)
 
-    async def _end(self, conversation_id: uuid.UUID) -> Sequence[uuid.UUID]:
+    async def _end(self, conversation_id: uuid.UUID) -> Sequence[News]:
         """Ends what is over in this chat. Gives back who gets a decision."""
-        told: list[uuid.UUID] = []
+        told: list[News] = []
         async with self._sessions.begin() as db:
             await _alone(db, conversation_id)
             now = self._now()
@@ -403,7 +432,7 @@ class Worker:
                     await _look_again(db, conversation_id, me, now + _NOT_AT_ONCE)
                     continue
                 if ended:
-                    told.append(me)
+                    told.append(ended)
                 else:
                     # Its card is deleted already (rule R9 or 90 days). There is nothing left to say.
                     await _look_again(db, conversation_id, me, None)
@@ -418,7 +447,7 @@ class Worker:
         def did_it(person: Person, **when: Any) -> Outcome | None:
             return self._engine.already_did_it(person, slot_id, **when)
 
-        return await self._by_itself(db, conversation_id, me, now, did_it)
+        return await self._by_itself(db, conversation_id, me, now, did_it) is not None
 
     async def _by_itself(
         self,
@@ -427,27 +456,27 @@ class Worker:
         me: uuid.UUID,
         now: datetime,
         work: Callable[..., Outcome | None],
-    ) -> bool:
-        """A decision without a message, by time or by the person. It belongs to the last card. False: there is none."""
+    ) -> News | None:
+        """A decision without a message, by time or by the person. It belongs to the last card. None: there is none."""
         chat = await db.get_one(m.Conversation, conversation_id)
         other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
         person = await _person(db, conversation_id, me, other)
         last = person.state.previous
         event_id = last and await db.scalar(select(m.Card.event_id).where(m.Card.card_id == last["card_id"]).limit(1))
         if last is None or event_id is None:
-            return False
+            return None
         revision = await _next_revision(db, last["card_id"])
         one = await _run(work, person, now=now, revision=revision)
         if one is None:
-            return False
+            return None
         whose = {"conversation_id": conversation_id, "viewer_account_id": me}
         await self._save_decision(db, whose, event_id, one, now)
-        return True
+        return _news(conversation_id, event_id, [one])[0]
 
     async def newest(self, me: uuid.UUID, conversation_id: uuid.UUID) -> dict | None:
         """The newest decision of this person in this chat, after a look at the time. None: there is none."""
-        for account_id in await self._end(conversation_id):
-            self._tell(account_id)
+        for one in await self._end(conversation_id):
+            self._tell(one)
         async with self._sessions() as db:
             row = await db.scalar(
                 select(m.DecisionRow)
@@ -474,6 +503,15 @@ class Worker:
             by_itself=row.checked is None,
             with_rules=self._with_rules,
         )
+
+
+def _news(conversation_id: uuid.UUID, event_id: uuid.UUID, outcomes: Sequence[Outcome]) -> list[News]:
+    """Once for each person, also when a voice note has several parts."""
+    loud: dict[uuid.UUID, bool] = {}
+    for one in outcomes:
+        warns = one.decision["level"] in ("WARN", "HELP_NOW") and one.decision["ui"]["sound"]
+        loud[one.viewer] = loud.get(one.viewer, False) or warns
+    return [News(viewer, conversation_id, event_id, warns) for viewer, warns in loud.items()]
 
 
 async def _run(work: Callable[..., Any], *args: Any, **more: Any) -> Any:

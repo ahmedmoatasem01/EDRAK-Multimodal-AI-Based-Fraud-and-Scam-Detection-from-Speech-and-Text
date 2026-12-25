@@ -61,6 +61,9 @@ class StillStore extends Store {
   void typing(String conversationId, {required bool on}) {}
 
   @override
+  Future<void> lookAt(String conversationId) async {}
+
+  @override
   Future<bool> block(String accountId, {Decision? from}) =>
       _blocked(accountId, true);
 

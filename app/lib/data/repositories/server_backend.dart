@@ -16,7 +16,7 @@ import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/data/repositories/live_connection.dart';
 
 /// The real server (Appendix C). Signing in, the profile and people work since task 4.9, the live connection since 5.1.
-/// Messages come with tasks 5.3 to 5.6, calls with phase 7.
+/// Messages came with tasks 5.3 to 5.6, warnings with 6.12, and calls come with phase 7.
 class ServerBackend implements Backend {
   /// [adapter] and [socket] are for tests.
   ServerBackend({
@@ -295,8 +295,6 @@ class ServerBackend implements Backend {
   /// False without a connection. Then the store keeps it and sends it again.
   @override
   bool send(PhoneMessage message) {
-    // It comes with task 6.10.
-    if (message is SendFeedback) return false;
     final connection = _connection;
     if (connection == null || !connection.isReady) return false;
     if (message is SendMessage &&
@@ -655,10 +653,15 @@ class ServerBackend implements Backend {
   Future<void> noteReceived(String noteId) =>
       _ask('POST', '/notes/$noteId/received');
 
+  @override
+  Future<Decision?> protection(String conversationId) async =>
+      switch (await _ask('GET', '/conversations/$conversationId/protection')) {
+        null => null,
+        final answer => Decision.fromJson(_map(answer)),
+      };
+
   // --- Later phases ---
 
-  @override
-  Future<Decision?> protection(String conversationId) => _notYet();
   @override
   Future<StartedCall> startCall(NewCall call) => _notYet();
   @override

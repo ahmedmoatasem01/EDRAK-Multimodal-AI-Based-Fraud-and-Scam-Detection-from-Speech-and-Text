@@ -132,8 +132,8 @@ def test_deleting_the_account_signs_out_at_once(server):
     assert error(server.verify(NOUR, server.code(NOUR))) == (403, "deleted")
 
 
-def test_nothing_is_called_checked_before_something_checks(server):
-    """Rule R10. Phase 6 and 7 switch the parts on."""
+def test_nothing_is_called_checked_when_nothing_checks(server):
+    """Rule R10."""
     parts = server.client.get("/v1/config").json()["parts"]
     assert parts == {"chats": "off", "links": "off", "voice_notes": "off", "calls": "off"}
 

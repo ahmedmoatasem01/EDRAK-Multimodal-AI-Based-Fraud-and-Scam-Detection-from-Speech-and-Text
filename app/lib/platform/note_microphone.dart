@@ -9,6 +9,9 @@ import 'package:edrak/platform/sound_files.dart';
 
 /// Records one voice note at a time.
 abstract interface class NoteMicrophone {
+  /// It records right now, so every sound of the phone gets into the voice note.
+  bool get listens;
+
   /// False when it cannot record now, for example because another app uses the microphone.
   Future<bool> start();
 
@@ -27,6 +30,9 @@ final noteMicrophoneProvider = Provider<NoteMicrophone>((ref) {
 
 class _SilentMicrophone implements NoteMicrophone {
   const _SilentMicrophone();
+
+  @override
+  bool get listens => false;
 
   @override
   Future<bool> start() async => true;
@@ -51,6 +57,9 @@ class _PhoneMicrophone implements NoteMicrophone {
   final SoundFiles _files;
   late final _recorder = AudioRecorder();
   File? _file;
+
+  @override
+  bool get listens => _file != null;
 
   @override
   Future<bool> start() async {

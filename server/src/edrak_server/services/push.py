@@ -3,6 +3,8 @@
 It is sent when a message did not reach the phone. A phone that is connected gets the message itself. When it does not
 say that it saved it, the connection is probably dead, as after the phone lost its network, and the push follows a
 little later. Pushes wait in memory only: after a restart of the server the phones connect again by themselves.
+
+A warning has a line of its own. It stays until the person looks: a next message must not take its place.
 """
 
 import asyncio
@@ -12,6 +14,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
+from weakref import WeakValueDictionary
 
 from sqlalchemy import exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -29,8 +32,8 @@ _AGAIN_AFTER_S = (2, 8)
 
 @dataclass(frozen=True)
 class Push:
-    line: Literal["New message"]
-    kind: Literal["message"]
+    line: Literal["New message", "Check this chat before you reply"]
+    kind: Literal["message", "warning"]
     conversation_id: uuid.UUID
 
     def ids(self) -> dict[str, str]:
@@ -68,19 +71,31 @@ class Pushes:
         self.senders = senders
         self._clock = clock
         self._last: dict[tuple[uuid.UUID, uuid.UUID], float] = {}
+        # The chats with a warning that this person has not seen.
+        self._warned: set[tuple[uuid.UUID, uuid.UUID]] = set()
+        # One after the other for each person, so that "New message" never comes after the warning about it.
+        self._turns: WeakValueDictionary[uuid.UUID, asyncio.Lock] = WeakValueDictionary()
         self._running: set[asyncio.Task[None]] = set()
 
     def message_for(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID) -> None:
         """Nobody waits for it: the message is stored already."""
+        self._start(account_id, conversation_id, event_id, "message")
+
+    def warning_for(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID) -> None:
+        """A decision about this event has a sound."""
+        self._start(account_id, conversation_id, event_id, "decision")
+
+    def _start(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID, kind: str) -> None:
         if not self.senders:
             return
-        task = asyncio.create_task(self._message(account_id, conversation_id, event_id))
+        task = asyncio.create_task(self._push(account_id, conversation_id, event_id, kind))
         self._running.add(task)
         task.add_done_callback(self._running.discard)
 
     def is_back(self, account_id: uuid.UUID) -> None:
         """The person looked at the app. The next message makes a sound again."""
         self._last = {key: at for key, at in self._last.items() if key[0] != account_id}
+        self._warned = {key for key in self._warned if key[0] != account_id}
 
     async def close(self) -> None:
         for task in self._running:
@@ -88,33 +103,42 @@ class Pushes:
         for sender in self.senders.values():
             await sender.close()
 
-    async def _message(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID) -> None:
+    async def _push(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID, kind: str) -> None:
+        key = (account_id, conversation_id)
         try:
             if self._live.is_here(account_id):
                 await asyncio.sleep(self._after_s)
-            # Also when it was blocked or fetched in the meantime.
-            if not await self._waits(account_id, event_id) or self._is_quiet(account_id, conversation_id):
-                return
-            await self._send(account_id, Push("New message", "message", conversation_id))
+            async with self._turns.setdefault(account_id, asyncio.Lock()):
+                # Also when it was blocked or fetched in the meantime.
+                if not await self._waits(account_id, event_id, kind):
+                    return
+                quiet = self._is_quiet(key)
+                if kind == "decision":
+                    self._warned.add(key)
+                elif quiet:
+                    return
+                if key in self._warned:
+                    await self._send(account_id, Push("Check this chat before you reply", "warning", conversation_id))
+                else:
+                    await self._send(account_id, Push("New message", "message", conversation_id))
         except Exception as error:
             log("push_failed", level=logging.ERROR, error=error, account_id=account_id)
 
-    async def _waits(self, account_id: uuid.UUID, event_id: uuid.UUID) -> bool:
+    async def _waits(self, account_id: uuid.UUID, event_id: uuid.UUID, kind: str) -> bool:
         item = m.QueueItem
         waiting = exists().where(
             item.event_id == event_id,
             item.recipient_account_id == account_id,
             # A decision about it that still waits is no new message.
-            item.kind == "message",
+            item.kind == kind,
             item.delivered_at.is_(None),
         )
         async with self._sessions() as db:
             return bool(await db.scalar(select(waiting)))
 
-    def _is_quiet(self, account_id: uuid.UUID, conversation_id: uuid.UUID) -> bool:
+    def _is_quiet(self, key: tuple[uuid.UUID, uuid.UUID]) -> bool:
         now = self._clock()
         self._last = {key: at for key, at in self._last.items() if now - at < _QUIET_S}
-        key = (account_id, conversation_id)
         if key in self._last:
             return True
         self._last[key] = now

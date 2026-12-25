@@ -245,6 +245,29 @@ void main() {
     expect(socket.closedByPhone, isTrue);
   });
 
+  testWidgets('everything that the phone says goes out', (tester) async {
+    final socket = await connected(tester);
+    final said = <PhoneMessage>[
+      const SendMessage(clientId: 'c1', conversationId: 'chat', text: 'hi'),
+      const Ack(itemIds: ['i1']),
+      const Read(conversationId: 'chat', upToSeq: 1),
+      const SendTyping(conversationId: 'chat', on: true),
+      for (final kind in FeedbackKind.values)
+        SendFeedback(
+          clientId: kind.name,
+          cardId: 'card',
+          revision: 0,
+          slotId: 's1',
+          kind: kind,
+          at: DateTime.utc(2026),
+        ),
+    ];
+    for (final one in said) {
+      expect(backend.send(one), isTrue, reason: '${one.runtimeType}');
+    }
+    expect(socket.heard.skip(1), [for (final one in said) one.toJson()]);
+  });
+
   testWidgets('does not wait for an answer for ever', (tester) async {
     final socket = await connected(tester);
     server.silent = true;

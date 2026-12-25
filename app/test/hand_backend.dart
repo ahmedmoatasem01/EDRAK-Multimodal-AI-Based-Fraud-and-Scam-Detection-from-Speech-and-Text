@@ -44,6 +44,13 @@ class HandBackend implements Backend {
   @override
   Future<void> report(Report report) async => reports.add(report);
 
+  /// The newest decision of a chat, as the server knows it.
+  final newest = <String, Decision>{};
+
+  @override
+  Future<Decision?> protection(String conversationId) async =>
+      newest[conversationId];
+
   /// What was asked about voice notes, and the sounds that the server has.
   final aboutNotes = <String>[];
   final sounds = <String, Uint8List>{};
@@ -106,6 +113,7 @@ DecisionItem decision(
   String object = 'OTP',
   bool? checked = true,
   bool loud = false,
+  DateTime? at,
 }) => DecisionItem(
   itemId: 'd$seq',
   decision: Decision(
@@ -114,7 +122,7 @@ DecisionItem decision(
     cardId: 'card-$event',
     revision: 0,
     decisionSeq: seq,
-    decidedAt: DateTime.utc(2026),
+    decidedAt: at ?? DateTime.utc(2026),
     level: level,
     reason: level == Level.safe
         ? null
