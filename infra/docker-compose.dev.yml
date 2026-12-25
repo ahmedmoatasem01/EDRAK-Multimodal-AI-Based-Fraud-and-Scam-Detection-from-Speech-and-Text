@@ -25,6 +25,7 @@ services:
   livekit:
     image: livekit/livekit-server:v1.14.1
     # LIVEKIT_NODE_IP is the address the phones use for audio: the Wi-Fi address of the laptop, from .env
+    extra_hosts: ["host.docker.internal:host-gateway"]
     command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
     ports:
       - "7880:7880"

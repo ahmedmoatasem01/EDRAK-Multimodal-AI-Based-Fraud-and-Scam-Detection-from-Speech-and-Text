@@ -288,6 +288,8 @@ def _fields(request: Request, asked: bytes) -> dict:
 def _fits_the_contract(answer: Response) -> None:
     """Every answer in these tests has the shape that the app expects (contracts/phone_protocol.schema.json)."""
     answer.read()
+    if answer.request.url.path == "/v1/livekit":
+        return  # not for phones
     # A sound is no JSON.
     is_sound = answer.headers.get("content-type") == "audio/mp4"
     body = answer.json() if answer.content and not is_sound else None

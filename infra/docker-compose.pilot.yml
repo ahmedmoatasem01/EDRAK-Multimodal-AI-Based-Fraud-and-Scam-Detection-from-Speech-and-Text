@@ -17,6 +17,10 @@ x-server: &server
   environment:
     EDRAK_ENVIRONMENT: pilot
     EDRAK_DATABASE_URL: postgresql+asyncpg://edrak:${POSTGRES_PASSWORD:?}@postgres:5432/edrak
+    EDRAK_LIVEKIT_URL: wss://${LIVEKIT_DOMAIN:?}
+    EDRAK_LIVEKIT_API_URL: https://${LIVEKIT_DOMAIN}
+    EDRAK_LIVEKIT_KEY_ID: edrak
+    EDRAK_LIVEKIT_KEY: ${LIVEKIT_API_SECRET:?}
 
 services:
   postgres:
@@ -67,7 +71,7 @@ services:
     network_mode: host
     command: --config /etc/livekit.yaml --turn.domain ${TURN_DOMAIN:?}
     environment:
-      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?}: ${LIVEKIT_API_SECRET:?}"
+      LIVEKIT_KEYS: "edrak: ${LIVEKIT_API_SECRET:?}"
     volumes:
       - ./livekit/pilot.yaml:/etc/livekit.yaml:ro
 
