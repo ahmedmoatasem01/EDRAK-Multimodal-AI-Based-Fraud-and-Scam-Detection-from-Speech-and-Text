@@ -125,6 +125,10 @@ abstract final class Texts {
   static const oldCode = 'This code is too old. Send a new one.';
   static String tooManyTries(int minutes) =>
       'Too many tries. Wait $minutes ${minutes == 1 ? 'minute' : 'minutes'}.';
+  static const slow = 'This takes longer than usual.';
+
+  /// Read aloud only.
+  static const loading = 'Loading';
   static const wentWrong = 'Something went wrong. Try again.';
   static const enterInvite = 'Enter your invite code';
   static const wrongInvite = 'This invite does not work.';

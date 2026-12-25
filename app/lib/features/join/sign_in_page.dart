@@ -38,6 +38,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   late var _step = widget.googleToken == null ? _Step.email : _Step.invite;
   int _wrong = 0;
   bool _busy = false;
+
+  /// The code is being sent again.
+  bool _again = false;
   String? _note;
 
   Backend get _backend => ref.read(backendProvider);
@@ -72,10 +75,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   Future<void> _ask(
     Future<void> Function() request, {
     required bool Function(BackendException no) no,
+    bool again = false,
   }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _again = again;
       _note = null;
     });
     try {
@@ -90,13 +95,17 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     }
   }
 
-  Future<void> _sendCode({bool again = false}) => _ask(() async {
-    await _backend.startEmail(_address);
-    if (!mounted) return;
-    _wrong = 0;
-    _code.clear();
-    _show(_Step.code, note: again ? Texts.codeSent : null);
-  }, no: (_) => false);
+  Future<void> _sendCode({bool again = false}) => _ask(
+    () async {
+      await _backend.startEmail(_address);
+      if (!mounted) return;
+      _wrong = 0;
+      _code.clear();
+      _show(_Step.code, note: again ? Texts.codeSent : null);
+    },
+    no: (_) => false,
+    again: again,
+  );
 
   Future<void> _signIn() => _ask(
     () async {
@@ -165,7 +174,8 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       EdrakPillButton(
         Texts.sendCode,
         height: 54,
-        onTap: _emailFits && !_busy ? _sendCode : null,
+        waiting: _busy,
+        onTap: _emailFits ? _sendCode : null,
       ),
     ],
     children: [
@@ -191,12 +201,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       EdrakPillButton(
         Texts.continueOn,
         height: 54,
+        waiting: _busy && !_again,
         onTap: _codeFits && !_busy ? _signIn : null,
       ),
       EdrakPillButton(
         Texts.sendAgain,
         height: 54,
         kind: EdrakPillKind.secondary,
+        waiting: _busy && _again,
         onTap: _busy ? null : () => _sendCode(again: true),
       ),
     ],
@@ -228,7 +240,8 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       EdrakPillButton(
         Texts.continueOn,
         height: 54,
-        onTap: _inviteFits && !_busy ? _signIn : null,
+        waiting: _busy,
+        onTap: _inviteFits ? _signIn : null,
       ),
     ],
     children: [

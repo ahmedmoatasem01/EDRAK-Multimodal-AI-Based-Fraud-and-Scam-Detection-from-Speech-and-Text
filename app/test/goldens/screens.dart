@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/fake_backend.dart';
 import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/features/join/join_page.dart';
@@ -9,7 +12,10 @@ import 'package:edrak/features/join/sign_in_page.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/parts.dart';
+import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
@@ -57,6 +63,92 @@ class ScreenState {
 }
 
 void _nothing() {}
+
+/// How the server behaves in a picture.
+enum _Server { slow, offline, refuses }
+
+/// Answers every request in the same way: never, not reached, or no.
+class _Answers implements Backend {
+  _Answers(this.how);
+
+  final _Server how;
+
+  @override
+  final online = ValueNotifier(false);
+
+  @override
+  Stream<ServerMessage> get messages => const Stream.empty();
+
+  @override
+  void start() {}
+
+  @override
+  bool send(PhoneMessage message) => false;
+
+  @override
+  Future<void> close() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => switch (how) {
+    _Server.slow => Completer<Never>().future,
+    _Server.offline => Future<Never>.error(const OfflineException()),
+    _Server.refuses => Future<Never>.error(const BackendException('no')),
+  };
+}
+
+/// The real store, but it starts with what is in the picture.
+class _FilledStore extends Store {
+  _FilledStore(this.data);
+
+  final StoreData data;
+
+  @override
+  StoreData build() {
+    super.build();
+    return data;
+  }
+}
+
+/// One page three times: its request takes long, does not reach the server, and is refused.
+List<ScreenState> _asks(
+  String name,
+  Widget page,
+  Future<void> Function(WidgetTester tester) act, {
+  StoreData? data,
+}) => [
+  for (final how in _Server.values)
+    ScreenState(
+      'screen_${name}_${how.name}',
+      (_) => ProviderScope(
+        overrides: [
+          clockProvider.overrideWithValue(() => pictureTime),
+          onPhoneProvider.overrideWithValue(MemoryPhone()),
+          backendProvider.overrideWithValue(_Answers(how)),
+          storeProvider.overrideWith(
+            () => _FilledStore(
+              (data ?? _someContacts).copyWith(online: how != _Server.offline),
+            ),
+          ),
+        ],
+        child: _OnRoute(page),
+      ),
+      act: act,
+    ),
+];
+
+/// A list before it has come: just now, for long, and without a connection.
+List<ScreenState> _comes(String name, Widget Function(StoreData data) page) => [
+  for (final (state, online, seconds) in [
+    ('loading', false, 0),
+    ('slow', true, 9),
+    ('first_offline', false, 4),
+  ])
+    ScreenState(
+      'screen_${name}_$state',
+      (_) => page(StoreData(online: online, me: me)),
+      act: (tester) => tester.pump(Duration(seconds: seconds)),
+    ),
+];
 
 /// A page inside the frame of Chats, Calls and Shield.
 Widget _inFrame(EdrakTab tab, StoreData data, Widget page) => withData(
@@ -438,6 +530,108 @@ final screenStates = <ScreenState>[
       child: const ChatScreen('chat-bank'),
     ),
   ),
+  ..._comes(
+    'chats',
+    (data) => _inFrame(EdrakTab.chats, data, const ChatsPage()),
+  ),
+  ..._comes(
+    'calls',
+    (data) => _inFrame(EdrakTab.calls, data, const CallsPage()),
+  ),
+  ..._comes('new_chat', (data) => withData(data, const PeoplePage())),
+  ..._comes('blocked', (data) => withData(data, const BlockedPage())),
+  ..._comes(
+    'missed_scam_chats',
+    (data) => withData(data, const MissedScamChatsPage()),
+  ),
+  ..._comes('person', (data) => withData(data, const PersonPage('omar'))),
+  ScreenState(
+    'screen_calls_offline',
+    (_) => _inFrame(
+      EdrakTab.calls,
+      callsOfThePicture.copyWith(online: false),
+      const CallsPage(),
+    ),
+  ),
+  ScreenState(
+    'screen_blocked_empty',
+    (_) => withData(const StoreData(loaded: true), const BlockedPage()),
+  ),
+  ScreenState(
+    'screen_missed_scam_chats_empty',
+    (_) => withData(const StoreData(loaded: true), const MissedScamChatsPage()),
+  ),
+  ScreenState(
+    'screen_chat_empty',
+    (_) => withData(
+      _someContacts.copyWith(
+        chats: {'c': const Chat('c').copyWith(accountId: 'mona')},
+      ),
+      const ChatScreen('c'),
+    ),
+  ),
+  ScreenState('screen_call_offline', (_) {
+    final data = callOfThePicture();
+    return withData(
+      data.copyWith(
+        online: false,
+        call: () => data.call!.copyWith(state: CallState.ended, offline: true),
+      ),
+      const CallScreen(),
+    );
+  }),
+  ScreenState(
+    'screen_welcome_slow',
+    (_) =>
+        const WelcomeScreen(onGoogle: _nothing, onEmail: _nothing, busy: true),
+  ),
+  ..._asks('sign_in', const SignInPage(), (tester) async {
+    await _type(tester, 'nour@mail.example');
+    await _press(tester, Texts.sendCode);
+  }),
+  ..._asks('consent', const JoinPage(), (tester) async {
+    for (final row in [Texts.adult, Texts.mayCheck]) {
+      await _press(tester, row);
+    }
+    await _press(tester, Texts.agree);
+  }),
+  ..._asks('name', const JoinPage(agreed: true), (tester) async {
+    await _type(tester, 'Nour Hassan');
+    await _press(tester, Texts.continueOn);
+  }),
+  ..._asks('new_chat_opens', const PeoplePage(), (tester) async {
+    await _press(tester, 'Mona Adel');
+  }),
+  ..._asks('add', const AddPersonPage(), (tester) async {
+    await _type(tester, 'mona@mail.example');
+    await _press(tester, Texts.find);
+  }),
+  ..._asks('person_asks', const PersonPage('mona'), (tester) async {
+    await _press(tester, Texts.message);
+  }),
+  ..._asks('blocked_asks', const BlockedPage(), (tester) async {
+    await _press(tester, Texts.unblock);
+  }),
+  ..._asks('profile_asks', const ProfilePage(), (tester) async {
+    await tester.enterText(find.byType(EditableText).first, 'Nour');
+    await tester.pump();
+    await _press(tester, Texts.save);
+  }),
+  ..._asks('report_asks', const ReportPage('mona'), (tester) async {
+    await _press(tester, Texts.reasonScam);
+    await _press(tester, Texts.send);
+  }),
+  ..._asks(
+    'missed_scam_asks',
+    const MissedScamPage('chat-bank', eventId: 'e4'),
+    (tester) => _press(tester, Texts.send),
+    data: chatOfThePicture(),
+  ),
+  ..._asks('test_payment_asks', const TestPaymentPage('c'), (tester) async {
+    await tester.enterText(find.byType(EditableText).first, '500');
+    await tester.pump();
+    await _press(tester, Texts.pay);
+  }),
   ScreenState('screen_update', (_) => const UpdatePage()),
   for (final why in SignedOutWhy.values)
     ScreenState('screen_signed_out_${why.name}', (_) => SignedOutPage(why)),
@@ -484,9 +678,9 @@ final screenStates = <ScreenState>[
         child: const ChatScreen('chat-bank'),
       ),
     ),
-  for (final risk in LinkRisk.values)
+  for (final risk in [null, ...LinkRisk.values])
     ScreenState(
-      'screen_link_${risk.name}',
+      'screen_link_${risk?.name ?? 'unknown'}',
       (_) => withData(linkChat(risk), const _OnRoute(ChatScreen('chat-bank'))),
       act: (tester) async {
         final chat = linkChat(risk).chats['chat-bank']!;

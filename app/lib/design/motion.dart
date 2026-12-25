@@ -31,6 +31,9 @@ abstract final class EdrakMotions {
   static const double pressScale = .95;
   static const double breatheScale = 1.045;
   static const int warningRingTimes = 2;
+
+  /// Before this nobody notices that something takes time.
+  static const waitShows = Duration(milliseconds: 300);
   static const holdRingBack = Duration(milliseconds: 250);
 
   /// Scale to 0.95 while pressed.

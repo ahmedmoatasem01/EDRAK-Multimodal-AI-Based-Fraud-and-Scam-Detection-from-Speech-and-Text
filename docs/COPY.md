@@ -179,6 +179,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Menu of a message | Copy / Report a scam |
 | Menu of a chat | Report a scam / Report {name} / Block / Unblock |
 | Test payment, only in the pilot | Test payment / This is only a test. No money moves, and nothing you type is kept. / Amount / Pay / Test code / Send / Thanks. Saved. / OK |
+| A list that takes long to come | This takes longer than usual. |
 | System pages | Update EDRAK to go on / You signed in on another phone / Not you? Sign in here again. That signs the other phone out. / This account is suspended / Your account was deleted / Please sign in again / OK |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |
 | My profile | Your profile / Your name / People see this name in chats and calls. / Your bank's number / It stays on this phone. Help now calls it. / Save / Calls and notifications / Blocked people / Privacy / About / Sign out / Delete my account |
@@ -211,6 +212,7 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | Help now, the cross | Close |
 | Ticks | Sent / Read |
 | Voice note | Voice note / Voice note. EDRAK marked the part with the request. / Play voice note / Pause voice note |
+| A list or a button that waits for the server | Loading |
 | Recorder of a voice note | Recording / Cancel / Stop / Play voice note / Pause voice note / Send |
 | Chat box | Record a voice note / Send / Send. Hold for 1.5 seconds to send a code |
 | Help now, the circle | Mark step {n} as done / Mark step {n} as not done |

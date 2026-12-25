@@ -11,6 +11,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/widgets/empty_state.dart';
 import 'package:edrak/features/chats/chat_row.dart';
 import 'package:edrak/features/shell/list_head.dart';
+import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/features/shell/offline_line.dart';
 import 'package:edrak/features/shell/shell_page.dart';
 import 'package:edrak/router.dart';
@@ -91,7 +92,9 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
         ),
         if (data.loaded && !data.online)
           const SliverToBoxAdapter(child: OfflineLine()),
-        if (chats.isEmpty && data.loaded)
+        if (chats.isEmpty && !data.loaded)
+          const SliverToBoxAdapter(child: LoadingList())
+        else if (chats.isEmpty)
           SliverToBoxAdapter(
             child: EdrakEmptyState(
               all ? Texts.noChats : Texts.nothingFound,

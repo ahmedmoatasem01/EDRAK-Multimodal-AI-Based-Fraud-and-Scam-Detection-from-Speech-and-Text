@@ -17,6 +17,7 @@ import 'package:edrak/design/widgets/search_field.dart';
 import 'package:edrak/features/contacts/people_page.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/shell/form_page.dart';
+import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
 
@@ -33,7 +34,9 @@ class PersonPage extends ConsumerStatefulWidget {
 class _PersonPageState extends ConsumerState<PersonPage> {
   late final TextEditingController _name;
   late final Store _store = ref.read(storeProvider.notifier);
-  bool _busy = false;
+
+  /// The text of the button whose request runs.
+  String? _busy;
   String? _note;
 
   @override
@@ -49,10 +52,10 @@ class _PersonPageState extends ConsumerState<PersonPage> {
     super.dispose();
   }
 
-  Future<void> _ask(Future<void> Function() request) async {
-    if (_busy) return;
+  Future<void> _ask(String button, Future<void> Function() request) async {
+    if (_busy != null) return;
     setState(() {
-      _busy = true;
+      _busy = button;
       _note = null;
     });
     try {
@@ -61,24 +64,26 @@ class _PersonPageState extends ConsumerState<PersonPage> {
       if (error is! OfflineException && error is! BackendException) rethrow;
       if (mounted) setState(() => _note = problemText(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
-  Future<void> _save(Contact person) => _ask(() async {
+  Future<void> _save(Contact person) => _ask(Texts.save, () async {
     FocusScope.of(context).unfocus();
     await _store.savePerson(person, _name.text.trim());
   });
 
-  Future<void> _remove(Contact person) => _ask(() async {
+  Future<void> _remove(Contact person) => _ask(Texts.removeContact, () async {
     await _store.removePerson(person.accountId);
     _name.clear();
   });
 
-  Future<void> _go(Contact person, {required bool forCall}) =>
-      _ask(() => goToPerson(context, ref, person, forCall: forCall));
+  Future<void> _go(Contact person, {required bool forCall}) => _ask(
+    forCall ? Texts.call : Texts.message,
+    () => goToPerson(context, ref, person, forCall: forCall),
+  );
 
-  Future<void> _block(Contact person) => _ask(() async {
+  Future<void> _block(Contact person) => _ask(Texts.block, () async {
     final done = person.blocked
         ? await _store.unblock(person.accountId)
         : await _store.block(person.accountId);
@@ -92,12 +97,17 @@ class _PersonPageState extends ConsumerState<PersonPage> {
     final gone = data.gone.contains(widget.accountId);
     void back() => context.canPop() ? context.pop() : context.go(Routes.chats);
     if (person == null) {
-      // Only for a moment: the people have not come yet.
+      // The people have not come yet, or it is nobody.
       return FormPage(
         title: '',
         onBack: back,
         buttons: const [],
-        children: const [],
+        children: [
+          if (data.loaded)
+            const Text(Texts.wentWrong, style: EdrakType.body400)
+          else
+            const LoadingList(side: 0, count: 1),
+        ],
       );
     }
     return FormPage(
@@ -111,7 +121,8 @@ class _PersonPageState extends ConsumerState<PersonPage> {
             person.blocked ? Texts.unblock : Texts.block,
             small: true,
             kind: EdrakPillKind.secondary,
-            onTap: _busy ? null : () => _block(person),
+            waiting: _busy == Texts.block,
+            onTap: _busy != null ? null : () => _block(person),
           ),
           EdrakPillButton(
             Texts.report(person.name),
@@ -132,8 +143,9 @@ class _PersonPageState extends ConsumerState<PersonPage> {
           )
         else ...[
           _Actions(
-            onMessage: _busy ? null : () => _go(person, forCall: false),
-            onCall: _busy || person.blocked
+            busy: _busy,
+            onMessage: _busy != null ? null : () => _go(person, forCall: false),
+            onCall: _busy != null || person.blocked
                 ? null
                 : () => _go(person, forCall: true),
           ),
@@ -178,14 +190,16 @@ class _PersonPageState extends ConsumerState<PersonPage> {
         EdrakPillButton(
           Texts.save,
           small: true,
-          onTap: isNew && !_busy ? () => _save(person) : null,
+          waiting: _busy == Texts.save,
+          onTap: isNew && _busy == null ? () => _save(person) : null,
         )
       else
         EdrakPillButton(
           Texts.removeContact,
           small: true,
           kind: EdrakPillKind.secondary,
-          onTap: _busy ? null : () => _remove(person),
+          waiting: _busy == Texts.removeContact,
+          onTap: _busy != null ? null : () => _remove(person),
         ),
     ];
   }
@@ -239,8 +253,13 @@ class _Who extends StatelessWidget {
 }
 
 class _Actions extends StatelessWidget {
-  const _Actions({required this.onMessage, required this.onCall});
+  const _Actions({
+    required this.busy,
+    required this.onMessage,
+    required this.onCall,
+  });
 
+  final String? busy;
   final VoidCallback? onMessage;
   final VoidCallback? onCall;
 
@@ -252,6 +271,7 @@ class _Actions extends StatelessWidget {
         small: true,
         icon: EdrakIcons.chat,
         kind: EdrakPillKind.secondary,
+        waiting: busy == Texts.message,
         onTap: onMessage,
       ),
       EdrakPillButton(
@@ -259,6 +279,7 @@ class _Actions extends StatelessWidget {
         small: true,
         icon: EdrakIcons.phone,
         kind: EdrakPillKind.secondary,
+        waiting: busy == Texts.call,
         onTap: onCall,
       ),
     ];

@@ -35,7 +35,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   final _bank = TextEditingController();
   late final OnPhone _phone = ref.read(onPhoneProvider);
   String _savedBank = '';
-  bool _busy = false;
+
+  /// What of this page is being asked.
+  String? _busy;
   String? _note;
 
   @override
@@ -61,10 +63,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     });
   }
 
-  Future<void> _ask(Future<void> Function() request) async {
-    if (_busy) return;
+  Future<void> _ask(String what, Future<void> Function() request) async {
+    if (_busy != null) return;
     setState(() {
-      _busy = true;
+      _busy = what;
       _note = null;
     });
     try {
@@ -73,18 +75,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       if (error is! OfflineException && error is! BackendException) rethrow;
       if (mounted) setState(() => _note = problemText(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
-  Future<void> _saveName() => _ask(() async {
+  Future<void> _saveName() => _ask(Texts.yourName, () async {
     FocusScope.of(context).unfocus();
     await ref.read(storeProvider.notifier).changeName(_name.text.trim());
     if (mounted) _name.text = _name.text.trim();
   });
 
   /// An empty field takes the number away.
-  Future<void> _saveBank() => _ask(() async {
+  Future<void> _saveBank() => _ask(Texts.bankNumber, () async {
     FocusScope.of(context).unfocus();
     final number = _bank.text.trim();
     await _phone.write(bankNumberKey, number.isEmpty ? null : number);
@@ -126,7 +128,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       yes: Texts.signOut,
     );
     if (!sure || !mounted) return;
-    await _ask(() async {
+    await _ask(Texts.signOut, () async {
       try {
         await ref.read(backendProvider).signOut();
       } on OfflineException {
@@ -151,7 +153,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       yes: Texts.delete,
     );
     if (!sure || !mounted) return;
-    await _ask(() async {
+    await _ask(Texts.deleteAccount, () async {
       await ref.read(backendProvider).deleteAccount();
       if (mounted) await _forget(Routes.signedOut(SignedOutWhy.deleted));
     });
@@ -178,9 +180,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           note: Texts.nameSeen,
           maxLength: 80,
           onChanged: () => setState(() => _note = null),
-          onSave: name.isNotEmpty && name != me?.displayName && !_busy
-              ? _saveName
-              : null,
+          waiting: _busy == Texts.yourName,
+          onSave: name.isNotEmpty && name != me?.displayName ? _saveName : null,
         ),
         const SizedBox(height: EdrakSpace.s20),
         _Field(
@@ -190,7 +191,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           keyboard: TextInputType.phone,
           maxLength: 24,
           onChanged: () => setState(() => _note = null),
-          onSave: _bank.text.trim() != _savedBank && !_busy ? _saveBank : null,
+          waiting: _busy == Texts.bankNumber,
+          onSave: _bank.text.trim() != _savedBank ? _saveBank : null,
         ),
         const SizedBox(height: EdrakSpace.s16),
         MenuRow(
@@ -203,12 +205,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         MenuRow(
           Texts.signOut,
           opensPage: false,
-          onTap: _busy ? null : _signOut,
+          waiting: _busy == Texts.signOut,
+          onTap: _busy != null ? null : _signOut,
         ),
         MenuRow(
           Texts.deleteAccount,
           opensPage: false,
-          onTap: _busy ? null : _delete,
+          waiting: _busy == Texts.deleteAccount,
+          onTap: _busy != null ? null : _delete,
         ),
       ],
     );
@@ -224,10 +228,12 @@ class _Field extends StatelessWidget {
     required this.maxLength,
     required this.onChanged,
     required this.onSave,
+    required this.waiting,
     this.keyboard,
   });
 
   final String label;
+  final bool waiting;
   final TextEditingController controller;
   final String note;
   final int maxLength;
@@ -260,7 +266,12 @@ class _Field extends StatelessWidget {
       Text(note, style: EdrakType.note400.copyWith(color: EdrakColours.ink3)),
       if (onSave != null) ...[
         const SizedBox(height: EdrakSpace.s12),
-        EdrakPillButton(Texts.save, small: true, onTap: onSave),
+        EdrakPillButton(
+          Texts.save,
+          small: true,
+          waiting: waiting,
+          onTap: onSave,
+        ),
       ],
     ],
   );

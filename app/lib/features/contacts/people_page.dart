@@ -15,6 +15,7 @@ import 'package:edrak/design/widgets/snackbar.dart';
 import 'package:edrak/features/contacts/person_row.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/shell/edges.dart';
+import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/features/shell/form_page.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -69,7 +70,9 @@ class PeoplePage extends ConsumerStatefulWidget {
 
 class _PeoplePageState extends ConsumerState<PeoplePage> {
   final _search = TextEditingController();
-  bool _busy = false;
+
+  /// Whose chat is being opened.
+  Contact? _going;
   String? _problem;
 
   @override
@@ -79,14 +82,14 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
   }
 
   Future<void> _go(Contact person) async {
-    if (_busy) return;
-    _busy = true;
+    if (_going != null) return;
+    setState(() => _going = person);
     try {
       await goToPerson(context, ref, person, forCall: widget.forCall);
     } on Exception catch (error) {
       if (mounted) setState(() => _problem = problemText(error));
     } finally {
-      _busy = false;
+      if (mounted) setState(() => _going = null);
     }
   }
 
@@ -149,7 +152,9 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                     ),
                   ),
                 ),
-                if (people.isEmpty && data.loaded)
+                if (people.isEmpty && !data.loaded)
+                  const SliverToBoxAdapter(child: LoadingList())
+                else if (people.isEmpty)
                   SliverToBoxAdapter(
                     child: EdrakEmptyState(
                       all ? Texts.noContacts : Texts.nothingFound,
@@ -171,6 +176,9 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                             ? Texts.youBlocked(person.name)
                             : null,
                         onTap: () => _go(person),
+                        end: person.accountId == _going?.accountId
+                            ? const RowWaits()
+                            : null,
                       );
                     },
                   ),
