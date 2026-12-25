@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -175,6 +176,85 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     backend.wake();
     expect(server.sockets.last.types, ['hello', 'ping']);
+  });
+
+  testWidgets('gives the connection up while nobody looks at the app', (
+    tester,
+  ) async {
+    final socket = await connected(tester);
+    backend.rest();
+    expect(socket.closedByPhone, isTrue);
+    // Neither the time nor a request brings it back.
+    await tester.pump(const Duration(minutes: 5));
+    await done(tester, backend.contacts());
+    await settle(tester);
+    expect(server.sockets.length, 1);
+    expect(online, [true], reason: 'nobody reads "No connection" for nothing');
+
+    // The access token is too old by now.
+    server.access = 'something newer';
+    backend.wake();
+    await settle(tester);
+    expect(server.sockets.length, 3);
+    expect(online, [true, false, true], reason: 'the store loads again');
+  });
+
+  testWidgets('says that there is no connection when it cannot come back', (
+    tester,
+  ) async {
+    await connected(tester);
+    backend.rest();
+    server.silent = true;
+    backend.wake();
+    await tester.pump(ServerBackend.comeBack - const Duration(seconds: 1));
+    expect(online, [true]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(online, [true, false]);
+  });
+
+  testWidgets('waits for the answer to the last message, and takes no others', (
+    tester,
+  ) async {
+    final socket = await connected(tester);
+    server.silent = true;
+    const last = SendMessage(
+      clientId: 'c1',
+      conversationId: 'chat',
+      text: 'on my way',
+    );
+    expect(backend.send(last), isTrue);
+    backend.rest();
+    expect(socket.closedByPhone, isFalse);
+    socket.say({
+      'type': 'item',
+      'item_id': 'i1',
+      'kind': 'contact.gone',
+      'account_id': 'a1',
+    });
+    await settle(tester);
+    expect(messages.whereType<ServerItem>(), isEmpty);
+    socket.say({
+      'type': 'accepted',
+      'client_id': 'c1',
+      'event_id': 'e1',
+      'seq': 1,
+      'at': 1.0,
+    });
+    await settle(tester);
+    expect(messages.last, isA<Accepted>());
+    expect(socket.closedByPhone, isTrue);
+  });
+
+  testWidgets('does not wait for an answer for ever', (tester) async {
+    final socket = await connected(tester);
+    server.silent = true;
+    backend
+      ..send(
+        const SendMessage(clientId: 'c1', conversationId: 'chat', text: 'hi'),
+      )
+      ..rest();
+    await tester.pump(ServerBackend.lastAnswers);
+    expect(socket.closedByPhone, isTrue);
   });
 
   testWidgets('a token that is too old is renewed at once', (tester) async {

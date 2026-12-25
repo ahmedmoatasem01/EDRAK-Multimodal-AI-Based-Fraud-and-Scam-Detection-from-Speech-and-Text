@@ -173,6 +173,13 @@ Without these files everything builds and runs; only push and Google sign-in are
 | `key.properties` | `app/android/` | Passwords and places of the shared debug key and the release key |
 | `google-services.json` | `app/android/app/` | The team's Firebase project |
 
+The server needs two more to send pushes. They lie outside the repository, and `.env` says where (`.env.example`):
+
+| File | What it is |
+|---|---|
+| The service account of the same Firebase project (JSON) | Pushes to Android phones |
+| The push key of the Apple account (`.p8`), with its id and the id of the team | Pushes to iPhones. A build that Xcode puts on a phone also needs `EDRAK_APNS_URL=https://api.sandbox.push.apple.com` |
+
 The team passes them on privately, never through git or a chat group. Git ignores them. After copying `key.properties`, correct the two
 `storeFile` lines to where the keys are on your computer. CI holds the keys as the secrets
 `ANDROID_DEBUG_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_BASE64` and `ANDROID_KEY_PROPERTIES`; no workflow uses them yet. Losing the release key means the app can

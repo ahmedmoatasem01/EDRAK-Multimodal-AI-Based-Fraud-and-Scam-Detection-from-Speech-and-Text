@@ -15,7 +15,7 @@ import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/platform/note_microphone.dart';
 import 'package:edrak/platform/note_speaker.dart';
 import 'package:edrak/platform/phone_access.dart';
-import 'package:edrak/platform/push_taps.dart';
+import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +53,7 @@ class OpenApp {
     Future<String?> Function()? google,
     PhoneAccess? access,
     bool pilot = false,
-    PushTaps? pushes,
+    Pushes? pushes,
   }) async {
     tester.view
       ..physicalSize = size
@@ -69,7 +69,7 @@ class OpenApp {
             phone ?? MemoryPhone({'permissions_seen': '1'}),
           ),
           pilotProvider.overrideWithValue(pilot),
-          if (pushes != null) pushTapsProvider.overrideWithValue(pushes),
+          if (pushes != null) pushesProvider.overrideWithValue(pushes),
           versionProvider.overrideWith((_) => '0.1.0'),
           phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),

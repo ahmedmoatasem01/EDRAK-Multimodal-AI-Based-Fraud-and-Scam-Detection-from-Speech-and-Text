@@ -215,6 +215,7 @@ abstract final class Texts {
   static const reportIt = 'Report';
   static const thanksSaved = 'Thanks. Saved.';
   static const pushCall = 'EDRAK call';
+  static const pushChannel = 'Messages';
   static const letRing = 'Let EDRAK ring';
   static const notificationsWhy = 'Notifications, so calls can ring';
   static const microphoneWhy = 'Microphone, for calls and voice notes';

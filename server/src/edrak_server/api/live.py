@@ -128,6 +128,7 @@ class _Talk:
         jobs: list[asyncio.Task] = []
         try:
             await here.enter(connection)
+            self._tools.pushes.is_back(who.account_id)
             parts = (self._read(connection), self._write(connection), self._deliver(connection))
             jobs = [asyncio.create_task(part) for part in parts]
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
@@ -266,8 +267,7 @@ class _Talk:
                 "at": answer.at.timestamp(),
             }
         )
-        if answer.to is not None:
-            self._tools.live.news_for(answer.to)
+        self._tools.announce(answer, body.conversation_id)
 
     async def _saved(self, connection: Connection, message: dict) -> None:
         try:

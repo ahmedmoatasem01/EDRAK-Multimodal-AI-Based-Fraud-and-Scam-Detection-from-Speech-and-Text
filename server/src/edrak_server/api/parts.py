@@ -18,11 +18,14 @@ from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
 from edrak_server.services.google import Google
 from edrak_server.services.live import Live
-from edrak_server.services.messages import Messages
+from edrak_server.services.messages import Accepted, Messages
 from edrak_server.services.names import plain_name
 from edrak_server.services.notes import Notes
 from edrak_server.services.people import People
 from edrak_server.services.profiles import Profiles
+from edrak_server.services.push import Pushes, Sender
+from edrak_server.services.push_apns import Apple
+from edrak_server.services.push_fcm import Firebase
 from edrak_server.services.queue import Queue
 from edrak_server.services.ticks import Ticks
 from edrak_server.services.tokens import Tokens, Who
@@ -47,9 +50,25 @@ class Services:
         # The engine comes with phase 6.
         self.messages = Messages(self.sessions, self.queue, checked=False)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
+        self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
+
+    def announce(self, sent: Accepted, conversation_id: uuid.UUID) -> None:
+        """A message is stored. Whoever gets it hears of it, one way or the other."""
+        if sent.to is not None:
+            self.live.news_for(sent.to)
+            self.pushes.message_for(sent.to, conversation_id, sent.event_id)
+
+
+def _senders(settings: Settings) -> dict[str, Sender]:
+    senders: dict[str, Sender] = {}
+    if settings.firebase_file:
+        senders["android"] = Firebase(settings.firebase_file)
+    if settings.apns_key_file:
+        senders["ios"] = Apple(settings)
+    return senders
 
 
 def _services(request: Request) -> Services:

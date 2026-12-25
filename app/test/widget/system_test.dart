@@ -10,7 +10,7 @@ import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/system/system_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
-import 'package:edrak/platform/push_taps.dart';
+import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,14 +20,14 @@ import '../still_store.dart';
 import 'chat_test.dart' show idOf, openChat;
 import 'open_app.dart';
 
-class _Pushes implements PushTaps {
-  _Pushes([this.start]);
+class _Pushes extends NoPushes {
+  _Pushes([this.opened]);
 
-  final String? start;
+  final String? opened;
   final taps = StreamController<String>.broadcast();
 
   @override
-  Future<String?> first() async => start;
+  Future<String?> first() async => opened;
 
   @override
   Stream<String> get later => taps.stream;

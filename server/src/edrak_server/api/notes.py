@@ -48,8 +48,7 @@ async def send(request: Request, me: Member, tools: Tools) -> dict:
     if answer.to is None:
         # It was sent before, or nobody gets it.
         await tools.notes.remove([stored.file_ref])
-    else:
-        tools.live.news_for(answer.to)
+    tools.announce(answer, note.conversation_id)
     return {"event_id": answer.event_id, "seq": answer.seq, "note_id": answer.note_id}
 
 

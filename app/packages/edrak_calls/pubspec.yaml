@@ -1,0 +1,18 @@
+name: edrak_calls
+description: "The native parts of EDRAK that no package has. Pushes on the iPhone now; ringing and call audio follow."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.4
+  flutter: 3.50.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: EdrakCallsPlugin

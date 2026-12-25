@@ -3,6 +3,7 @@
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
+from pathlib import Path
 from typing import Literal, get_args
 
 Environment = Literal["dev", "pilot"]
@@ -64,6 +65,19 @@ class Settings:
     # The id of the web client in the team's Google project. Without it nobody can sign in with Google.
     google_client_id: str = ""
 
+    # Pushes. Each part is off without its key file. The files are secrets and never lie in the repository.
+    # The service account of the team's Firebase project, for Android.
+    firebase_file: str = ""
+    # The push key of the team's Apple account, for the iPhone, with its id and the id of the team.
+    apns_key_file: str = ""
+    apns_key_id: str = ""
+    apns_team_id: str = ""
+    # An app that Xcode puts on a phone needs https://api.sandbox.push.apple.com
+    apns_url: str = "https://api.push.apple.com"
+    app_id: str = "com.edrakteam.edrak"
+    # A connected phone gets this much time to say that it saved a message.
+    push_after_s: int = 10
+
     # The emails with the sign-in code. On a laptop Mailpit catches them: http://localhost:8025
     mail_host: str = "127.0.0.1"
     mail_port: int = 1025
@@ -90,6 +104,11 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         else:
             values[one.name] = text
     settings = Settings(**values)
+    for name in ("firebase_file", "apns_key_file"):
+        if (path := getattr(settings, name)) and not Path(path).is_file():
+            raise SettingsError(f"EDRAK_{name.upper()} names a file that is not there")
+    if settings.apns_key_file and not (settings.apns_key_id and settings.apns_team_id):
+        raise SettingsError("EDRAK_APNS_KEY_FILE needs EDRAK_APNS_KEY_ID and EDRAK_APNS_TEAM_ID")
     if settings.environment != "dev":
         missing = [f"EDRAK_{one.name.upper()}" for one in fields(Settings) if not one.repr and one.name not in values]
         if missing:

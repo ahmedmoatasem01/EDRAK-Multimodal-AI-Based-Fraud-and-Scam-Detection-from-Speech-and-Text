@@ -34,7 +34,10 @@ final backendProvider = Provider<Backend>((ref) {
       phone: ref.watch(onPhoneProvider),
       version: () async => (await PackageInfo.fromPlatform()).version,
     );
-    final life = AppLifecycleListener(onResume: backend.wake);
+    final life = AppLifecycleListener(
+      onResume: backend.wake,
+      onPause: backend.rest,
+    );
     ref
       ..onDispose(life.dispose)
       ..onDispose(() => unawaited(backend.close()));

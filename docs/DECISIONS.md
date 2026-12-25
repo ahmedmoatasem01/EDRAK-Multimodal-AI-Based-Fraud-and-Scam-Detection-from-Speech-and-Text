@@ -242,3 +242,12 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 5.6 | A note that cannot be played says "Something went wrong. Try again." when it is not the connection | "No connection" would be wrong. The text is an approved one |
 | 2026-12-25 | 5.6 | With the fake back end, notes stay silent and nothing is recorded | The dev build must work without the microphone. The real sound is tried with the real server |
 | 2026-12-25 | 5.6 | `audio_session` 0.2.4 is now named in `pubspec.yaml` | The app sets it to speech. The package was here already, through `just_audio` |
+| 2026-12-25 | 5.7 | The app gives up its connection when it leaves the screen, after the answers to what it just sent (at most 10 seconds) | The server sends a push only to a phone that is not connected. An app in the background would take the message and nobody would hear of it. **Phase 7 must keep the connection during a call** |
+| 2026-12-25 | 5.7 | After coming back, "No connection" shows only when 3 seconds were not enough | Otherwise it would flash, and be read aloud, at every return |
+| 2026-12-25 | 5.7 | A connected phone that does not confirm a message within 10 seconds gets a push too | Its connection is probably dead, for example after it lost its network |
+| 2026-12-25 | 5.7 | Several messages of one chat within 10 seconds are one push, and one line on the phone for each chat | One sound is enough, and the line is the same anyway |
+| 2026-12-25 | 5.7 | Android phones register with Google's installation id, not with the older token | Both Firebase packages of Appendix D call the token outdated. The field `push_token` holds the id |
+| 2026-12-25 | 5.7 | Google and Apple hear of a phone only after the sign-in. Signing out ends it; without a connection the next start of the app tries again | A phone where nobody is signed in must not get pushes |
+| 2026-12-25 | 5.7 | The Firebase packages are still linked into the iPhone app, but never started there | A Flutter package cannot be left out for one platform. Its automatic parts are turned off in `Info.plist` |
+| 2026-12-25 | 5.7 | Pushes wait in the memory of the server only. A push that fails three times is given up | The message itself is safe in the queue |
+| 2026-12-25 | 5.7 | New text for approval at 5.10: "Messages", the name of this kind of notification in the settings of an Android phone | Android asks for a name |
