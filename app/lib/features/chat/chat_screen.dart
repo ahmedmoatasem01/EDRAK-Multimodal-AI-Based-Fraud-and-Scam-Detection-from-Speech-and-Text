@@ -21,6 +21,7 @@ import 'package:edrak/design/widgets/pills.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/design/widgets/snackbar.dart';
 import 'package:edrak/design/widgets/typing_dots.dart';
+import 'package:edrak/features/call/call_bar.dart';
 import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_header.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
@@ -227,16 +228,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         top: 0,
         left: 0,
         right: 0,
-        child: ChatHeader(
-          person: person,
-          chat: chat,
-          onBack: () =>
-              context.canPop() ? context.pop() : context.go(Routes.chats),
-          onPerson: _later,
-          onCall: gone || (person?.blocked ?? false)
-              ? null
-              : () => context.push(Routes.call),
-          onMore: _later,
+        child: Column(
+          children: [
+            ChatHeader(
+              person: person,
+              chat: chat,
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go(Routes.chats),
+              onPerson: _later,
+              onCall: gone || (person?.blocked ?? false)
+                  ? null
+                  : () => _store.startCall(_id),
+              onMore: _later,
+            ),
+            const CallBar(margin: EdgeInsets.fromLTRB(12, 8, 12, 0)),
+          ],
         ),
       ),
     ],
@@ -273,7 +279,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
         12,
-        ChatHeader.heightOf(context) + 8,
+        ChatHeader.heightOf(context) + 8 + (CallBar.shows(ref) ? 56 : 0),
         12,
         10,
       ),
@@ -344,7 +350,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               maxLength: SendMessage.maxLength,
               holdToSend: _text.marks.isNotEmpty,
               onSend: _send,
-              onRecord: () => context.push(Routes.record),
+              // A call uses the microphone already (rule R4).
+              onRecord: CallBar.shows(ref)
+                  ? null
+                  : () => context.push(Routes.record),
             ),
     );
   }

@@ -28,6 +28,14 @@ abstract final class Texts {
   static const typing = 'typing';
   static const looksLikeCode = 'Looks like a code. Hold to send.';
   static const protected = 'Protected';
+  static const calling = 'Calling';
+  static const ringing = 'Ringing';
+  static const connecting = 'Connecting';
+  static const busy = 'Busy';
+  static const noAnswer = 'No answer';
+  static const declined = 'Declined';
+  static const callEnded = 'Call ended';
+  static const backToCall = 'Back to the call';
   static const flagged = 'Flagged';
   static const all = 'All';
   static const unread = 'Unread';
@@ -87,6 +95,7 @@ abstract final class Texts {
   static const newChat = 'New chat';
   static const newCall = 'New call';
   static const newAlert = 'Shield, new alert';
+  static const backToChat = 'Back to chat';
   static const speaker = 'Speaker';
   static const mute = 'Mute';
   static const endCall = 'End call';

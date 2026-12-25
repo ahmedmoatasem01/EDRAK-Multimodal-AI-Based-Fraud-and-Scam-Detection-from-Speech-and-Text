@@ -1,3 +1,4 @@
+import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/parts.dart';
 import 'package:edrak/data/models/rest.dart';
@@ -171,6 +172,7 @@ class StoreData {
     this.gone = const {},
     this.chats = const {},
     this.calls = const [],
+    this.call,
     this.alerts = const [],
     this.parts = const Parts(),
     this.signedOut,
@@ -192,6 +194,9 @@ class StoreData {
 
   /// Newest first.
   final List<CallItem> calls;
+
+  /// The one that runs now, and for a moment after its end.
+  final CurrentCall? call;
   final List<Alert> alerts;
 
   /// What the server last said. Without a connection nothing is checked: use [checking].
@@ -215,6 +220,7 @@ class StoreData {
     Set<String>? gone,
     Map<String, Chat>? chats,
     List<CallItem>? calls,
+    CurrentCall? Function()? call,
     List<Alert>? alerts,
     Parts? parts,
     SignedOutWhy? signedOut,
@@ -226,6 +232,7 @@ class StoreData {
     gone: gone ?? this.gone,
     chats: chats ?? this.chats,
     calls: calls ?? this.calls,
+    call: call == null ? this.call : call(),
     alerts: alerts ?? this.alerts,
     parts: parts ?? this.parts,
     signedOut: signedOut ?? this.signedOut,

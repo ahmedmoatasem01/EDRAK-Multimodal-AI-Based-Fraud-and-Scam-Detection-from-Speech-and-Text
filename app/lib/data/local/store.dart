@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
@@ -28,6 +29,9 @@ class Store extends Notifier<StoreData> {
   /// Without an answer for this long, my message says "Not sent".
   static const sendWait = Duration(seconds: 30);
 
+  /// "Call ended" stays on the page for this long.
+  static const callEndTime = Duration(seconds: 2);
+
   /// "typing" ends by itself when the end gets lost.
   static const typingWait = Duration(seconds: 6);
 
@@ -39,12 +43,21 @@ class Store extends Notifier<StoreData> {
   final _feedback = <String, SendFeedback>{};
   final _timers = <String, Timer>{};
 
+  /// Calls that ended here. The server may still say something older about them.
+  final _endedCalls = <String>{};
+
+  /// The server does not know yet that these ended.
+  final _callsToEnd = <String>{};
+  int _callNumber = 0;
+
   @override
   StoreData build() {
     final backend = _backend = ref.watch(backendProvider);
     _known.clear();
     _readSent.clear();
     _feedback.clear();
+    _callsToEnd.clear();
+    _endedCalls.clear();
     void online() => _onOnline(backend.online.value);
     final messages = backend.messages.listen(_onMessage);
     backend.online.addListener(online);
@@ -155,6 +168,121 @@ class Store extends Notifier<StoreData> {
     );
   }
 
+  /// Does nothing while another call runs.
+  Future<void> startCall(String conversationId) async {
+    if (state.call != null && !state.call!.over) return;
+    final backend = _backend;
+    final call = CurrentCall(
+      number: ++_callNumber,
+      conversationId: conversationId,
+      incoming: false,
+    );
+    _stop('call end');
+    state = state.copyWith(call: () => call);
+    CurrentCall? mine() {
+      if (!ref.mounted || !identical(backend, _backend)) return null;
+      final now = state.call;
+      return now?.number == call.number ? now : null;
+    }
+
+    try {
+      final started = await backend.startCall(
+        // The notice before the ringing comes with 2.17.
+        NewCall(
+          clientId: _uuid.v4(),
+          conversationId: conversationId,
+          noticeOk: true,
+        ),
+      );
+      if (!ref.mounted || !identical(backend, _backend)) return;
+      final now = mine();
+      if (now == null || now.over) {
+        // It was ended here before the server gave it a name.
+        _endedCalls.add(started.callId);
+        await _tellEnd(started.callId, ringing: true, incoming: false);
+      } else if (now.callId == null) {
+        state = state.copyWith(
+          call: () =>
+              now.copyWith(callId: started.callId, state: started.state),
+        );
+        if (started.state == CallState.ended) _callOver();
+      }
+    } on OfflineException {
+      if (mine() case final now? when !now.over) {
+        _callOver(now.copyWith(offline: true));
+      }
+    } on BackendException {
+      if (mine() case final now? when !now.over) _callOver(now);
+    }
+  }
+
+  void endCall() {
+    final call = state.call;
+    if (call == null || call.over) return;
+    if (call.callId case final id?) {
+      _endedCalls.add(id);
+      unawaited(
+        _tellEnd(
+          id,
+          ringing: call.state == CallState.ringing,
+          incoming: call.incoming,
+        ),
+      );
+    }
+    _callOver(call.copyWith(endReason: EndReason.hungUp));
+  }
+
+  /// The sound follows with the calls of phase 3.
+  void switchSpeaker() =>
+      _changeCall((call) => call.copyWith(speaker: !call.speaker));
+
+  void switchMute() => _changeCall((call) => call.copyWith(muted: !call.muted));
+
+  void _changeCall(CurrentCall Function(CurrentCall call) change) {
+    final call = state.call;
+    if (call != null) state = state.copyWith(call: () => change(call));
+  }
+
+  /// Shows the end for a moment, then there is no call.
+  void _callOver([CurrentCall? last]) {
+    final call = (last ?? state.call!).copyWith(
+      state: CallState.ended,
+      checked: false,
+    );
+    state = state.copyWith(call: () => call);
+    _start('call end', callEndTime, () {
+      if (state.call?.number == call.number) {
+        state = state.copyWith(call: () => null);
+      }
+    });
+  }
+
+  /// The other person must not wait in a call that ended here, so this is asked again after a break.
+  Future<void> _tellEnd(
+    String callId, {
+    required bool ringing,
+    required bool incoming,
+  }) async {
+    final backend = _backend;
+    try {
+      if (ringing) {
+        try {
+          await (incoming
+              ? backend.declineCall(callId)
+              : backend.cancelCall(callId));
+          return;
+        } on BackendException {
+          // Somebody picked up at the same moment.
+        }
+      }
+      await backend.endCall(callId);
+    } on BackendException {
+      // It is over already.
+    } on OfflineException {
+      if (ref.mounted && identical(backend, _backend)) _callsToEnd.add(callId);
+    }
+  }
+
   void seeAlerts() {
     if (state.alerts.every((alert) => alert.seen)) return;
     state = state.copyWith(
@@ -201,6 +329,23 @@ class Store extends Notifier<StoreData> {
       if (_readSent.containsKey(chat.id)) _sendRead(chat.id, chat.seenUpTo);
     }
     _feedback.values.forEach(_backend.send);
+    final toEnd = [..._callsToEnd];
+    _callsToEnd.clear();
+    for (final id in toEnd) {
+      unawaited(_tellEnd(id, ringing: false, incoming: false));
+    }
+    // It may have ended during the break.
+    if (state.call case CurrentCall(:final callId?, over: false)) {
+      unawaited(
+        _ask(() => _backend.callInfo(callId), (info) {
+          final call = state.call;
+          if (info.state != CallState.ended || call?.callId != callId) return;
+          if (!call!.over) {
+            _callOver(call.copyWith(endReason: info.endReason));
+          }
+        }),
+      );
+    }
   }
 
   void _onMessage(ServerMessage message) {
@@ -235,7 +380,9 @@ class Store extends Notifier<StoreData> {
         state = state.copyWith(parts: parts);
       case SignedOut(:final why):
         state = state.copyWith(signedOut: why);
-      case Ready() || CallUpdate() || Pong() || ServerError():
+      case CallUpdate():
+        _onCallUpdate(message);
+      case Ready() || Pong() || ServerError():
         break;
     }
   }
@@ -342,6 +489,62 @@ class Store extends Notifier<StoreData> {
       a.level == b.level &&
       a.reason?.template == b.reason?.template &&
       a.reason?.facts['object_type'] == b.reason?.facts['object_type'];
+
+  void _onCallUpdate(CallUpdate update) {
+    if (_endedCalls.contains(update.callId)) return;
+    var call = state.call;
+    final mine =
+        call != null &&
+        !call.over &&
+        (call.callId == update.callId ||
+            // The first news about a call that I just started can be faster than the answer.
+            call.callId == null &&
+                call.conversationId == update.conversationId);
+    if (!mine) {
+      if (update.state == CallState.ended || call != null && !call.over) return;
+      _stop('call end');
+      call = CurrentCall(
+        number: ++_callNumber,
+        conversationId: update.conversationId,
+        incoming: true,
+      );
+      final chat = state.chats[update.conversationId];
+      if (chat == null || state.personOf(chat) == null) unawaited(_load());
+    }
+    final before = call.callId == null ? null : call.state;
+    final now = call.copyWith(
+      callId: update.callId,
+      state: update.state,
+      checked: update.checked,
+      connectedAt:
+          update.state == CallState.connected && call.connectedAt == null
+          ? ref.read(clockProvider)()
+          : null,
+      endReason: update.endReason,
+    );
+    if (update.state == CallState.ended) {
+      _endedCalls.add(update.callId);
+      _callOver(now);
+      return;
+    }
+    state = state.copyWith(call: () => now);
+    if (update.state == CallState.connecting &&
+        before != CallState.connecting) {
+      unawaited(_join(update.callId));
+    }
+  }
+
+  Future<void> _join(String callId) async {
+    final backend = _backend;
+    try {
+      // The way into the audio is used from task 3.4 on.
+      await backend.joinCall(callId);
+    } on Exception catch (error) {
+      if (error is! OfflineException && error is! BackendException) rethrow;
+      if (!ref.mounted || !identical(backend, _backend)) return;
+      if (state.call?.callId == callId) endCall();
+    }
+  }
 
   // --- Requests ---
 

@@ -9,6 +9,7 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/avatar.dart';
 import 'package:edrak/design/widgets/press.dart';
+import 'package:edrak/features/call/call_bar.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/router.dart';
@@ -53,6 +54,9 @@ class ShellPage extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+        const SliverToBoxAdapter(
+          child: CallBar(margin: EdgeInsets.fromLTRB(20, 16, 20, 0)),
         ),
         ...slivers,
         SliverToBoxAdapter(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/repositories/backend.dart';
 
@@ -38,6 +39,9 @@ class NotePlayer extends Notifier<NotePlay> {
   NotePlay build() {
     ref
       ..watch(backendProvider)
+      ..listen(storeProvider.select((data) => data.call?.number), (_, call) {
+        if (call != null) stop();
+      })
       ..onDispose(() => _timer?.cancel());
     return const NotePlay();
   }

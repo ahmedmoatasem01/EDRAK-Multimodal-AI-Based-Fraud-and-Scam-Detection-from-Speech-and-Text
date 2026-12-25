@@ -1,5 +1,7 @@
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/design/widgets/footer.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
@@ -130,6 +132,25 @@ final screenStates = <ScreenState>[
       ),
       const ChatScreen('chat-bank'),
     ),
+  ),
+  ScreenState(
+    'screen_call',
+    (_) => withData(callOfThePicture(), const CallScreen()),
+    approved: '04_call',
+  ),
+  ScreenState(
+    'screen_call_not_checked',
+    (_) => withData(
+      callOfThePicture(
+        calls: PartState.basic,
+        change: (call) => call.copyWith(muted: true),
+      ),
+      const CallScreen(),
+    ),
+  ),
+  ScreenState(
+    'screen_call_behind_chat',
+    (_) => withData(callOfThePicture(), const ChatScreen('chat-bank')),
   ),
   ScreenState(
     'screen_calls',

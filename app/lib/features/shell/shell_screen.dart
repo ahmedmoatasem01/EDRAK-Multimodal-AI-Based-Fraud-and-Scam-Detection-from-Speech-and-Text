@@ -18,7 +18,12 @@ class ShellScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(scriptedPersonProvider);
+    ref
+      ..watch(scriptedPersonProvider)
+      // Every call opens its page by itself, also over a chat. Leaving that page does not open it again.
+      ..listen(storeProvider.select((data) => data.call?.number), (_, number) {
+        if (number != null) context.push(Routes.call);
+      });
     final tab = EdrakTab.values[pages.currentIndex];
     return PopScope(
       // Back goes to Chats first, and only from there out of the app.

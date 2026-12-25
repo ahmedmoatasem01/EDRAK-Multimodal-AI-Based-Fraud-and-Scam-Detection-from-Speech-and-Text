@@ -36,7 +36,7 @@ Future<OpenApp> openChat(
   );
   final id = idOf(script);
   await app.until(() => app.data.chats[id]?.lines.isNotEmpty ?? false);
-  GoRouter.of(tester.element(find.byType(ChatsPage)))
+  GoRouter.of(tester.element(find.byType(ChatsPage, skipOffstage: false)))
       .push('/chat/$id')
       .ignore();
   await app.wait();
@@ -73,7 +73,7 @@ void main() {
         text: text,
       );
       await app.toTheEnd();
-      for (final label in [Texts.call, Texts.more, Texts.recordVoiceNote]) {
+      for (final label in [Texts.more, Texts.recordVoiceNote]) {
         await app.tap(find.bySemanticsLabel(label));
         expect(find.byType(LaterScreen), findsOneWidget, reason: label);
         await app.tap(find.text('Back'));

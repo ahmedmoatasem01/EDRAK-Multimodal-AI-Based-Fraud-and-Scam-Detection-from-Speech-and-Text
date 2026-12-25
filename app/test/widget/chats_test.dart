@@ -139,6 +139,7 @@ void main() {
     testWidgets('plays "${script.label}" to its end', (tester) async {
       final app = await OpenApp.start(tester, script: script);
       await app.toTheEnd();
+      await app.callIsOver();
       await app.wait();
       if (script == Script.empty) {
         expect(find.text(Texts.noChats), findsOneWidget);
