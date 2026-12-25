@@ -145,13 +145,23 @@ phones, on each of them, during one call:
 6. Switch the Wi-Fi off, and on again. The page may show "Reconnecting", and the voices come back.
 7. Lock the phone, wait a minute, unlock it. The voices never stop.
 
-### Voice notes with typed words
+### Voice notes and calls with typed words
 
-There is no speech model yet, so a voice note shows "Not checked". This program takes the place of the listener: it asks for the words of each
-voice note that is sent, and the server checks those words. Start it from the main folder, next to the server:
+There is no speech model yet, so voice notes and calls show "Not checked". This program is the listener, with you in the place of the speech
+model. It asks for the words of each voice note. In a call it gives each person a number, and `1 send me the code` is what number 1 says. Start
+it from the main folder, next to the server:
 
 ```powershell
 uv run python tools/say.py
+```
+
+The listener by itself is `uv run python -m edrak_listener.main`, with `EDRAK_LISTENER_KEY` and `EDRAK_LISTENER_URL`. Without a real speech model
+it says so and gets nothing to hear.
+
+This tries the server, LiveKit and the listener together, with two people without an app. It needs port 8000 and two invites:
+
+```powershell
+uv run python tools/listener_test.py FIRST SECOND
 ```
 
 ### With the PostgreSQL 18 that is already installed

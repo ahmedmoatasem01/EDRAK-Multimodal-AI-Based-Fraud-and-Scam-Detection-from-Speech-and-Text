@@ -81,7 +81,7 @@ class NoteRecogniser(Protocol):
 
 
 class LiveStream(Protocol):
-    """One speaker of one call."""
+    """One speaker of one call. The times of the words count from the first sound of this stream."""
 
     def feed(self, pcm: bytes) -> list[LiveSegment]: ...
 

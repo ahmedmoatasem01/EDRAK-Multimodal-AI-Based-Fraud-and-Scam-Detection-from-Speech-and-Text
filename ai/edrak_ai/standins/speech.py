@@ -11,10 +11,18 @@ SECONDS_PER_WORD = 0.4
 NAME = "typed-words"
 
 
-def transcript_of(text: str) -> Transcript:
+def transcript_of(text: str, end_s: float = 0) -> Transcript:
+    """[end_s]: when the last word was said, if there was time for so many words."""
+    typed = text.split()
+    begin = max(0.0, end_s - len(typed) * SECONDS_PER_WORD)
     words = tuple(
-        Word(w=w, start_s=round(i * SECONDS_PER_WORD, 3), end_s=round((i + 1) * SECONDS_PER_WORD, 3), conf=1.0)
-        for i, w in enumerate(text.split())
+        Word(
+            w=w,
+            start_s=round(begin + i * SECONDS_PER_WORD, 3),
+            end_s=round(begin + (i + 1) * SECONDS_PER_WORD, 3),
+            conf=1.0,
+        )
+        for i, w in enumerate(typed)
     )
     return Transcript(
         words=words, mean_conf=1.0 if words else None, speech_ratio=1.0 if words else 0.0, recogniser=NAME
@@ -40,12 +48,15 @@ class TypedNoteRecogniser:
 class _TypedStream:
     def __init__(self, speaker: str, waiting: list[tuple[str, bool]]) -> None:
         self._speaker, self._waiting, self._count = speaker, waiting, 0
+        self._heard_s = 0.0
 
     def feed(self, pcm: bytes) -> list[LiveSegment]:
+        # 16 kHz, 16 bit.
+        self._heard_s += len(pcm) / 32_000
         found = []
         while self._waiting:
             text, final = self._waiting.pop(0)
-            found.append(LiveSegment(f"{self._speaker}-{self._count}", final, transcript_of(text)))
+            found.append(LiveSegment(f"{self._speaker}-{self._count}", final, transcript_of(text, self._heard_s)))
             self._count += final
         return found
 

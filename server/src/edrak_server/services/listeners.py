@@ -1,17 +1,19 @@
 """The program that listens (Appendix C, "Listener"). It connects from outside, so it can run where the speech model is.
 
-It gets the sound of a voice note from memory and answers with words. They are raw, so nothing here logs or stores them:
-they go to the engine, which masks them first.
+It gets the sound of a voice note from memory and answers with words. Into a call it goes by itself, with a token that
+opens only this one room, and says every 3 seconds which calls it hears. Its words are raw, so nothing here logs or
+stores them: they go to the engine, which masks them first.
 """
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from edrak_ai.interfaces import Transcript
 
 from edrak_server.logging import log
+from edrak_server.services.livekit import Rooms
 
 
 @dataclass
@@ -30,15 +32,24 @@ class Listener:
         recogniser: str | None,
         live: bool,
         notes: bool,
+        host: str = "",
     ) -> None:
-        """[send] sends a message, and right behind it the sound, if there is one."""
+        """[send] sends a message, and right behind it the sound, if there is one. [host]: the name under which it
+        found the server."""
         self.recogniser = recogniser
         # Without a speech model it can hear nothing, whatever it says.
         self.live, self.notes = live and recogniser is not None, notes and recogniser is not None
+        self.host = host
+        # The calls in which it hears both people, as it said last.
+        self.calls: frozenset[uuid.UUID] = frozenset()
         self._send = send
         self._one_at_a_time = asyncio.Lock()
         self._waiting: dict[uuid.UUID, _Waiting] = {}
         self.replaced = asyncio.Event()
+
+    async def tell(self, message: dict) -> None:
+        async with self._one_at_a_time:
+            await self._send(message, None)
 
     async def hear(self, note_id: uuid.UUID, event_id: uuid.UUID, sound: bytes) -> Sequence[Transcript] | None:
         """The words of each part. None: it could not."""
@@ -73,10 +84,20 @@ class Listener:
 class Listeners:
     """The one that is connected now. A new one takes the place of the old one."""
 
-    def __init__(self, wait_s: float, changed: Callable[[], None] = lambda: None) -> None:
-        """[changed]: another one is here, or none."""
+    def __init__(
+        self,
+        wait_s: float,
+        rooms: Rooms,
+        *,
+        changed: Callable[[], None] = lambda: None,
+        came: Callable[[], None] = lambda: None,
+        heard: Callable[[uuid.UUID], None] = lambda _: None,
+    ) -> None:
+        """[changed]: another one is here, or none. [came]: it wants to know in which calls people talk. [heard]: it
+        began to hear this call, or stopped."""
         self._wait_s = wait_s
-        self._changed = changed
+        self._rooms = rooms
+        self._changed, self._came, self._heard = changed, came, heard
         self._here: Listener | None = None
 
     @property
@@ -88,18 +109,57 @@ class Listeners:
         """The speech model that hears now."""
         return self._here.recogniser if self._here is not None else None
 
+    @property
+    def hears_calls(self) -> bool:
+        return self._here is not None and self._here.live
+
+    def hears_call(self, call_id: uuid.UUID) -> bool:
+        """Both people of this call, now."""
+        return self._here is not None and call_id in self._here.calls
+
     def enter(self, one: Listener) -> None:
         before, self._here = self._here, one
         self._changed()
         if before is not None:
             before.gone()
             before.replaced.set()
+            self._tell_of(before.calls)
+        self._came()
 
     def leave(self, one: Listener) -> None:
         one.gone()
         if self._here is one:
             self._here = None
             self._changed()
+            self._tell_of(one.calls)
+
+    def beat(self, one: Listener, calls: Iterable[uuid.UUID]) -> None:
+        now = frozenset(calls) if one.live else frozenset()
+        before, one.calls = one.calls, now
+        if self._here is one:
+            self._tell_of(before ^ now)
+
+    def _tell_of(self, calls: Iterable[uuid.UUID]) -> None:
+        for call_id in calls:
+            self._heard(call_id)
+
+    async def join(self, call_id: uuid.UUID, people: Iterable[uuid.UUID]) -> None:
+        """Both have accepted the notice (rule R3). LiveKit knows a person by the id of the account."""
+        here = self._here
+        if here is not None and here.live:
+            message = {
+                "type": "call.join",
+                "call_id": str(call_id),
+                "livekit_url": self._rooms.url(here.host),
+                "token": self._rooms.listener_token(call_id),
+                "speakers": {str(one): str(one) for one in people},
+            }
+            await here.tell(message)
+
+    async def leave_call(self, call_id: uuid.UUID) -> None:
+        here = self._here
+        if here is not None and here.live:
+            await here.tell({"type": "call.leave", "call_id": str(call_id)})
 
     async def hear(self, note_id: uuid.UUID, event_id: uuid.UUID, sound: bytes) -> Sequence[Transcript] | None:
         """The words of a voice note, part by part. None when nobody listens, or not in time."""

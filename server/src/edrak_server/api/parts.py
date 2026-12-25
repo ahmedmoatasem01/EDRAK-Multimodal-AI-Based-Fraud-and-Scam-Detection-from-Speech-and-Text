@@ -59,7 +59,14 @@ class Services:
         self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
         self.slots = Slots()
-        self.listeners = Listeners(settings.note_wait_s, changed=self.look_at_the_parts)
+        self.rooms = Rooms(settings)
+        self.listeners = Listeners(
+            settings.note_wait_s,
+            self.rooms,
+            changed=self.look_at_the_parts,
+            came=lambda: self.calls.listener_came(),
+            heard=lambda call_id: self.calls.heard(call_id),
+        )
         key = Path(settings.safe_browsing_file).read_text("utf-8").strip() if settings.safe_browsing_file else ""
         self.sites = Sites(now=lambda: self.now(), ages=settings.site_age == "on", key=key)
         self.worker: Worker | None = None
@@ -68,11 +75,17 @@ class Services:
         self._parts = self.parts()
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.feedbacks = Feedbacks(self.sessions, self.worker, self.live.news_for)
-        self.rooms = Rooms(settings)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
         self.calls = Calls(
-            self.sessions, self.rooms, self.queue, self.live, self.pushes, self.tokens, lambda: self.now()
+            self.sessions,
+            self.rooms,
+            self.queue,
+            self.live,
+            self.pushes,
+            self.tokens,
+            self.listeners,
+            lambda: self.now(),
         )
         # Somebody who calls again and again would be a way to wake a person at night.
         self.call_limit = RateLimit(settings.calls_per_hour / 60, settings.calls_at_once)

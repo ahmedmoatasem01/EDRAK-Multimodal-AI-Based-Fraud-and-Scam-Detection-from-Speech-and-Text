@@ -6,12 +6,15 @@ the server alone decides when a call is connected: when both phones are in the r
 Every call gets an end. A phone can say so. Otherwise the clock does it, or LiveKit, which knows who is in the room. The
 messages of LiveKit only make the server look there, so one that is lost or late changes nothing. After a restart the
 server goes on with the calls that it finds open.
+
+The listener goes in when the room opens and out when the call ends. The call never waits for it: without it the call
+goes on, and the phones show "Not checked" (rule R10).
 """
 
 import asyncio
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -22,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from edrak_server.db import models as m
 from edrak_server.errors import ApiError
 from edrak_server.logging import log
+from edrak_server.services.listeners import Listeners
 from edrak_server.services.live import Live
 from edrak_server.services.livekit import NoRooms, Rooms
 from edrak_server.services.messages import know
@@ -55,6 +59,9 @@ class _Running:
     look_at: datetime
     # The person who is called has blocked the caller. Nothing may show it: the caller hears it ring.
     hidden: bool
+    people: tuple[uuid.UUID, uuid.UUID]
+    # Since when nobody checks what they say. Null while the listener hears both, and before they talk.
+    unchecked_since: datetime | None = None
     # Since when one of the two is not in the room.
     alone_since: datetime | None = None
 
@@ -68,6 +75,7 @@ class Calls:
         live: Live,
         pushes: Pushes,
         tokens: Tokens,
+        listeners: Listeners,
         now: Callable[[], datetime],
     ) -> None:
         self._sessions = sessions
@@ -76,6 +84,7 @@ class Calls:
         self._live = live
         self._pushes = pushes
         self._tokens = tokens
+        self._listeners = listeners
         self._now = now
         self._running: dict[uuid.UUID, _Running] = {}
         # What waits for the phone of somebody who missed a call, until the end of the call is saved.
@@ -136,7 +145,7 @@ class Calls:
         for one in ended:
             self._after(one)
         if call.state == "ringing":
-            self._running[call.call_id] = _Running("ringing", now, now + _RING_TIME, hidden)
+            self._running[call.call_id] = _Running("ringing", now, now + _RING_TIME, hidden, (me, other))
             self._tell(call)
             if not hidden:
                 self._ring(call)
@@ -206,7 +215,51 @@ class Calls:
             call = await db.scalar(_open().where(_in_call(me)).order_by(m.Call.created_at.desc()).limit(1))
         if call is None or (call.state == "ringing" and (call.caller_id == me or self._is_hidden(call))):
             return None
-        return _message(call)
+        return self._message(call)
+
+    # --- The listener ---
+
+    def listener_came(self) -> None:
+        for call_id, one in self._running.items():
+            self._invite(call_id, one)
+
+    def heard(self, call_id: uuid.UUID) -> None:
+        """The listener began to hear this call, or stopped. Both phones show it."""
+        if call_id in self._running:
+            self._later(self._heard(call_id))
+
+    async def _heard(self, call_id: uuid.UUID) -> None:
+        def count(call: m.Call) -> None:
+            if call.state == "connected":
+                self._count(call, self._now())
+
+        try:
+            call = await self._change(None, call_id, count)
+        except ApiError:
+            return
+        if call.state == "connected":
+            self._tell(call)
+
+    def _count(self, call: m.Call, now: datetime) -> None:
+        """The seconds in which nobody checked."""
+        running = self._running.get(call.call_id)
+        if running is None:
+            return
+        if not self._listeners.hears_call(call.call_id):
+            running.unchecked_since = running.unchecked_since or now
+        elif running.unchecked_since is not None:
+            call.unchecked_s += max(0.0, (now - running.unchecked_since).total_seconds())
+            running.unchecked_since = None
+
+    def _invite(self, call_id: uuid.UUID, one: _Running) -> None:
+        """Only after both have accepted, and only where it does not listen yet. One time too many does no harm."""
+        if one.state in _ROOM_IS_OPEN and self._listeners.hears_calls and not self._listeners.hears_call(call_id):
+            self._later(self._listeners.join(call_id, one.people))
+
+    def _later(self, work: Coroutine[None, None, None]) -> None:
+        job = asyncio.create_task(work)
+        self._jobs.add(job)
+        job.add_done_callback(self._jobs.discard)
 
     # --- The clock and LiveKit ---
 
@@ -230,7 +283,10 @@ class Calls:
                     for call, hidden in found:
                         rings = call.state == "ringing"
                         since = call.created_at if rings else now
-                        self._running.setdefault(call.call_id, _Running(call.state, since, now, rings and hidden))
+                        people = (call.caller_id, call.callee_id)
+                        one = _Running(call.state, since, now, rings and hidden, people)
+                        one.unchecked_since = now if call.state == "connected" else None
+                        self._running.setdefault(call.call_id, one)
                 return
             except Exception as error:
                 log("calls_not_read", level=logging.ERROR, error=error)
@@ -272,6 +328,7 @@ class Calls:
         except NoRooms:
             inside = 0
         seen.look_at = now + _LOOK_EVERY
+        self._invite(call_id, seen)
         if inside >= 2:
             seen.alone_since = None
             if state == "connecting":
@@ -279,6 +336,7 @@ class Calls:
                 def connect(call: m.Call) -> None:
                     if call.state == "connecting":
                         call.state, call.connected_at = "connected", now
+                        self._count(call, now)
 
                 await self._change(None, call_id, connect)
         elif state == "connecting":
@@ -316,6 +374,9 @@ class Calls:
 
     async def _end(self, db: AsyncSession, call: m.Call, why: Reason, at: datetime) -> None:
         call.state, call.end_reason, call.ended_at = "ended", why, at
+        running = self._running.get(call.call_id)
+        if running is not None and running.unchecked_since is not None:
+            call.unchecked_s += max(0.0, (at - running.unchecked_since).total_seconds())
         talked = max(0.0, (at - call.connected_at).total_seconds()) if call.connected_at else 0.0
         content = {
             "call_id": str(call.call_id),
@@ -340,6 +401,8 @@ class Calls:
                 now = self._now()
                 running.state, running.since = call.state, now
                 running.look_at = now + (_NOTICE_TIME if call.state == "answered" else _LOOK_EVERY)
+                if call.state == "connecting":
+                    self._invite(call.call_id, running)
             return
         for account_id in (call.caller_id, call.callee_id):
             self._live.news_for(account_id)
@@ -347,14 +410,13 @@ class Calls:
             self._pushes.missed_call(call.callee_id, call.conversation_id, item)
         self._running.pop(call.call_id, None)
         if call.notice_callee_at is not None:
-            job = asyncio.create_task(self._rooms.close(call.call_id))
-            self._jobs.add(job)
-            job.add_done_callback(self._jobs.discard)
+            self._later(self._listeners.leave_call(call.call_id))
+            self._later(self._rooms.close(call.call_id))
 
     def _tell(self, call: m.Call) -> None:
-        self._live.send(call.caller_id, _message(call))
+        self._live.send(call.caller_id, self._message(call))
         if not self._is_hidden(call):
-            self._live.send(call.callee_id, _message(call))
+            self._live.send(call.callee_id, self._message(call))
 
     def _ring(self, call: m.Call) -> None:
         """Also a phone that is closed."""
@@ -371,17 +433,16 @@ class Calls:
         running = self._running.get(call.call_id)
         return running is not None and running.hidden
 
-
-def _message(call: m.Call) -> dict:
-    message = {
-        "type": "call",
-        "call_id": str(call.call_id),
-        "conversation_id": str(call.conversation_id),
-        "state": call.state,
-        # Nothing listens yet (rule R10).
-        "checked": False,
-    }
-    return message | {"end_reason": call.end_reason} if call.state == "ended" else message
+    def _message(self, call: m.Call) -> dict:
+        message = {
+            "type": "call",
+            "call_id": str(call.call_id),
+            "conversation_id": str(call.conversation_id),
+            "state": call.state,
+            # Now, not in general (rule R10). Whether a real model checks stands in `parts`.
+            "checked": call.state == "connected" and self._listeners.hears_call(call.call_id),
+        }
+        return message | {"end_reason": call.end_reason} if call.state == "ended" else message
 
 
 def _by_hand(call: m.Call, me: uuid.UUID) -> Reason:
