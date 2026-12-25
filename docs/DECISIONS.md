@@ -182,3 +182,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 4.3 | An address may hold only plain letters, digits and the usual signs | A look-alike letter from another alphabet would be another person with the same looking address |
 | 2026-12-25 | 4.3 | The text of the email with the code is new in COPY.md | The plan has none. To be approved at the next stop |
 | 2026-12-25 | 4.3 | The pilot does not start with the keys of a laptop, with keys under 32 characters, or with emails that travel without encryption | A forgotten setting must stop the server and not weaken it |
+| 2026-12-25 | 4.4 | The next refresh token is calculated from the old one with the server's key | When an answer was lost, the phone gets exactly the same answer again for 60 seconds, and nothing readable has to be saved for it |
+| 2026-12-25 | 4.4 | The server asks the database at every request whether the phone is still signed in | A phone that was signed out is out at once and not after 15 minutes |
+| 2026-12-25 | 4.4 | A 401 answer names the reason: `other_phone`, `suspended`, `deleted` or `expired`, and `signed_out` for an access token that ended | The same four words as `signed_out` on the live connection, so the app shows the same pages |

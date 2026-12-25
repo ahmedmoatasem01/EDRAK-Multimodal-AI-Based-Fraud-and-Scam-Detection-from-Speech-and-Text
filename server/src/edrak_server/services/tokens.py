@@ -1,28 +1,44 @@
-"""Tokens (rule R1): an access token for 15 minutes and a refresh token for 30 days."""
+"""Tokens (rule R1).
 
+The access token lives 15 minutes. The refresh token lives 30 days and is used once: each use gives a new one. Somebody
+who copied it cannot stay unseen, because then two phones use the same one, and the later one comes with an old token.
+That signs the account out.
+
+An answer can get lost on the way, and then the phone comes again with the old token. For 60 seconds it gets the same
+answer again. The new token is calculated from the old one with the server's key, so it does not have to be saved.
+"""
+
+import base64
 import secrets
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import jwt
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.config import Settings
 from edrak_server.db import models as m
-from edrak_server.services.crypto import keyed_hash
+from edrak_server.errors import ApiError
+from edrak_server.services import crypto
 
 ACCESS_TIME = timedelta(minutes=15)
 REFRESH_TIME = timedelta(days=30)
+LOST_ANSWER_TIME = timedelta(seconds=60)
 _METHOD = "HS256"
 
 
-def make_access(settings: Settings, account_id: uuid.UUID, session_id: uuid.UUID, now: datetime) -> str:
-    claims = {"sub": str(account_id), "sid": str(session_id), "exp": now + ACCESS_TIME}
-    return jwt.encode(claims, settings.token_key, _METHOD)
+@dataclass(frozen=True)
+class Who:
+    account_id: uuid.UUID
+    device_id: uuid.UUID
+    session_id: uuid.UUID
 
 
-def hash_refresh(settings: Settings, secret: str) -> bytes:
-    return keyed_hash(settings.hash_key, "refresh", secret)
+def signed_out(why: str) -> ApiError:
+    """`why` is one of `SIGNED_OUT`. The phone shows the page that belongs to it."""
+    return ApiError(401, why)
 
 
 async def open_session(
@@ -34,10 +50,119 @@ async def open_session(
         session_id=uuid.uuid4(),
         account_id=account_id,
         device_id=device_id,
-        refresh_hash=hash_refresh(settings, secret),
+        refresh_hash=_hash(settings, secret),
         refreshed_at=now,
         expires_at=now + REFRESH_TIME,
     )
     db.add(session)
     await db.flush()
-    return make_access(settings, account_id, session.session_id, now), f"{session.session_id}.{secret}"
+    return _access(settings, session, now), f"{session.session_id}.{secret}"
+
+
+class Tokens:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], settings: Settings) -> None:
+        self._sessions = sessions
+        self._settings = settings
+
+    async def renew(self, refresh: str, now: datetime) -> tuple[str, str]:
+        async with self._sessions() as db:
+            session, secret = await self._find(db, refresh)
+            if session is None:
+                raise signed_out("expired")
+            _check(session, await db.get(m.AccountRow, session.account_id))
+            if session.expires_at <= now:
+                raise signed_out("expired")
+            given = _hash(self._settings, secret)
+            following = _following(self._settings, session.session_id, secret)
+            if crypto.same(given, session.refresh_hash):
+                session.previous_hash = given
+                session.refresh_hash = _hash(self._settings, following)
+                session.refreshed_at = now
+                session.expires_at = now + REFRESH_TIME
+            elif not self._answer_was_lost(session, given, now):
+                session.revoked_at, session.revoked_why = now, "expired"
+                await db.commit()
+                raise signed_out("expired")
+            access = _access(self._settings, session, now)
+            await db.commit()
+            return access, f"{session.session_id}.{following}"
+
+    async def close(self, refresh: str, now: datetime) -> None:
+        """Signing out. A token that is unknown or too old changes nothing, and the phone is not told."""
+        async with self._sessions.begin() as db:
+            session, secret = await self._find(db, refresh)
+            if session is None or session.revoked_at is not None:
+                return
+            given = _hash(self._settings, secret)
+            if not crypto.same(given, session.refresh_hash) and not self._answer_was_lost(session, given, now):
+                return
+            session.revoked_at, session.revoked_why = now, "expired"
+            # A phone that is signed out gets no more pushes.
+            await db.execute(
+                update(m.Device)
+                .where(m.Device.account_id == session.account_id, m.Device.device_id == session.device_id)
+                .values(active=False, push_token=None, voip_token=None)
+            )
+
+    async def who(self, access: str, now: datetime) -> Who:
+        """Asks the database each time, so a phone that was signed out is out at once and not after 15 minutes."""
+        try:
+            claims = jwt.decode(
+                access,
+                self._settings.token_key,
+                algorithms=[_METHOD],
+                options={"require": ["sid", "use", "exp"], "verify_exp": False},
+            )
+            session_id, ends, use = uuid.UUID(claims["sid"]), int(claims["exp"]), claims["use"]
+        except (jwt.PyJWTError, ValueError, TypeError, AttributeError) as error:
+            raise ApiError(401, "signed_out") from error
+        if use != "access" or ends <= now.timestamp():
+            raise ApiError(401, "signed_out")
+        async with self._sessions() as db:
+            found = (
+                await db.execute(
+                    select(m.Session, m.AccountRow)
+                    .join(m.AccountRow, m.AccountRow.account_id == m.Session.account_id)
+                    .where(m.Session.session_id == session_id)
+                )
+            ).one_or_none()
+        if found is None:
+            raise signed_out("expired")
+        session, account = found
+        _check(session, account)
+        return Who(session.account_id, session.device_id, session.session_id)
+
+    async def _find(self, db: AsyncSession, refresh: str) -> tuple[m.Session | None, str]:
+        """Two requests with one token wait for each other."""
+        start, _, secret = refresh.partition(".")
+        try:
+            session_id = uuid.UUID(start)
+        except ValueError:
+            return None, ""
+        return await db.get(m.Session, session_id, with_for_update=True), secret
+
+    def _answer_was_lost(self, session: m.Session, given: bytes, now: datetime) -> bool:
+        previous = session.previous_hash
+        return previous is not None and crypto.same(given, previous) and now - session.refreshed_at <= LOST_ANSWER_TIME
+
+
+def _check(session: m.Session, account: m.AccountRow) -> None:
+    if account.status != "active":
+        raise signed_out("suspended" if account.status == "suspended" else "deleted")
+    if session.revoked_at is not None:
+        raise signed_out(session.revoked_why)
+
+
+def _access(settings: Settings, session: m.Session, now: datetime) -> str:
+    # `use` keeps it apart from the other tokens of the server.
+    claims = {"sid": str(session.session_id), "use": "access", "exp": now + ACCESS_TIME}
+    return jwt.encode(claims, settings.token_key, _METHOD)
+
+
+def _hash(settings: Settings, secret: str) -> bytes:
+    return crypto.keyed_hash(settings.hash_key, "refresh", secret)
+
+
+def _following(settings: Settings, session_id: uuid.UUID, secret: str) -> str:
+    made = crypto.keyed_hash(settings.hash_key, "next_refresh", str(session_id), secret)
+    return base64.urlsafe_b64encode(made).rstrip(b"=").decode()

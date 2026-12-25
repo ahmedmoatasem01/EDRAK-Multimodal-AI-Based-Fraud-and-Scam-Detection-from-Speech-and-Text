@@ -5,7 +5,7 @@ import hmac
 import secrets
 from typing import Literal
 
-Purpose = Literal["code", "invite", "refresh", "account"]
+Purpose = Literal["code", "invite", "refresh", "next_refresh", "account"]
 
 # Without 0, O, 1, I, L and U: an invite is read aloud and typed by hand.
 _INVITE_LETTERS = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
