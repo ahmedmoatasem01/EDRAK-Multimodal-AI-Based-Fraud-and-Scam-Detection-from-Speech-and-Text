@@ -26,11 +26,35 @@ def test_an_unknown_environment_is_refused():
         load_settings({"EDRAK_ENVIRONMENT": "Pilot"})
 
 
-def test_the_pilot_does_not_start_with_the_keys_of_a_laptop():
-    with pytest.raises(SettingsError, match="EDRAK_DATABASE_URL"):
-        load_settings({"EDRAK_ENVIRONMENT": "pilot"})
-    assert load_settings({"EDRAK_ENVIRONMENT": "pilot", "EDRAK_DATABASE_URL": DATABASE}).environment == "pilot"
+PILOT = {
+    "EDRAK_ENVIRONMENT": "pilot",
+    "EDRAK_DATABASE_URL": DATABASE,
+    "EDRAK_HASH_KEY": "h" * 32,
+    "EDRAK_TOKEN_KEY": "t" * 32,
+    "EDRAK_MAIL_PASSWORD": "mail-secret",
+    "EDRAK_MAIL_SECURITY": "tls",
+}
+
+
+def test_the_pilot_starts_with_its_own_keys():
+    assert load_settings(PILOT).environment == "pilot"
+
+
+@pytest.mark.parametrize("name", [name for name in PILOT if name != "EDRAK_ENVIRONMENT"])
+def test_the_pilot_does_not_start_with_the_values_of_a_laptop(name):
+    with pytest.raises(SettingsError, match=name):
+        load_settings({key: value for key, value in PILOT.items() if key != name})
+
+
+@pytest.mark.parametrize("name", ["EDRAK_HASH_KEY", "EDRAK_TOKEN_KEY"])
+def test_a_short_key_is_refused_and_not_repeated(name):
+    with pytest.raises(SettingsError, match=name) as error:
+        load_settings(PILOT | {name: "short-key"})
+    assert "short-key" not in str(error.value)
 
 
 def test_a_secret_is_not_shown():
-    assert "very-secret" not in repr(load_settings({"EDRAK_DATABASE_URL": DATABASE}))
+    shown = repr(load_settings(PILOT))
+    secrets = [value for name, value in PILOT.items() if name.endswith(("_KEY", "_URL", "_PASSWORD"))]
+    assert len(secrets) == 4
+    assert not [value for value in secrets if value in shown]

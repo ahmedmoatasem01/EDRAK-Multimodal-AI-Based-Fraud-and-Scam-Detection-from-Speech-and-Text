@@ -1,0 +1,37 @@
+"""Keyed hashes (rule R1). A plain hash of six digits can be guessed in seconds; without the key this one cannot."""
+
+import hashlib
+import hmac
+import secrets
+from typing import Literal
+
+Purpose = Literal["code", "invite", "refresh", "account"]
+
+# Without 0, O, 1, I, L and U: an invite is read aloud and typed by hand.
+_INVITE_LETTERS = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+_INVITE_LENGTH = 12
+
+
+def keyed_hash(key: str, purpose: Purpose, *parts: str) -> bytes:
+    """The purpose is a part of it, so a hash of one kind never fits another."""
+    whole = b"".join(len(part.encode()).to_bytes(4, "big") + part.encode() for part in (purpose, *parts))
+    return hmac.digest(key.encode(), whole, hashlib.sha256)
+
+
+def same(one: bytes, other: bytes) -> bool:
+    """Takes the same time for a near miss and for a wild guess."""
+    return hmac.compare_digest(one, other)
+
+
+def new_code() -> str:
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def new_invite() -> str:
+    letters = "".join(secrets.choice(_INVITE_LETTERS) for _ in range(_INVITE_LENGTH))
+    return "-".join(letters[at : at + 4] for at in range(0, _INVITE_LENGTH, 4))
+
+
+def plain_invite(typed: str) -> str:
+    """An invite as it is hashed: small letters, spaces and missing lines do not matter."""
+    return "".join(letter for letter in typed.upper() if letter.isalnum())

@@ -6,6 +6,10 @@ from dataclasses import dataclass, field, fields
 from typing import Literal, get_args
 
 Environment = Literal["dev", "pilot"]
+MailSecurity = Literal["none", "starttls", "tls"]
+
+# The shortest key that the pilot takes. `openssl rand -hex 32` makes one.
+_KEY_LENGTH = 32
 
 
 class SettingsError(Exception):
@@ -27,9 +31,24 @@ class Settings:
     # for sign-in and for the search by email are their own (tasks 4.3 and 4.7).
     requests_per_minute: int = 600
     requests_at_once: int = 100
+    sign_ins_per_minute: int = 20
+    sign_ins_at_once: int = 60
 
     # A setting that holds a secret gets `repr=False`, so that no log and no error can show it.
     database_url: str = field(default="postgresql+asyncpg://edrak:edrak_dev@127.0.0.1:5433/edrak", repr=False)
+
+    # For the keyed hashes of codes, invites, refresh tokens and deleted accounts. A new key signs everybody out.
+    hash_key: str = field(default="only-for-a-laptop-hash-key-000000", repr=False)
+    # Signs the access tokens.
+    token_key: str = field(default="only-for-a-laptop-token-key-00000", repr=False)
+
+    # The emails with the sign-in code. On a laptop Mailpit catches them: http://localhost:8025
+    mail_host: str = "127.0.0.1"
+    mail_port: int = 1025
+    mail_security: MailSecurity = "none"
+    mail_user: str = ""
+    mail_password: str = field(default="", repr=False)
+    mail_from: str = "EDRAK <codes@edrak.example>"
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
@@ -44,8 +63,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
             if not text.isascii() or not text.isdigit() or int(text) < 1:
                 raise SettingsError(f"{name} must be a whole number above 0")
             values[one.name] = int(text)
-        elif one.type is Environment and text not in get_args(Environment):
-            raise SettingsError(f"{name} must be one of: {', '.join(get_args(Environment))}")
+        elif get_args(one.type) and text not in get_args(one.type):
+            raise SettingsError(f"{name} must be one of: {', '.join(get_args(one.type))}")
         else:
             values[one.name] = text
     settings = Settings(**values)
@@ -53,4 +72,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         missing = [f"EDRAK_{one.name.upper()}" for one in fields(Settings) if not one.repr and one.name not in values]
         if missing:
             raise SettingsError(f"Outside development these must be set: {', '.join(missing)}")
+        for one in fields(Settings):
+            if one.name.endswith("_key") and len(str(getattr(settings, one.name))) < _KEY_LENGTH:
+                raise SettingsError(f"EDRAK_{one.name.upper()} must have {_KEY_LENGTH} characters or more")
+        if settings.mail_security == "none":
+            raise SettingsError("Outside development EDRAK_MAIL_SECURITY must be starttls or tls")
     return settings

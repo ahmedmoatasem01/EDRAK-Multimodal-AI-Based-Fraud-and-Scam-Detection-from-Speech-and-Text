@@ -151,6 +151,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Email sign-in | Your email / Send code / Enter the 6 digits we sent to {email} / Send again / Code sent. / Continue |
 | Sign-in errors | Wrong code. {n} tries left. (1 try left.) / This code is too old. Send a new one. / Too many tries. Wait {n} minutes. (1 minute.) / Something went wrong. Try again. |
 | Invite | Enter your invite code / This invite does not work. |
+| The email with the code (task 4.3, to be approved at the stop after 5.10) | Subject: Your EDRAK code / {code} is your EDRAK code. It works for 10 minutes. / Did you not ask for it? Then ignore this email. Give this code to nobody. EDRAK never asks for it. |
 | Consent | Before you start / the privacy text below / I am 18 or older / EDRAK may check my messages, voice notes and calls / I agree / Not now |
 | Consent, after "Not now" | EDRAK needs your OK / EDRAK can only protect you when it may check your messages, voice notes and calls. You also have to be 18 or older. Without this you cannot join. / Back / Leave |
 | Your name | Your name / People see this name in chats and calls. / Continue |
