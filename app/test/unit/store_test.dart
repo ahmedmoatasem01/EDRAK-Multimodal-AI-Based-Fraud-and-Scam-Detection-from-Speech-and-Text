@@ -115,6 +115,45 @@ void main() {
     ]);
   });
 
+  byHand('the ticks never go back', (tester, backend, store) async {
+    void status(int delivered, int read) => backend.say(
+      ChatStatus(conversationId: 'c', deliveredUpTo: delivered, readUpTo: read),
+    );
+    backend.say(message(1));
+    status(5, 3);
+    status(4, 4);
+    status(2, 1);
+    expect((chatOf(store).deliveredUpTo, chatOf(store).readUpTo), (5, 4));
+  });
+
+  byHand('what I read is said again after a break', (
+    tester,
+    backend,
+    store,
+  ) async {
+    backend
+      ..say(message(1))
+      ..say(message(2));
+    store
+      ..markSeen('c')
+      ..markSeen('c');
+    List<int> reads() => [
+      for (final one in backend.sent.whereType<Read>()) one.upToSeq,
+    ];
+    expect(reads(), [2]);
+    // Nobody knows whether the last one arrived.
+    backend.online
+      ..value = false
+      ..value = true;
+    expect(reads(), [2, 2]);
+    backend.online.value = false;
+    backend.say(message(3));
+    store.markSeen('c');
+    expect(reads(), [2, 2]);
+    backend.online.value = true;
+    expect(reads(), [2, 2, 3]);
+  });
+
   byHand('messages stand in the order of their numbers', (
     tester,
     backend,

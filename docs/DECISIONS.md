@@ -226,3 +226,9 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 5.4 | An item that was closed with another key stays until it expires. A damaged one is skipped and logged without its content | A wrong key in the settings must not delete messages, and one bad row must not hold up the rest |
 | 2026-12-25 | 5.4 | The server takes away expired queue items every hour, already now | The 30 days are a promise of this task. Task 8.1 adds the other tables |
 | 2026-12-25 | 5.4 | Rule R8 (blocking removes what waits) is done here | Task 4.7 had no queue yet |
+| 2026-12-25 | 5.5 | "Delivered" is counted when the phone says that it saved a message, not when it was sent to it | The number must not promise more than is true |
+| 2026-12-25 | 5.5 | The numbers never go back, on the server and in the app, and "read" is also "delivered" | Two messages of the server can overtake each other |
+| 2026-12-25 | 5.5 | The app says "read" again after every break and every start | Nobody knows whether the last one arrived. A second time changes nothing |
+| 2026-12-25 | 5.5 | Typing is stored nowhere, and does not pass when one of the two blocked the other | Whoever is blocked must not reach the other person in any way |
+| 2026-12-25 | 5.5 | The page shows one tick for "sent" and two for "read", as approved in 2.4. "Delivered" is stored and sent, and not shown | The look is approved |
+| 2026-12-25 | 5.5 | A message from the time of a block looks delivered to its sender when a later one arrives after the block has ended | "Up to" is one number. Telling the sender about the block would be worse (rule R8) |

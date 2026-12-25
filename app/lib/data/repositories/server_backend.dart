@@ -235,8 +235,8 @@ class ServerBackend implements Backend {
   /// False without a connection. Then the store keeps it and sends it again.
   @override
   bool send(PhoneMessage message) {
-    // `read` and `typing` come with task 5.5, `feedback` with 6.10.
-    if (message is! SendMessage && message is! Ack) return false;
+    // It comes with task 6.10.
+    if (message is SendFeedback) return false;
     final connection = _connection;
     if (connection == null || !connection.isReady) return false;
     if (message is SendMessage &&

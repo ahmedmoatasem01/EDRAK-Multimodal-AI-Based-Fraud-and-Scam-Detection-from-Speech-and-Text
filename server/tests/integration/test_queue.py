@@ -120,8 +120,10 @@ def test_an_item_that_is_stored_late_with_a_lower_position(server, two):
         assert phone.next()["text"] == "second"
         nothing_more(phone)
         server.db(lambda db: expires(db, 1))
-        assert phone.ping() == {"type": "pong"}
-        assert phone.next()["text"] == "first"
+        # At the next ping at the latest.
+        phone.send({"type": "ping"})
+        both = [phone.next(), phone.next()]
+        assert [one.get("text") for one in both if one["type"] == "item"] == ["first"]
 
 
 def test_it_is_deleted_after_the_phone_and_the_engine(server, two):

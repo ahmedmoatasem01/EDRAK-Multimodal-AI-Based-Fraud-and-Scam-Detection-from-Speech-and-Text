@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -119,6 +120,10 @@ class Store extends Notifier<StoreData> {
     _known.addAll(known);
     final chats = data.chats.map((id, chat) => MapEntry(id, _asNow(chat)));
     state = data.copyWith(chats: chats);
+    // Nobody knows whether the server heard of it before the app was closed.
+    for (final chat in chats.values) {
+      if (chat.seenUpTo > 0) _readSent[chat.id] = 0;
+    }
     keeper.ready();
     backend.start();
   }
@@ -318,8 +323,8 @@ class Store extends Notifier<StoreData> {
     conversation.conversationId,
     (chat) => chat.copyWith(
       accountId: conversation.accountId,
-      deliveredUpTo: conversation.deliveredUpTo,
-      readUpTo: conversation.readUpTo,
+      deliveredUpTo: max(chat.deliveredUpTo, conversation.deliveredUpTo),
+      readUpTo: max(chat.readUpTo, conversation.readUpTo),
     ),
   );
 
@@ -625,7 +630,11 @@ class Store extends Notifier<StoreData> {
       for (final line in chat.lines) {
         if (line.state == LineState.sending) _sendLine(chat.id, line);
       }
-      if (_readSent.containsKey(chat.id)) _sendRead(chat.id, chat.seenUpTo);
+      // What was sent last can be lost with the connection. A second time changes nothing.
+      if (_readSent.containsKey(chat.id)) {
+        _readSent[chat.id] = 0;
+        _sendRead(chat.id, chat.seenUpTo);
+      }
     }
     _feedback.values.forEach(_backend.send);
     final toEnd = [..._callsToEnd];
@@ -664,9 +673,10 @@ class Store extends Notifier<StoreData> {
       case ChatStatus():
         _change(
           message.conversationId,
+          // An older one can come late, but nobody unreads a message.
           (chat) => chat.copyWith(
-            deliveredUpTo: message.deliveredUpTo,
-            readUpTo: message.readUpTo,
+            deliveredUpTo: max(chat.deliveredUpTo, message.deliveredUpTo),
+            readUpTo: max(chat.readUpTo, message.readUpTo),
           ),
         );
       case Typing(:final conversationId, :final on):

@@ -329,6 +329,12 @@ void main() {
     expect(after.chats['c']!.unread, 0);
     expect(after.chats['c']!.level, Level.helpNow);
 
+    // What I had read is said again.
+    backend.online
+      ..value = false
+      ..value = true;
+    expect(backend.sent.whereType<Read>().single.upToSeq, 2);
+
     // The server sends again what it got no answer for. It changes nothing, and gets its answer.
     backend
       ..say(message(1))

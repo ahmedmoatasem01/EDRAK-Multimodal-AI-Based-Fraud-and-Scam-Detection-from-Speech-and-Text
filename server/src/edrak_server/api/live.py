@@ -22,6 +22,7 @@ from edrak_server.guard import RateLimit
 from edrak_server.logging import log
 from edrak_server.services.live import SILENT, TOO_LARGE, WRONG, Connection, error_message, refusal
 from edrak_server.services.messages import Refused, plain_text
+from edrak_server.services.ticks import status
 from edrak_server.services.tokens import Who
 
 router = APIRouter()
@@ -51,6 +52,18 @@ class _Send(BaseModel, extra="forbid"):
 class _Ack(BaseModel, extra="forbid"):
     type: Literal["ack"]
     item_ids: Annotated[list[uuid.UUID], Field(min_length=1)]
+
+
+class _Read(BaseModel, extra="forbid"):
+    type: Literal["read"]
+    conversation_id: uuid.UUID
+    up_to_seq: Annotated[int, Field(ge=0, lt=2**63)]
+
+
+class _Typing(BaseModel, extra="forbid"):
+    type: Literal["typing"]
+    conversation_id: uuid.UUID
+    on: bool
 
 
 class _Gone(Exception):
@@ -166,8 +179,12 @@ class _Talk:
         await asyncio.sleep(_LAST_WORDS_S)
 
     async def _deliver(self, connection: Connection) -> None:
-        """Every waiting item, and then each new one. It never ends by itself: the last words must still go out."""
+        """Every waiting item, then how far the others got, and then each new item.
+
+        It never ends by itself: the last words must still go out.
+        """
         unreadable: set[uuid.UUID] = set()
+        told = False
         on_the_way = connection.on_the_way
         while True:
             await connection.news.wait()
@@ -186,6 +203,10 @@ class _Talk:
                     connection.send(item)
             if found:
                 connection.news.set()
+            elif not told:
+                told = True
+                for chat in await self._tools.people.conversations(connection.who):
+                    connection.send(status(chat["conversation_id"], chat["delivered_up_to"], chat["read_up_to"]))
 
     async def _next(self) -> Any:
         event = await self._socket.receive()
@@ -211,8 +232,12 @@ class _Talk:
                 await self._message(connection, message)
             case {"type": "ack"}:
                 await self._saved(connection, message)
+            case {"type": "read"}:
+                await self._was_read(connection, message)
+            case {"type": "typing"}:
+                await self._writes(connection, message)
             case _:
-                # The other types come with tasks 5.5 and 6.10.
+                # `feedback` comes with task 6.10.
                 connection.send(error_message("bad_request"))
 
     async def _message(self, connection: Connection, message: dict) -> None:
@@ -250,9 +275,33 @@ class _Talk:
         except ValidationError:
             connection.send(error_message("bad_request"))
             return
-        await self._tools.queue.saved(connection.who.account_id, items, self._tools.now())
+        ticks = await self._tools.queue.saved(connection.who.account_id, items, self._tools.now())
         connection.on_the_way.difference_update(items)
         connection.news.set()
+        for one in ticks:
+            self._tools.live.send(one.to, one.message())
+
+    async def _was_read(self, connection: Connection, message: dict) -> None:
+        try:
+            body = _Read.model_validate(message)
+        except ValidationError:
+            connection.send(error_message("bad_request"))
+            return
+        moved = await self._tools.ticks.read(connection.who.account_id, body.conversation_id, body.up_to_seq)
+        if moved is not None:
+            self._tools.live.send(moved.to, moved.message())
+
+    async def _writes(self, connection: Connection, message: dict) -> None:
+        """Stored nowhere. Whoever is not connected does not hear it."""
+        try:
+            body = _Typing.model_validate(message)
+        except ValidationError:
+            connection.send(error_message("bad_request"))
+            return
+        other = await self._tools.ticks.hears_typing(connection.who.account_id, body.conversation_id)
+        if other is not None:
+            answer = {"type": "typing", "conversation_id": str(body.conversation_id), "on": body.on}
+            self._tools.live.send(other, answer)
 
 
 def _rejected(client_id: object, code: str) -> dict:

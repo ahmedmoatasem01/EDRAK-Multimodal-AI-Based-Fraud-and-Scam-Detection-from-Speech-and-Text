@@ -11,13 +11,14 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from cryptography.exceptions import InvalidTag
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.logging import log
 from edrak_server.services.crypto import Box
+from edrak_server.services.ticks import Status, move
 
 Kind = Literal["message", "decision", "call", "contact.gone"]
 
@@ -90,17 +91,25 @@ class Queue:
             log("item_unreadable", level=logging.ERROR, error=error, account_id=item.recipient_account_id)
             return None
 
-    async def saved(self, me: uuid.UUID, items: list[uuid.UUID], now: datetime) -> None:
-        """The phone has them. Only its own, and a second time changes nothing."""
+    async def saved(self, me: uuid.UUID, items: list[uuid.UUID], now: datetime) -> list[Status]:
+        """The phone has them. Only its own, and a second time changes nothing. Gives back the ticks that changed."""
         mine = (m.QueueItem.item_id.in_(items), m.QueueItem.recipient_account_id == me)
+        new = (*mine, m.QueueItem.delivered_at.is_(None))
         async with self._sessions.begin() as db:
             # In one order, so that two of these never wait for each other.
             await db.execute(select(m.QueueItem.item_id).where(*mine).order_by(m.QueueItem.position).with_for_update())
-            await db.execute(
-                update(m.QueueItem).where(*mine, m.QueueItem.delivered_at.is_(None)).values(delivered_at=now)
+            furthest = await db.execute(
+                select(m.Event.conversation_id, func.max(m.Event.seq))
+                .join(m.QueueItem, m.QueueItem.event_id == m.Event.event_id)
+                .where(*new, m.QueueItem.kind == "message")
+                .group_by(m.Event.conversation_id)
+                .order_by(m.Event.conversation_id)
             )
+            ticks = [await move(db, me, chat, delivered=seq) for chat, seq in furthest.all()]
+            await db.execute(update(m.QueueItem).where(*new).values(delivered_at=now))
             finished = exists().where(m.Event.event_id == m.QueueItem.event_id, m.Event.analysed_at.is_not(None))
             await db.execute(delete(m.QueueItem).where(*mine, or_(m.QueueItem.kind != "message", finished)))
+            return [one for one in ticks if one is not None]
 
     async def analysed(self, db: AsyncSession, event_id: uuid.UUID, now: datetime) -> None:
         """The engine is finished with this message. In the transaction in which its results are saved (rule L6)."""

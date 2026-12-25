@@ -23,6 +23,7 @@ from edrak_server.services.names import plain_name
 from edrak_server.services.people import People
 from edrak_server.services.profiles import Profiles
 from edrak_server.services.queue import Queue
+from edrak_server.services.ticks import Ticks
 from edrak_server.services.tokens import Tokens, Who
 
 
@@ -39,6 +40,7 @@ class Services:
         self.live = Live(self.tokens.still_in)
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
+        self.ticks = Ticks(self.sessions)
         self.queue = Queue(self.sessions, settings)
         # The engine comes with phase 6.
         self.messages = Messages(self.sessions, self.queue, checked=False)
