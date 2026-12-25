@@ -141,6 +141,8 @@ They are approved together with their screens at the stop after task 2.22.
 | After a block | You blocked {name}. / Unblock |
 | Deleted account | This account was deleted. |
 | Empty Chats | No chats yet. Start one. |
+| Search or filter without a result | Nothing found. |
+| Days and times | Today / Mon to Sun / 12 Dec / 9:41, or 9:41 AM when the phone is set so |
 | Empty Calls | No calls yet. |
 | Empty Shield | No warnings. Good. |
 | Offline | No connection. Messages wait here. |
@@ -178,4 +180,5 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | Help now, the circle | Mark step {n} as done / Mark step {n} as not done |
 | Footer | New chat / New call / Shield, new alert |
 | My picture at the top | Your profile |
+| Chat list, the number | {n} unread |
 | Call | Speaker / Mute / End call |

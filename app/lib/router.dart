@@ -19,6 +19,8 @@ abstract final class Routes {
   static const newCall = '/new-call';
   static const me = '/me';
   static const team = '/team';
+
+  static String chat(String id) => '/chat/$id';
 }
 
 GoRouter edrakRouter() => GoRouter(
@@ -45,6 +47,10 @@ GoRouter edrakRouter() => GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: Routes.chat(':id'),
+      builder: (_, _) => const LaterScreen('Chat', task: '2.4'),
     ),
     GoRoute(
       path: Routes.newChat,

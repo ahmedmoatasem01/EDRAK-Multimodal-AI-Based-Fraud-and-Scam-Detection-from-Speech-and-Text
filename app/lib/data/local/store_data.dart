@@ -229,4 +229,7 @@ extension ContactName on Contact {
   /// My own name for the person comes first.
   String get name => savedName ?? displayName;
   bool get saved => savedName != null;
+
+  /// Which of the five greys the picture has. The same person always gets the same one.
+  int get tone => accountId.codeUnits.fold(0, (sum, unit) => sum + unit) % 5;
 }

@@ -14,6 +14,7 @@ class EdrakPress extends StatefulWidget {
     this.toggled,
     this.radius = EdrakRadius.pill,
     this.scale = EdrakMotions.pressScale,
+    this.pressedGround,
     super.key,
   });
 
@@ -29,6 +30,9 @@ class EdrakPress extends StatefulWidget {
   /// The corners of the ring that shows the keyboard focus.
   final double radius;
   final double scale;
+
+  /// A row of a list gets this colour behind it while pressed.
+  final Color? pressedGround;
 
   @override
   State<EdrakPress> createState() => _EdrakPressState();
@@ -85,6 +89,9 @@ class _EdrakPressState extends State<EdrakPress> {
                 duration: motion.duration,
                 curve: motion.curve,
                 child: CustomPaint(
+                  painter: _pressed && widget.pressedGround != null
+                      ? _Ground(widget.pressedGround!)
+                      : null,
                   foregroundPainter: _focused ? _Focus(widget.radius) : null,
                   child: widget.child,
                 ),
@@ -95,6 +102,19 @@ class _EdrakPressState extends State<EdrakPress> {
       ),
     );
   }
+}
+
+class _Ground extends CustomPainter {
+  const _Ground(this.colour);
+
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawRect(Offset.zero & size, Paint()..color = colour);
+
+  @override
+  bool shouldRepaint(_Ground old) => old.colour != colour;
 }
 
 /// A line of 2 around the part, 2 away from it.

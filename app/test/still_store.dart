@@ -1,3 +1,4 @@
+import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/rest.dart';
@@ -13,6 +14,9 @@ const me = Profile(
   consentVersion: '1',
 );
 
+/// The moment of the approved pictures: a Friday, 9:41.
+final pictureTime = DateTime(2026, 12, 25, 9, 41);
+
 /// A store that holds still, for pictures and for tests of one page.
 class StillStore extends Store {
   StillStore(this.data);
@@ -25,6 +29,9 @@ class StillStore extends Store {
 
 /// [child] with [data] in the store.
 Widget withData(StoreData data, Widget child) => ProviderScope(
-  overrides: [storeProvider.overrideWith(() => StillStore(data))],
+  overrides: [
+    storeProvider.overrideWith(() => StillStore(data)),
+    clockProvider.overrideWithValue(() => pictureTime),
+  ],
   child: child,
 );

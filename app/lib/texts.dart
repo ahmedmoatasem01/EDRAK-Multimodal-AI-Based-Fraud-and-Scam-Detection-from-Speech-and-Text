@@ -16,6 +16,9 @@ abstract final class Texts {
   static const looksLikeCode = 'Looks like a code. Hold to send.';
   static const protected = 'Protected';
   static const flagged = 'Flagged';
+  static const all = 'All';
+  static const unread = 'Unread';
+  static const yesterday = 'Yesterday';
   static const notChecked = 'Not checked';
   static const chats = 'Chats';
   static const calls = 'Calls';
@@ -27,6 +30,17 @@ abstract final class Texts {
   static const sending = 'Sending';
   static const notSent = 'Not sent. Try again';
   static const noConnection = 'No connection. Try again.';
+  static const offline = 'No connection. Messages wait here.';
+  static const noChats = 'No chats yet. Start one.';
+  static const nothingFound = 'Nothing found.';
+  static const today = 'Today';
+  static const am = 'AM';
+  static const pm = 'PM';
+  static const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
 
   // E.7, read aloud only
   static const warning = 'Warning';
@@ -40,6 +54,7 @@ abstract final class Texts {
   static const send = 'Send';
   static const holdToSend = 'Send. Hold for 1.5 seconds to send a code';
   static const yourProfile = 'Your profile';
+  static String unreadCount(int count) => '$count unread';
   static const newChat = 'New chat';
   static const newCall = 'New call';
   static const newAlert = 'Shield, new alert';

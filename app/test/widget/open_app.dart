@@ -1,0 +1,87 @@
+import 'package:edrak/app.dart';
+import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/fake/fake_backend.dart';
+import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/store.dart';
+import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/features/welcome/welcome_screen.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+/// The three sizes every page of phase 2 must work in: the phone of the pictures, a small one, and that with 200 % text.
+const sizes = [
+  (Size(390, 844), 1.0),
+  (Size(360, 640), 1.0),
+  (Size(360, 640), 2.0),
+];
+
+/// The whole app with the fake back end, on the clock of the test.
+class OpenApp {
+  OpenApp(this.tester, this.container);
+
+  final WidgetTester tester;
+  final ProviderContainer container;
+
+  static Future<OpenApp> start(
+    WidgetTester tester, {
+    Script script = Script.normalChat,
+    String at = '/chats',
+    Size size = const Size(390, 844),
+    double text = 1,
+  }) async {
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [clockProvider.overrideWithValue(tester.binding.clock.now)],
+        child: const EdrakApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final welcome = tester.element(find.byType(WelcomeScreen));
+    final container = ProviderScope.containerOf(welcome);
+    container.read(scriptProvider.notifier).play(script);
+    GoRouter.of(welcome).go(at);
+    final app = OpenApp(tester, container);
+    await app.wait();
+    return app;
+  }
+
+  StoreData get data => container.read(storeProvider);
+  FakeBackend get backend => container.read(backendProvider) as FakeBackend;
+
+  Future<void> wait([Duration time = const Duration(seconds: 1)]) async {
+    const step = Duration(milliseconds: 100);
+    for (var gone = Duration.zero; gone < time; gone += step) {
+      await tester.pump(step);
+    }
+  }
+
+  Future<void> until(bool Function() reached, {int seconds = 240}) async {
+    for (var i = 0; i < seconds * 10 && !reached(); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(reached(), isTrue, reason: 'not reached in $seconds seconds');
+  }
+
+  Future<void> toTheEnd() => until(() => backend.finished.value);
+
+  Future<void> tap(Finder what) async {
+    await tester.ensureVisible(what);
+    await tester.pump();
+    await tester.tap(what);
+    await wait();
+  }
+
+  /// Ends all timers.
+  Future<void> close() async {
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  }
+}
