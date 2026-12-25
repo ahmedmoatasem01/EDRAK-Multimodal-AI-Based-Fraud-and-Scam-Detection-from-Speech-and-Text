@@ -44,6 +44,7 @@ String? callLineOf(CurrentCall call) => switch (call.state) {
   CallState.answered || CallState.connecting => Texts.connecting,
   CallState.connected => call.reconnecting ? Texts.reconnecting : null,
   CallState.ended when call.offline => Texts.noConnection,
+  CallState.ended when call.deaf => Texts.noMicrophone,
   CallState.ended when call.connectedAt == null && !call.incoming =>
     switch (call.endReason) {
       EndReason.busy => Texts.busy,
@@ -333,7 +334,11 @@ class _Person extends StatelessWidget {
                         ? Text(line, style: quiet)
                         : Semantics(
                             liveRegion: true,
-                            child: Text(line, style: quiet),
+                            child: Text(
+                              line,
+                              textAlign: TextAlign.center,
+                              style: quiet,
+                            ),
                           )
                   else if (since != null)
                     CallTime(since, style: quiet),

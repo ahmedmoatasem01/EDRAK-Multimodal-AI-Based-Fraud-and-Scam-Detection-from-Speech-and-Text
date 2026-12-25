@@ -58,9 +58,8 @@ uv run uvicorn edrak_server.main:app --reload
 ### The app with the real server
 
 `config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts,
-messages, voice notes and warnings work. Calls come with phase 7. Until the real models are there, Shield says "Basic checks"
-(rule R10). The sound of voice notes waits in `data/notes`,
-encrypted.
+messages, voice notes, warnings and calls work. Until the real models are there, Shield says "Basic checks" (rule R10). The sound of
+voice notes waits in `data/notes`, encrypted.
 
 ```
 flutter run --dart-define-from-file=config/server.json
@@ -115,6 +114,15 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 adb shell pm grant com.edrakteam.edrak android.permission.RECORD_AUDIO
 adb shell am start -n com.edrakteam.edrak/.MainActivity
 adb logcat -s flutter
+```
+
+The test of a call (task 7.3) has real sound both ways: the program is the other person, takes the call, and calls back. LiveKit must give
+an address that the emulator and the laptop both reach, so start it with `LIVEKIT_NODE_IP` as for real phones (below). The last number is
+the length of the first call in seconds:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/call_test.dart --dart-define-from-file=config/server.json
+uv run python tools/call_test.py emulator-5554 FIRST SECOND 20
 ```
 
 ### Voice notes with typed words

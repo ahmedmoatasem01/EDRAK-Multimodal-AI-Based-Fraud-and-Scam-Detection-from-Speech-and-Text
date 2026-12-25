@@ -308,3 +308,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 7.2 | Who starts a call while an old one is still open: the old one ends. Two who call each other at the same moment: the second one gets `busy` | One phone is in one call. The app was closed in the middle, or it crashed |
 | 2026-12-25 | 7.2 | Who blocked somebody cannot call them (403), and one account can start 60 calls in an hour, 10 at once | Calling again and again would be a way to wake a person at night |
 | 2026-12-25 | 7.2 | A missed call has its own line on the lock screen of the phone and never takes the place of a warning | Otherwise a scammer could push the warning away by calling |
+| 2026-12-25 | 7.3 | The phone asks for the microphone before it calls anybody, and before it says yes to a call. Without it the call ends, and the page says why | Otherwise the other person would answer and hear nothing |
+| 2026-12-25 | 7.3 | The earpiece comes first in every call, also when the last one used the loudspeaker | Nothing private may come out of the loudspeaker for a moment |
+| 2026-12-25 | 7.3 | The connection to the server stays open during a call, also when the app is not on the screen | The end of the call and, later, its warnings come that way |
+| 2026-12-25 | 7.3 | An app that was closed in the middle of a call does not go back into it. The server ends the call after 20 seconds | The person closed it, and a microphone that opens by itself after a start would be a fright |

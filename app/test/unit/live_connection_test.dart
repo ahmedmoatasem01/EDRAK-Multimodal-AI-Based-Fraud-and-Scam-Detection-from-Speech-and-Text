@@ -4,6 +4,7 @@ import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -210,6 +211,45 @@ void main() {
     expect(online, [true]);
     await tester.pump(const Duration(seconds: 1));
     expect(online, [true, false]);
+  });
+
+  testWidgets('stays connected during a call, and until its end', (
+    tester,
+  ) async {
+    final socket = await connected(tester);
+    void call(String state) => socket.say({
+      'type': 'call',
+      'call_id': 'k1',
+      'conversation_id': 'chat',
+      'state': state,
+      'checked': false,
+      if (state == 'ended') 'end_reason': 'hung_up',
+    });
+
+    call('ringing');
+    await settle(tester);
+    backend.rest();
+    call('connected');
+    await tester.pump(const Duration(minutes: 1));
+    expect(socket.closedByPhone, isFalse, reason: 'a warning must get through');
+    call('ended');
+    await settle(tester);
+    expect(messages.last, isA<CallUpdate>());
+    expect(socket.closedByPhone, isTrue);
+
+    // The app is in front when it ends.
+    backend.wake();
+    await settle(tester);
+    server.after['/v1/calls'] = (200, '{"call_id": "k2", "state": "ringing"}');
+    server.after['/v1/calls/k2/cancel'] = (200, '{"state": "ended"}');
+    await done(
+      tester,
+      backend.startCall(
+        const NewCall(clientId: 'c1', conversationId: 'chat', noticeOk: true),
+      ),
+    );
+    await done(tester, backend.cancelCall('k2'));
+    expect(server.sockets.last.closedByPhone, isFalse);
   });
 
   testWidgets('waits for the answer to the last message, and takes no others', (

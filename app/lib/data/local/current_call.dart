@@ -15,6 +15,7 @@ class CurrentCall {
     this.speaker = false,
     this.muted = false,
     this.offline = false,
+    this.deaf = false,
     this.warning,
     this.hidden = false,
     this.noticeOk = false,
@@ -38,6 +39,9 @@ class CurrentCall {
 
   /// It could not start, because there is no connection.
   final bool offline;
+
+  /// It ended here, because the phone does not let EDRAK use the microphone.
+  final bool deaf;
 
   /// The last warning that came during this call. The page keeps its colours until the end.
   final Decision? warning;
@@ -72,6 +76,7 @@ class CurrentCall {
     bool? speaker,
     bool? muted,
     bool? offline,
+    bool? deaf,
     Decision? warning,
     bool? hidden,
     bool? noticeOk,
@@ -89,6 +94,7 @@ class CurrentCall {
     speaker: speaker ?? this.speaker,
     muted: muted ?? this.muted,
     offline: offline ?? this.offline,
+    deaf: deaf ?? this.deaf,
     warning: warning ?? this.warning,
     hidden: hidden ?? this.hidden,
     noticeOk: noticeOk ?? this.noticeOk,
