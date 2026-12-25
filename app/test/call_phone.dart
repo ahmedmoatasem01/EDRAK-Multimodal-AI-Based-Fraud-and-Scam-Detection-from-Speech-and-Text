@@ -45,6 +45,19 @@ class TestCallPhone implements CallPhone {
   @override
   Future<void> end(String callId) async => did.add('end $callId');
 
+  /// What comes back when the person heard the notice, or not. Null: our page asks.
+  Completer<bool>? heard;
+
+  @override
+  Future<bool> speakNotice(String callId, String text) async {
+    if (heard == null) return false;
+    did.add('speak $text');
+    return heard!.future;
+  }
+
+  @override
+  Future<void> hushNotice() async => did.add('hush');
+
   @override
   Future<void> showCall() async => did.add('show');
 

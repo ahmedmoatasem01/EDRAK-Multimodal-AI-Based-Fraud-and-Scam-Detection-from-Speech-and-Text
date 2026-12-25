@@ -42,6 +42,7 @@ public final class CallPart: NSObject, FlutterPlugin {
   private var waiting: [(String, UUID)] = []
 
   private let names = Names()
+  private let notice = SpokenNotice()
   private let controller = CXCallController()
   private let registry = PKPushRegistry(queue: .main)
   private let provider: CXProvider = {
@@ -99,6 +100,11 @@ public final class CallPart: NSObject, FlutterPlugin {
       if let id { talk(id, name, connected: said["since"] is NSNumber) }
     case "mute":
       if let id, let on = said["on"] as? Bool { mute(id, on) }
+    case "speak":
+      speak(id, said["text"] as? String, result)
+      return
+    case "hush":
+      notice.stop()
     case "end":
       if let id { end(id, call?.rings == true ? .unanswered : .remoteEnded) }
     case "showCall", "leaveCall", "hide":
@@ -205,6 +211,15 @@ public final class CallPart: NSObject, FlutterPlugin {
     }
   }
 
+  /// Gives back whether the person heard all of it. False at once when our own page is there to ask.
+  private func speak(_ id: UUID?, _ text: String?, _ result: @escaping FlutterResult) {
+    guard let text, call?.id == id, UIApplication.shared.applicationState != .active else {
+      result(false)
+      return
+    }
+    notice.say(text, hasSound: hasSound) { result($0) }
+  }
+
   private func mute(_ id: UUID, _ on: Bool) {
     guard let call, call.id == id, call.muted != on else { return }
     controller.request(CXTransaction(action: CXSetMutedCallAction(call: id, muted: on))) { _ in }
@@ -225,6 +240,7 @@ public final class CallPart: NSObject, FlutterPlugin {
 
   private func forgetCall() {
     call = nil
+    notice.stop()
     quiet()
   }
 
@@ -344,6 +360,7 @@ extension CallPart: CXProviderDelegate {
 
   private func soundIs(_ on: Bool) {
     hasSound = on
+    if on { notice.soundIsThere() }
     if listens { channel?.invokeMethod("sound", arguments: on) }
   }
 

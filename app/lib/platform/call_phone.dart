@@ -39,6 +39,13 @@ abstract interface class CallPhone {
   Future<void> mute(String callId, {required bool on});
   Future<void> end(String callId);
 
+  /// Reads the notice of a call to somebody who answered where our page cannot show: on an iPhone with EDRAK not on the
+  /// screen (rule R3). True when they heard all of it. False also when our page is there to ask.
+  Future<bool> speakNotice(String callId, String text);
+
+  /// Our page asked in the meantime.
+  Future<void> hushNotice();
+
   /// The page of a call may lie over the lock of the phone, and no other page.
   Future<void> showCall();
 
@@ -85,6 +92,12 @@ class NoCallPhone implements CallPhone {
 
   @override
   Future<void> end(String callId) async {}
+
+  @override
+  Future<bool> speakNotice(String callId, String text) async => false;
+
+  @override
+  Future<void> hushNotice() async {}
 
   @override
   Future<void> showCall() async {}
@@ -171,6 +184,20 @@ class _ThisPhone implements CallPhone {
 
   @override
   Future<void> end(String callId) => _quietly(() => PhoneCalls.end(callId));
+
+  @override
+  Future<bool> speakNotice(String callId, String text) async {
+    var heard = false;
+    if (_isApple) {
+      await _quietly(() async => heard = await PhoneCalls.speak(callId, text));
+    }
+    return heard;
+  }
+
+  @override
+  Future<void> hushNotice() async {
+    if (_isApple) await _quietly(PhoneCalls.hush);
+  }
 
   @override
   Future<void> showCall() => _quietly(PhoneCalls.showCall);

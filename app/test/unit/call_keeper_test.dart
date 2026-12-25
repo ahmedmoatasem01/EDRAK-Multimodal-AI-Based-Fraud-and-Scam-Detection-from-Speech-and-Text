@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/call_keeper.dart';
 import 'package:edrak/data/local/on_phone.dart';
@@ -6,6 +8,7 @@ import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/platform/call_phone.dart';
+import 'package:edrak/texts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -125,6 +128,42 @@ void main() {
     await tester.pump();
     expect(store.state.call!.muted, isFalse);
     expect(phone.did, isEmpty, reason: 'the phone knows it already');
+  });
+
+  /// Rule R3, the row of the iPhone.
+  Future<void> answeredElsewhere(WidgetTester tester) async {
+    phone.heard = Completer();
+    await news(tester, CallState.ringing);
+    phone.given.add((CallWish.answered, 'k1'));
+    await tester.pump();
+  }
+
+  check('the notice is read where our page cannot show', (tester) async {
+    await answeredElsewhere(tester);
+    expect(phone.did.last, 'speak ${Texts.noticeNotChecked}');
+    await tester.pump(const Duration(seconds: 5));
+    expect(server.asked, ['answer'], reason: 'no yes before the end of it');
+    phone.heard!.complete(true);
+    await tester.pump();
+    expect(server.asked, ['answer', 'notice true']);
+  });
+
+  check('hanging up while it is read means no', (tester) async {
+    await answeredElsewhere(tester);
+    phone.given.add((CallWish.hungUp, 'k1'));
+    phone.heard!.complete(false);
+    await tester.pump();
+    expect(server.asked, ['answer', 'end']);
+  });
+
+  check('our page came and asked while it was read', (tester) async {
+    await answeredElsewhere(tester);
+    await store.acceptNotice();
+    await tester.pump();
+    expect(phone.did.last, 'hush');
+    phone.heard!.complete(true);
+    await tester.pump();
+    expect(server.asked, ['answer', 'notice true']);
   });
 
   check('another call than the one that was answered only rings', (

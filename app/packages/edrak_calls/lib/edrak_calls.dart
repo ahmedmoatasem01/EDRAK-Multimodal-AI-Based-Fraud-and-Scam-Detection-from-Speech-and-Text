@@ -93,6 +93,17 @@ abstract final class PhoneCalls {
   static Future<void> end(String callId) =>
       _channel.invokeMethod<void>('end', {'call_id': callId});
 
+  /// Only on an iPhone, where Apple's page hides ours: reads the notice to the person who answered. False when they did
+  /// not hear all of it, or when our page is there to ask.
+  static Future<bool> speak(String callId, String text) async =>
+      await _channel.invokeMethod<bool>('speak', {
+        'call_id': callId,
+        'text': text,
+      }) ??
+      false;
+
+  static Future<void> hush() => _channel.invokeMethod<void>('hush');
+
   static Future<void> showCall() => _channel.invokeMethod<void>('showCall');
 
   static Future<void> leaveCall({required bool ask}) =>
