@@ -323,3 +323,5 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 7.5 | The app makes its Flutter engine itself, at the start, instead of the storyboard | A push of a call starts the app without a page. The engine of the storyboard would only start when somebody opens the app |
 | 2026-12-26 | 7.5 | Three functions of the call library are marked as experimental: they let Apple's call page own the sound | There is no other way in this library. Its version is fixed, and an update needs a test on an iPhone |
 | 2026-12-26 | 7.6 | Until the team has recorded the two spoken notices, a voice of the iPhone reads the approved texts | It needs no file and no network, and says exactly what `docs/COPY.md` says |
+| 2026-12-26 | 7.7 | Answering a normal phone call ends the call of EDRAK, on both kinds of phone | Android gives the microphone to the phone call. The other person would hear nothing and not know why. Apple's call page offers the same: "End and accept" |
+| 2026-12-26 | 7.7 | The loudspeaker button wins over a headset. Without it a headset comes first, then the earpiece | Whoever presses it wants the loudspeaker |

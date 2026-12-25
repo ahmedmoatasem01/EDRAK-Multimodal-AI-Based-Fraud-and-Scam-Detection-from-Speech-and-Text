@@ -20,9 +20,11 @@ internal class RingSound(
 
     fun start() {
         if (tone != null || shakes != null) return
-        val mode = context.getSystemService(AudioManager::class.java).ringerMode
-        if (mode == AudioManager.RINGER_MODE_SILENT) return
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio.ringerMode == AudioManager.RINGER_MODE_SILENT) return
         vibrate()
+        // The person talks to somebody else, with the phone at the ear.
+        if (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION) return
         val address = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE) ?: return
         tone =
             RingtoneManager.getRingtone(context, address)?.apply {

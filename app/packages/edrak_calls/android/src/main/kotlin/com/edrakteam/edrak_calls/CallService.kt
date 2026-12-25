@@ -16,6 +16,7 @@ import androidx.core.app.ServiceCompat
 class CallService : Service() {
     private var awake: PowerManager.WakeLock? = null
     private val sound by lazy { RingSound(this) }
+    private val around by lazy { Around(this) { Calls.talking?.let { hangUp(it.callId) } } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -32,7 +33,7 @@ class CallService : Service() {
         val callId = intent?.getStringExtra(Page.CALL)
         when (intent?.action) {
             DECLINE -> decline(callId)
-            HANG_UP -> callId?.let { Calls.tellDart?.invoke("hungUp", it) ?: Calls.end(this, it) }
+            HANG_UP -> callId?.let { hangUp(it) }
         }
         show()
         return START_NOT_STICKY
@@ -75,8 +76,13 @@ class CallService : Service() {
         stayAwake()
     }
 
+    private fun hangUp(callId: String) {
+        Calls.tellDart?.invoke("hungUp", callId) ?: Calls.end(this, callId)
+    }
+
     private fun talk(call: Talking) {
         quiet()
+        if (call.since != null) around.start()
         val listens = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         front(Notes.TALK_ID, Notes(this).talk(call), if (listens) CALL or MICROPHONE else CALL)
     }
@@ -122,6 +128,7 @@ class CallService : Service() {
 
     private fun leave() {
         quiet()
+        around.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -134,6 +141,7 @@ class CallService : Service() {
     override fun onDestroy() {
         running = null
         quiet()
+        around.stop()
         super.onDestroy()
     }
 

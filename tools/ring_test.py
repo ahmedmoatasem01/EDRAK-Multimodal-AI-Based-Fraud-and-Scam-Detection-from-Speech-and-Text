@@ -231,7 +231,7 @@ class Test:
         call = self.omar.ask("GET", f"/calls/{call_id}").json()
         return call["state"], call["end_reason"]
 
-    def talk(self, call_id: str, seconds: float, meanwhile: Callable[[], None]) -> None:
+    def talk(self, call_id: str, seconds: float, meanwhile: Callable[[], None]) -> list[bool]:
         """Omar is in the room too, and hears the phone."""
 
         async def run() -> Voice:
@@ -244,8 +244,10 @@ class Test:
             return voice
 
         voice = asyncio.run(run())
-        heard = sum(count > 0.8 for count, _ in voice.heard)
-        self.check(f"Omar hears the phone ({heard} whole seconds)", heard >= seconds - 4)
+        whole = [count > 0.8 for count, _ in voice.heard]
+        print("       second by second:", "".join(".#"[one] for one in whole))
+        self.check(f"Omar hears the phone ({sum(whole)} whole seconds)", sum(whole) >= seconds - 4)
+        return whole
 
     # --- The cases ---
 
@@ -330,6 +332,96 @@ class Test:
         self.talk(call_id, 6, meanwhile)
         phone.adb("shell", "cmd", "statusbar", "collapse")
         self.check("nothing of EDRAK stays", soon(lambda: not phone.service() and not phone.lines(), 8))
+
+    # Task 7.7, what happens around a call.
+
+    def _talking(self, meanwhile: Callable[[str], None], seconds: float = 4) -> None:
+        """Answers with the app open, and goes on while they talk."""
+        phone = self.phone
+        phone.close_app()
+        phone.start()
+        phone.wait_for("RING chats", 40)
+        call_id = self.call()
+        self.check("it rings", soon(phone.rings, 8))
+        phone.press("Answer", in_shade=False)
+        self.check("both said yes", soon(lambda: self.state(call_id)[0] in ("connecting", "connected"), 40))
+        self.talk(call_id, seconds, lambda: meanwhile(call_id))
+
+    def at_the_ear(self) -> None:
+        phone = self.phone
+
+        def near(yes: bool) -> None:
+            phone.adb("emu", "sensor", "set", "proximity", "0" if yes else "1")
+
+        def dark() -> bool:
+            return "mProximityPositive=true" in phone.adb("shell", "dumpsys", "power")
+
+        def device() -> str:
+            found = re.search(r"Active communication device:.* type:(\w+)", phone.adb("shell", "dumpsys", "audio"))
+            return found[1] if found else ""
+
+        def meanwhile(call_id: str) -> None:
+            # The emulators of Android 12 and 16 have no earpiece, so there it stays bright.
+            has_ear = device() == "earpiece"
+            print(f"       the sound comes out of: {device()}")
+            near(True)
+            time.sleep(2)
+            self.check("dark at the ear" if has_ear else "no earpiece: it stays bright", dark() == has_ear)
+            near(False)
+            self.check("bright again", soon(lambda: not dark(), 4))
+            x, y = re.findall(r"RING speaker at (\d+) (\d+)", phone.said())[-1]
+            phone.adb("shell", "input", "tap", x, y)
+            time.sleep(1.5)
+            self.check("the loudspeaker", device() == "speaker")
+            near(True)
+            time.sleep(2)
+            self.check("with the loudspeaker it stays bright", not dark())
+            near(False)
+            self.omar.ask("POST", f"/calls/{call_id}/end")
+            self.check("after the call it is bright", soon(lambda: not dark(), 4))
+
+        try:
+            self._talking(meanwhile)
+        finally:
+            near(False)
+
+    def normal_call(self) -> None:
+        """A phone call comes in. Only answering it ends the call of EDRAK."""
+        phone = self.phone
+
+        def meanwhile(call_id: str) -> None:
+            phone.adb("emu", "gsm", "call", "5551234")
+            time.sleep(4)
+            phone.picture("ring_normal_call")
+            self.check("it rings, and they still talk", self.state(call_id)[0] == "connected")
+            phone.adb("emu", "gsm", "cancel", "5551234")
+            time.sleep(3)
+            self.check("declined: they still talk", self.state(call_id)[0] == "connected")
+            phone.adb("emu", "gsm", "call", "5551234")
+            time.sleep(3)
+            phone.adb("shell", "input", "keyevent", "CALL")
+            self.check("answered: EDRAK hangs up", soon(lambda: self.state(call_id) == ("ended", "hung_up"), 8))
+
+        try:
+            self._talking(meanwhile)
+        finally:
+            phone.adb("emu", "gsm", "cancel", "5551234")
+
+    def other_network(self) -> None:
+        """From the Wi-Fi to the mobile network and back."""
+        phone = self.phone
+
+        def meanwhile(call_id: str) -> None:
+            for way in ("disable", "enable"):
+                phone.adb("shell", "svc", "wifi", way)
+                time.sleep(12)
+                self.check(f"Wi-Fi {way}d: they still talk", self.state(call_id)[0] == "connected")
+            self.omar.ask("POST", f"/calls/{call_id}/end")
+
+        try:
+            self._talking(meanwhile)
+        finally:
+            phone.adb("shell", "svc", "wifi", "enable")
 
     def in_front(self) -> None:
         phone = self.phone
@@ -456,7 +548,15 @@ CASES = [
     "without_the_right",
     "without_the_service",
 ]
-CASES += ["late_and_locked", "late_and_cancelled", "tapped", "nobody_answers"]
+CASES += [
+    "at_the_ear",
+    "normal_call",
+    "other_network",
+    "late_and_locked",
+    "late_and_cancelled",
+    "tapped",
+    "nobody_answers",
+]
 
 
 def main() -> int:

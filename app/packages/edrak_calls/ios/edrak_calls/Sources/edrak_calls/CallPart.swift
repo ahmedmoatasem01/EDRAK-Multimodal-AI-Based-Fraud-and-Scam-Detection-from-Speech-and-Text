@@ -65,6 +65,8 @@ public final class CallPart: NSObject, FlutterPlugin {
     provider.setDelegate(self, queue: nil)
     registry.delegate = self
     registry.desiredPushTypes = [.voIP]
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(soundWentElsewhere), name: AVAudioSession.routeChangeNotification, object: nil)
   }
 
   func connect(to registrar: FlutterPluginRegistrar) {
@@ -207,6 +209,7 @@ public final class CallPart: NSObject, FlutterPlugin {
     }
     if connected, !now.connected {
       call?.connected = true
+      lookAtTheEar()
       if !now.incoming { provider.reportOutgoingCall(with: id, connectedAt: nil) }
     }
   }
@@ -238,8 +241,20 @@ public final class CallPart: NSObject, FlutterPlugin {
     if over.count > 20 { over.removeFirst() }
   }
 
+  /// The screen goes dark at the ear, so that no cheek hangs up, but only while the sound comes out there.
+  private func lookAtTheEar() {
+    let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+    UIDevice.current.isProximityMonitoringEnabled =
+      call?.connected == true && outputs.contains { $0.portType == .builtInReceiver }
+  }
+
+  @objc private func soundWentElsewhere() {
+    DispatchQueue.main.async { self.lookAtTheEar() }
+  }
+
   private func forgetCall() {
     call = nil
+    lookAtTheEar()
     notice.stop()
     quiet()
   }
