@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,6 +63,21 @@ class EdrakFieldBox extends StatelessWidget {
   );
 }
 
+/// The name over a field. The field itself says it to a screen reader.
+class EdrakFieldName extends StatelessWidget {
+  const EdrakFieldName(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text(
+      text,
+      style: EdrakType.note400.copyWith(color: EdrakColours.ink2),
+    ),
+  );
+}
+
 /// A Material text input without any of its own look.
 class EdrakTextInput extends StatelessWidget {
   const EdrakTextInput({
@@ -107,33 +124,50 @@ class EdrakTextInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
-    child: TextField(
-      controller: controller,
-      focusNode: focusNode,
-      onChanged: onChanged,
-      textInputAction: action,
-      minLines: 1,
-      maxLines: maxLines,
-      inputFormatters: [
-        if (digits) _Digits(),
-        if (maxLength case final most?) _Cut(most),
-      ],
-      keyboardType: keyboard,
-      autofillHints: autofill == null ? null : [autofill!],
-      // Addresses and codes are not words.
-      autocorrect: keyboard == null,
-      enableSuggestions: keyboard == null,
-      onSubmitted: onSubmitted,
-      autofocus: focused,
-      textAlign: align,
-      style: style.copyWith(color: EdrakColours.ink),
-      cursorWidth: 2,
-      decoration: InputDecoration(
-        isDense: true,
-        border: InputBorder.none,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        hintText: hint,
-        hintStyle: style.copyWith(color: EdrakColours.ink3),
+    // The hint goes away with the first letter, but the field keeps its name.
+    child: Semantics(
+      label: hint.isEmpty ? null : hint,
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        onChanged: onChanged,
+        textInputAction: action,
+        minLines: 1,
+        maxLines: maxLines,
+        inputFormatters: [
+          if (digits) _Digits(),
+          if (maxLength case final most?) _Cut(most),
+        ],
+        keyboardType: keyboard,
+        autofillHints: autofill == null ? null : [autofill!],
+        // Addresses and codes are not words.
+        autocorrect: keyboard == null,
+        enableSuggestions: keyboard == null,
+        onSubmitted: onSubmitted,
+        autofocus: focused,
+        textAlign: align,
+        style: style.copyWith(color: EdrakColours.ink),
+        cursorWidth: 2,
+        decoration: InputDecoration(
+          isDense: true,
+          border: InputBorder.none,
+          // With small letters too it fills its box, so that a finger meets it.
+          contentPadding: EdgeInsets.symmetric(
+            vertical: max(
+              12,
+              (EdrakTouch.minTarget - 2 - style.fontSize! * style.height!) / 2,
+            ),
+          ),
+          // An empty one too: without it the text stands a little lower.
+          hint: ExcludeSemantics(
+            child: Text(
+              hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(color: EdrakColours.ink3),
+            ),
+          ),
+        ),
       ),
     ),
   );

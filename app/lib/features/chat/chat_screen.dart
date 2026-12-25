@@ -369,7 +369,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           motion: EdrakMotions.bubbleIn,
           play: isNew,
           child: Padding(
-            padding: EdgeInsets.only(top: place == 0 ? 0 : EdrakSpace.s8),
+            // The space around a caution belongs to it, so that it can be met.
+            padding: EdgeInsets.only(
+              top: place == 0 || entry is CautionEntry
+                  ? 0
+                  : entries[place - 1] is CautionEntry
+                  ? EdrakSpace.s2
+                  : EdrakSpace.s8,
+            ),
             child: switch (entry) {
               DayEntry(:final day) => Padding(
                 padding: const EdgeInsets.only(bottom: EdrakSpace.s6),
@@ -379,6 +386,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               CautionEntry(:final text, :final decision) => Center(
                 child: EdrakCautionPill(
                   text,
+                  around: EdgeInsets.only(
+                    top: place == 0 ? 0 : EdrakSpace.s8,
+                    bottom: place == count - 1 ? 0 : EdrakSpace.s6,
+                  ),
                   onDetails: () => _details(decision),
                 ),
               ),

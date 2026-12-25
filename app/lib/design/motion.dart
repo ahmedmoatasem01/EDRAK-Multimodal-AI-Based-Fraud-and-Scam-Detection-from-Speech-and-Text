@@ -32,6 +32,9 @@ abstract final class EdrakMotions {
   static const double breatheScale = 1.045;
   static const int warningRingTimes = 2;
 
+  /// So long new buttons in the place of old ones take no tap.
+  static const settle = Duration(milliseconds: 600);
+
   /// Before this nobody notices that something takes time.
   static const waitShows = Duration(milliseconds: 300);
   static const holdRingBack = Duration(milliseconds: 250);

@@ -45,7 +45,6 @@ class EdrakWarningCard extends StatelessWidget {
     child: Semantics(
       container: true,
       explicitChildNodes: true,
-      label: Texts.warning,
       child: Container(
         decoration: BoxDecoration(
           color: inCall ? EdrakColours.cwCard : EdrakColours.wcard,
@@ -67,10 +66,17 @@ class EdrakWarningCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  GestureDetector(
-                    onTap: onDetails,
-                    behavior: HitTestBehavior.opaque,
-                    child: _Words(title: title, line: line, inCall: inCall),
+                  // Read at once when it comes, as one text with "Warning" in front.
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    button: onDetails != null,
+                    label: Texts.warning,
+                    child: GestureDetector(
+                      onTap: onDetails,
+                      behavior: HitTestBehavior.opaque,
+                      child: _Words(title: title, line: line, inCall: inCall),
+                    ),
                   ),
                   const SizedBox(height: EdrakSpace.s16),
                   Row(
@@ -146,29 +152,24 @@ class _Words extends StatelessWidget {
       ),
       const SizedBox(width: EdrakSpace.s12),
       Expanded(
-        child: Semantics(
-          liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: EdrakType.titleCard600.copyWith(
-                  color: inCall
-                      ? EdrakColours.cwCardInk
-                      : EdrakColours.wcardInk,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: EdrakType.titleCard600.copyWith(
+                color: inCall ? EdrakColours.cwCardInk : EdrakColours.wcardInk,
               ),
-              Text(
-                line,
-                style: EdrakType.note400.copyWith(
-                  color: inCall
-                      ? EdrakColours.cwCardInk2
-                      : EdrakColours.wcardInk2,
-                ),
+            ),
+            Text(
+              line,
+              style: EdrakType.note400.copyWith(
+                color: inCall
+                    ? EdrakColours.cwCardInk2
+                    : EdrakColours.wcardInk2,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       // The place of the cross.

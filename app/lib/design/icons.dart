@@ -120,14 +120,17 @@ class EdrakIcon extends StatelessWidget {
   final String? label;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.string(
-    icon.svg(stroke: stroke),
-    width: size,
-    height: size,
-    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    semanticsLabel: label,
-    excludeFromSemantics: label == null,
-  );
+  Widget build(BuildContext context) {
+    final picture = SvgPicture.string(
+      icon.svg(stroke: stroke),
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      excludeFromSemantics: true,
+    );
+    // Read in one breath with the texts beside it, not as a picture of its own.
+    return label == null ? picture : Semantics(label: label, child: picture);
+  }
 }
 
 /// The white seal beside a name. Only for people whose name was checked.

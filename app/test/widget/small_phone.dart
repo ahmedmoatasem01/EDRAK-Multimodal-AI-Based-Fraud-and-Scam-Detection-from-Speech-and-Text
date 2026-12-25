@@ -10,6 +10,7 @@ Future<void> showOnPhone(
   ScreenState state, {
   Size size = const Size(320, 568),
   double textSize = 1,
+  Future<void> Function()? then,
 }) async {
   tester.view
     ..physicalSize = size
@@ -32,7 +33,9 @@ Future<void> showOnPhone(
       ),
     ),
   );
-  await loadState(tester, state);
+  // The size of an icon is known before it is read.
+  await loadState(tester, state, pictures: Duration.zero);
+  await then?.call();
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 1));
 }

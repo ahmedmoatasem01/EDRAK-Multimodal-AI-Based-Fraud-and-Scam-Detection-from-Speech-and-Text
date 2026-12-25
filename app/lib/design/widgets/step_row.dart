@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../texts.dart';
@@ -48,73 +49,99 @@ class EdrakStepRow extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
-        children: [
-          EdrakPress(
-            onTap: onMark,
-            label: done ? Texts.stepNotDone(number) : Texts.stepDone(number),
-            toggled: done,
-            child: AnimatedContainer(
-              duration: motion.duration,
-              curve: motion.curve,
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done ? EdrakColours.helpDone : EdrakColours.fade0,
-                border: Border.all(
-                  width: 1.5,
-                  color: switch (state) {
-                    EdrakStepState.done => EdrakColours.helpDone,
-                    EdrakStepState.current => EdrakColours.helpCurInk,
-                    EdrakStepState.todo => EdrakColours.helpTodoLine,
-                  },
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: Row(
+          children: [
+            _Read(
+              after: 2,
+              child: EdrakPress(
+                onTap: onMark,
+                label: done
+                    ? Texts.stepNotDone(number)
+                    : Texts.stepDone(number),
+                toggled: done,
+                child: AnimatedContainer(
+                  duration: motion.duration,
+                  curve: motion.curve,
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: done ? EdrakColours.helpDone : EdrakColours.fade0,
+                    border: Border.all(
+                      width: 1.5,
+                      color: switch (state) {
+                        EdrakStepState.done => EdrakColours.helpDone,
+                        EdrakStepState.current => EdrakColours.helpCurInk,
+                        EdrakStepState.todo => EdrakColours.helpTodoLine,
+                      },
+                    ),
+                  ),
+                  child: done
+                      ? TweenAnimationBuilder<double>(
+                          tween: Tween(
+                            begin: reduceMotionOf(context) ? 1 : 0,
+                            end: 1,
+                          ),
+                          duration: tick.duration,
+                          curve: tick.curve,
+                          builder: (context, value, child) =>
+                              Transform.scale(scale: value, child: child),
+                          child: const EdrakIcon(
+                            EdrakIcons.tick,
+                            size: 17,
+                            color: EdrakColours.helpTick,
+                          ),
+                        )
+                      : Text(
+                          '$number',
+                          textScaler: TextScaler.noScaling,
+                          style: EdrakType.label500.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
+                        ),
                 ),
               ),
-              child: done
-                  ? TweenAnimationBuilder<double>(
-                      tween: Tween(
-                        begin: reduceMotionOf(context) ? 1 : 0,
-                        end: 1,
-                      ),
-                      duration: tick.duration,
-                      curve: tick.curve,
-                      builder: (context, value, child) =>
-                          Transform.scale(scale: value, child: child),
-                      child: const EdrakIcon(
-                        EdrakIcons.tick,
-                        size: 17,
-                        color: EdrakColours.helpTick,
-                      ),
-                    )
-                  : Text(
-                      '$number',
-                      textScaler: TextScaler.noScaling,
-                      style: EdrakType.label500.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: ink,
-                      ),
-                    ),
             ),
-          ),
-          const SizedBox(width: EdrakSpace.s6),
-          Expanded(
-            child: Text(
-              text,
-              style: (done ? EdrakType.body400 : EdrakType.body600).copyWith(
-                color: done ? EdrakColours.helpDoneTitle : ink,
+            const SizedBox(width: EdrakSpace.s6),
+            Expanded(
+              child: _Read(
+                after: 0,
+                child: Text(
+                  text,
+                  style: (done ? EdrakType.body400 : EdrakType.body600)
+                      .copyWith(color: done ? EdrakColours.helpDoneTitle : ink),
+                ),
               ),
             ),
-          ),
-          if (onCall != null) ...[
-            const SizedBox(width: EdrakSpace.s8),
-            _CallButton(current: current, onTap: onCall!),
+            if (onCall != null) ...[
+              const SizedBox(width: EdrakSpace.s8),
+              _Read(
+                after: 1,
+                child: _CallButton(current: current, onTap: onCall!),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
+}
+
+/// The step is read first, then "Call", and the circle last.
+class _Read extends StatelessWidget {
+  const _Read({required this.after, required this.child});
+
+  final double after;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, sortKey: OrdinalSortKey(after), child: child);
 }
 
 class _CallButton extends StatelessWidget {

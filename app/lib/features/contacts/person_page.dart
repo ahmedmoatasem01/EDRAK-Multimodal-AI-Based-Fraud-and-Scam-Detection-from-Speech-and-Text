@@ -164,10 +164,7 @@ class _PersonPageState extends ConsumerState<PersonPage> {
     final wanted = _name.text.trim();
     final isNew = wanted.isNotEmpty && wanted != person.savedName;
     return [
-      Text(
-        Texts.saveAs,
-        style: EdrakType.note400.copyWith(color: EdrakColours.ink2),
-      ),
+      EdrakFieldName(Texts.saveAs),
       const SizedBox(height: EdrakSpace.s6),
       EdrakFieldBox(
         child: Semantics(

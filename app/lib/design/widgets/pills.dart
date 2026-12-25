@@ -27,10 +27,18 @@ class EdrakDayChip extends StatelessWidget {
 
 /// A quiet yellow note between the messages, up to two lines.
 class EdrakCautionPill extends StatelessWidget {
-  const EdrakCautionPill(this.text, {this.onDetails, super.key});
+  const EdrakCautionPill(
+    this.text, {
+    this.onDetails,
+    this.around = EdgeInsets.zero,
+    super.key,
+  });
 
   final String text;
   final VoidCallback? onDetails;
+
+  /// Empty space that belongs to the pill, so that a finger meets it.
+  final EdgeInsets around;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -39,19 +47,23 @@ class EdrakCautionPill extends StatelessWidget {
     button: onDetails != null,
     child: GestureDetector(
       onTap: onDetails,
-      child: _Pill(
-        minHeight: 34,
-        padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-        ground: EdrakColours.cautionBg,
-        line: EdrakColours.cautionLine,
-        child: _MarkAndText(
-          icon: 15,
-          iconColour: EdrakColours.caution,
-          gap: 8,
-          text: Text(
-            text,
-            style: EdrakType.label400.copyWith(
-              color: EdrakColours.cautionNoteInk,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: around,
+        child: _Pill(
+          minHeight: 34,
+          padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
+          ground: EdrakColours.cautionBg,
+          line: EdrakColours.cautionLine,
+          child: _MarkAndText(
+            icon: 15,
+            iconColour: EdrakColours.caution,
+            gap: 8,
+            text: Text(
+              text,
+              style: EdrakType.label400.copyWith(
+                color: EdrakColours.cautionNoteInk,
+              ),
             ),
           ),
         ),
@@ -104,58 +116,77 @@ class EdrakWarningPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => EdrakPress(
     onTap: onShow,
+    partsSpeak: true,
     child: _Pill(
       minHeight: EdrakTouch.minTarget,
-      padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+      padding: const EdgeInsets.only(left: 12),
       ground: inCall ? EdrakColours.cwPill : EdrakColours.wpill,
       line: inCall ? EdrakColours.cwPillLine : EdrakColours.wpillLine,
       child: Row(
         children: [
           Expanded(
-            child: GestureDetector(
-              onTap: onDetails,
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                // With the line around the pill it is as high as the pill.
-                constraints: const BoxConstraints(
-                  minHeight: EdrakTouch.minTarget - 2,
-                ),
-                padding: const EdgeInsets.fromLTRB(
-                  0,
-                  EdrakSpace.s8,
-                  EdrakSpace.s10,
-                  EdrakSpace.s8,
-                ),
-                child: Row(
-                  children: [
-                    EdrakIcon(
-                      EdrakIcons.mark,
-                      size: 18,
-                      color: inCall
-                          ? EdrakColours.cwPillIcon
-                          : EdrakColours.wpillIcon,
-                    ),
-                    const SizedBox(width: EdrakSpace.s10),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: EdrakType.note500.copyWith(
-                          color: inCall
-                              ? EdrakColours.cwPillInk
-                              : EdrakColours.wpillInk,
+            child: Semantics(
+              container: true,
+              button: onDetails != null,
+              child: GestureDetector(
+                onTap: onDetails,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  // With the line around the pill it is as high as the pill.
+                  constraints: const BoxConstraints(
+                    minHeight: EdrakTouch.minTarget - 2,
+                  ),
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    EdrakSpace.s8,
+                    EdrakSpace.s10,
+                    EdrakSpace.s8,
+                  ),
+                  child: Row(
+                    children: [
+                      EdrakIcon(
+                        EdrakIcons.mark,
+                        size: 18,
+                        color: inCall
+                            ? EdrakColours.cwPillIcon
+                            : EdrakColours.wpillIcon,
+                      ),
+                      const SizedBox(width: EdrakSpace.s10),
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: EdrakType.note500.copyWith(
+                            color: inCall
+                                ? EdrakColours.cwPillInk
+                                : EdrakColours.wpillInk,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          Text(
-            Texts.show,
-            style: EdrakType.note500.copyWith(
-              fontWeight: FontWeight.w600,
-              color: inCall ? EdrakColours.cwPillShow : EdrakColours.wpillShow,
+          Semantics(
+            container: true,
+            button: true,
+            onTap: onShow,
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: EdrakTouch.minTarget - 2,
+              ),
+              padding: const EdgeInsets.only(right: 16),
+              alignment: Alignment.center,
+              child: Text(
+                Texts.show,
+                style: EdrakType.note500.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: inCall
+                      ? EdrakColours.cwPillShow
+                      : EdrakColours.wpillShow,
+                ),
+              ),
             ),
           ),
         ],

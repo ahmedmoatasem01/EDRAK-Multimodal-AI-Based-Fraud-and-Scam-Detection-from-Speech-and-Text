@@ -64,16 +64,18 @@ class ScreenState {
   final Future<void> Function(WidgetTester tester)? act;
 }
 
-/// Lets the page come, does what the person does, and lets it come to rest.
-Future<void> loadState(WidgetTester tester, ScreenState state) async {
+/// Lets the page come, does what the person does, and lets it come to rest. [pictures] is the time to read icons.
+Future<void> loadState(
+  WidgetTester tester,
+  ScreenState state, {
+  Duration pictures = const Duration(milliseconds: 20),
+}) async {
   for (var i = 0; i < 8; i++) {
     if (i == 4) {
       if (state.act == null) return;
       await state.act!(tester);
     }
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
+    await tester.runAsync(() => Future<void>.delayed(pictures));
     await tester.pump(const Duration(milliseconds: 300));
   }
 }

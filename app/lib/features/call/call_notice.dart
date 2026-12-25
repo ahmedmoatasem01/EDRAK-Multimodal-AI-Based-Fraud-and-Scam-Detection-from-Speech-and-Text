@@ -40,12 +40,17 @@ class CallNoticePanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _textOf(checks: checks),
-              textAlign: TextAlign.center,
-              style: EdrakType.body400,
+          // On a small phone with large text it scrolls. The buttons always stay.
+          Flexible(
+            child: SingleChildScrollView(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _textOf(checks: checks),
+                  textAlign: TextAlign.center,
+                  style: EdrakType.body400,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: EdrakSpace.s20),
