@@ -229,7 +229,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               child: LayoutBuilder(
                 builder: (context, box) => Column(
                   children: [
-                    Expanded(child: _messages(chat, person, data, gone: gone)),
+                    Expanded(
+                      child: _messages(chat, entries, person, data, gone: gone),
+                    ),
                     _warning(chat, person, box.maxHeight),
                   ],
                 ),
@@ -275,12 +277,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Widget _messages(
     Chat chat,
+    List<ChatEntry> entries,
     Contact? person,
     StoreData data, {
     required bool gone,
   }) => Stack(
     children: [
-      Positioned.fill(child: _list(chat, entriesOf(chat))),
+      Positioned.fill(child: _list(chat, entries)),
       Positioned(
         top: 0,
         left: 0,
@@ -341,6 +344,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   Widget _list(Chat chat, List<ChatEntry> entries) {
     final now = ref.watch(clockProvider)();
     final count = entries.length;
+    late final places = placesOf(entries);
     return ListView.builder(
       controller: _scroll,
       // The newest is number 0, so a chat of 5,000 messages opens at its end at once.
@@ -354,10 +358,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       ),
       itemCount: count,
       findChildIndexCallback: (key) {
-        final index = entries.lastIndexWhere(
-          (entry) => entry.key == (key as ValueKey<String>).value,
-        );
-        return index < 0 ? null : count - 1 - index;
+        final place = places((key as ValueKey<String>).value);
+        return place == null ? null : count - 1 - place;
       },
       itemBuilder: (context, index) {
         final place = count - 1 - index;
