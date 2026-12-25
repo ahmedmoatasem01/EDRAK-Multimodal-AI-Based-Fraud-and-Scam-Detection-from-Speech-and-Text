@@ -23,7 +23,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 1.7 | Finished | 85 example files: 33 live messages, 42 requests and errors, 10 for the listener. The Python test accepts all of them, finds an example for every message and every request, and refuses 20 wrong ones. The Dart test reads the phone's 75 files, and writing them again gives the same content (`health` is only opened: the app never asks for it). 351 app tests and 171 Python tests pass. A place after an emoji is right in both languages | 2026-12-25 |
 | 1.8 | Finished | The app runs with no server. All 10 scripts play to their end in the tests, with the level the rules give. 31 tests also cover: a break of the connection, missed, declined and early ended calls, block, "I already did it", wrong codes, my own messages and calls. 383 app tests and 171 Python tests pass. On an emulator (Android 16) without a network, "Bank scam in a chat" played to its end | 2026-12-25 |
 | 1.9 | Waits for the team | It needs two Android phones and a Firebase project. Phase 2 goes on meanwhile | 2026-12-25 |
-| 2.1 | Built. Its pictures wait for the first run on Linux | Beside `01_welcome.png` it looks the same; the words stand one point lower. The movement of the design runs once. Both buttons are pressed in tests, on screens of 390, 360 and 320 wide, with 100 % and 200 % text, and with all 10 scripts | 2026-12-25 |
+| 2.1 | Done | Beside `01_welcome.png` it looks the same; the words stand one point lower. The movement of the design runs once. Both buttons are pressed in tests, on screens of 390, 360 and 320 wide, with 100 % and 200 % text, and with all 10 scripts | 2026-12-25 |
 
 ## Waiting for the team
 
