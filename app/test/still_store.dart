@@ -6,6 +6,7 @@ import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -79,8 +80,23 @@ class MemoryPhone implements OnPhone {
 
   final Map<String, String> values;
 
+  /// The storage cannot be opened now.
+  bool locked = false;
+
   @override
-  Future<String?> read(String key) async => values[key];
+  Future<String?> read(String key) async => locked ? null : values[key];
+
+  @override
+  Future<String?> need(String key) async =>
+      locked ? throw PlatformException(code: 'locked') : values[key];
+
+  @override
+  Future<void> keep(String key, String value) async =>
+      locked ? throw PlatformException(code: 'locked') : values[key] = value;
+
+  @override
+  Future<void> clear() async =>
+      locked ? throw PlatformException(code: 'locked') : values.clear();
 
   @override
   Future<void> write(String key, String? value) async {

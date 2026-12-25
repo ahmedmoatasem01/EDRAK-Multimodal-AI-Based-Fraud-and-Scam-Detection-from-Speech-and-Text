@@ -43,6 +43,8 @@ class ServerBackend implements Backend {
   /// How many seconds to wait before each new try without a connection.
   static const retryWaits = [1, 2, 4, 8, 16, 30];
 
+  /// Whose sign-in this is. It stays after the sign-in ended, so that the same person finds the chats again.
+  static const accountKey = 'account_id';
   static const _refreshKey = 'refresh_token';
   static const _deviceKey = 'device_id';
 
@@ -372,6 +374,7 @@ class ServerBackend implements Backend {
     _turn++;
     _drop();
     _access = answer.access;
+    await _phone.write(accountKey, answer.accountId);
     await _phone.write(_refreshKey, answer.refresh);
     _out = false;
     unawaited(_connect());

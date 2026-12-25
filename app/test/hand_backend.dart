@@ -1,0 +1,111 @@
+import 'dart:async';
+
+import 'package:edrak/data/models/decision.dart';
+import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
+import 'package:edrak/data/models/server_message.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
+import 'package:flutter/foundation.dart';
+
+/// A back end that does only what the test says.
+class HandBackend implements Backend {
+  final _messages = StreamController<ServerMessage>.broadcast(sync: true);
+  final sent = <PhoneMessage>[];
+
+  @override
+  final ValueNotifier<bool> online = ValueNotifier(true);
+
+  @override
+  Stream<ServerMessage> get messages => _messages.stream;
+
+  void say(ServerMessage message) => _messages.add(message);
+
+  int starts = 0;
+
+  @override
+  void start() => starts++;
+
+  @override
+  Future<void> close() => _messages.close();
+
+  @override
+  bool send(PhoneMessage message) {
+    if (online.value) sent.add(message);
+    return online.value;
+  }
+
+  final reports = <Report>[];
+
+  @override
+  Future<void> report(Report report) async => reports.add(report);
+
+  /// The other requests get no answer.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw const OfflineException();
+}
+
+const _ui = DecisionUi(
+  sound: false,
+  vibrate: false,
+  fullScreen: false,
+  protectionNotice: false,
+  badges: [],
+  showToOtherParty: false,
+);
+const _loud = DecisionUi(
+  sound: true,
+  vibrate: true,
+  fullScreen: false,
+  protectionNotice: false,
+  badges: [],
+  showToOtherParty: false,
+);
+
+DecisionItem decision(
+  int seq,
+  Level level, {
+  String event = 'e1',
+  String object = 'OTP',
+  bool? checked = true,
+  bool loud = false,
+}) => DecisionItem(
+  itemId: 'd$seq',
+  decision: Decision(
+    conversationId: 'c',
+    eventId: event,
+    cardId: 'card-$event',
+    revision: 0,
+    decisionSeq: seq,
+    decidedAt: DateTime.utc(2026),
+    level: level,
+    reason: level == Level.safe
+        ? null
+        : Reason(template: 'warn:request', facts: {'object_type': object}),
+    help: null,
+    ui: loud ? _loud : _ui,
+    slots: [
+      Slot(
+        slotId: object,
+        action: null,
+        objectType: null,
+        status: 'pending',
+        level: level,
+      ),
+    ],
+    text: '',
+    checked: checked,
+  ),
+);
+
+MessageItem message(int seq, {String? event, VoiceNote? note}) => MessageItem(
+  itemId: 'm$seq',
+  eventId: event ?? 'e$seq',
+  conversationId: 'c',
+  seq: seq,
+  from: 'them',
+  channel: note == null ? MessageChannel.chat : MessageChannel.voiceNote,
+  sentAt: DateTime.utc(2026, 1, 1, 0, seq),
+  text: note == null ? 'hello $seq' : null,
+  note: note,
+);

@@ -82,6 +82,13 @@ flutter build apk --debug --target-platform android-x64 -t integration_test/brea
 uv run python tools/break_test.py emulator-5554
 ```
 
+The test of the storage (task 5.2) kills the app, copies its files and installs it again. It needs no server, only an emulator:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/storage_test.dart --dart-define-from-file=config/server.json
+uv run python tools/storage_test.py emulator-5554
+```
+
 ### With the PostgreSQL 18 that is already installed
 
 Instead of the one in Docker. `psql` asks for the password of your own `postgres` user:

@@ -10,7 +10,7 @@ import 'package:edrak/data/models/values.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'store_test.dart' show HandBackend, decision;
+import '../hand_backend.dart' show HandBackend, decision;
 
 /// The order of warnings (task 3.4 and Appendix C): the highest `decision_seq` holds for the chat, whatever comes when.
 void main() {
