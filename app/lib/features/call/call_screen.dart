@@ -12,6 +12,7 @@ import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
+import 'package:edrak/design/widgets/one_line.dart';
 import 'package:edrak/design/widgets/call_circles.dart';
 import 'package:edrak/design/widgets/call_dock.dart';
 import 'package:edrak/design/widgets/press.dart';
@@ -286,10 +287,8 @@ class _Person extends StatelessWidget {
           ),
         ),
         SizedBox(height: warned ? EdrakSpace.s16 : EdrakSpace.s20),
-        Text(
+        EdrakOneLine(
           person?.name ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: EdrakType.titleScreen600,
         ),

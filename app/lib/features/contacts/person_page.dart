@@ -220,7 +220,7 @@ class _Who extends StatelessWidget {
       if (!person.saved) Texts.notInContacts,
       // A person can take any name, also that of a bank.
       if (person.saved && person.savedName != person.displayName)
-        Texts.ownName(person.displayName),
+        Texts.ownName(shownName(person.displayName)),
     ];
     return Row(
       children: [

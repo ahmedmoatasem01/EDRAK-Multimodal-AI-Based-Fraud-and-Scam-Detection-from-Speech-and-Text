@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/backend_provider.dart';
@@ -49,6 +50,7 @@ import 'package:material_ui/material_ui.dart';
 import '../picture_data.dart';
 import '../still_store.dart';
 import '../test_phone.dart';
+import '../worst_content.dart';
 
 /// A whole page in one state. [approved] is its picture in `design/ui_handoff/screens`, if it has one.
 class ScreenState {
@@ -60,6 +62,20 @@ class ScreenState {
 
   /// What the person does before the picture is taken.
   final Future<void> Function(WidgetTester tester)? act;
+}
+
+/// Lets the page come, does what the person does, and lets it come to rest.
+Future<void> loadState(WidgetTester tester, ScreenState state) async {
+  for (var i = 0; i < 8; i++) {
+    if (i == 4) {
+      if (state.act == null) return;
+      await state.act!(tester);
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 }
 
 void _nothing() {}
@@ -98,7 +114,7 @@ class _Answers implements Backend {
 
 /// The real store, but it starts with what is in the picture.
 class _FilledStore extends Store {
-  _FilledStore(this.data);
+  _FilledStore(StoreData data) : data = contentOfPictures(data);
 
   final StoreData data;
 
@@ -632,6 +648,55 @@ final screenStates = <ScreenState>[
     await tester.pump();
     await _press(tester, Texts.pay);
   }),
+  ScreenState(
+    'screen_worst_chats',
+    (_) => _inFrame(
+      EdrakTab.chats,
+      allWorst(chatsOfThePicture),
+      const ChatsPage(),
+    ),
+  ),
+  ScreenState(
+    'screen_worst_calls',
+    (_) => _inFrame(
+      EdrakTab.calls,
+      allWorst(callsOfThePicture),
+      const CallsPage(),
+    ),
+  ),
+  for (final worst in Worst.values) ...[
+    ScreenState(
+      'screen_worst_chat_${worst.name}',
+      (_) => withData(
+        worst.putIn(
+          warnedChat().copyWith(
+            chats: {
+              'chat-bank': warnedChat().chats['chat-bank']!.copyWith(
+                lines: [
+                  for (final (i, words) in [
+                    worst.message.substring(0, min(160, worst.message.length)),
+                    worst.message.substring(0, min(40, worst.message.length)),
+                  ].indexed)
+                    line(i + 1, ago(minute: 39 + i), words, mine: i == 1),
+                ],
+                facts: {},
+              ),
+            },
+          ),
+          messages: false,
+        ),
+        const ChatScreen('chat-bank'),
+      ),
+    ),
+    ScreenState(
+      'screen_worst_call_${worst.name}',
+      (_) => withData(worst.putIn(warnedCall()), const CallScreen()),
+    ),
+    ScreenState(
+      'screen_worst_person_${worst.name}',
+      (_) => withData(worst.putIn(_someContacts), const PersonPage('bank')),
+    ),
+  ],
   ScreenState('screen_update', (_) => const UpdatePage()),
   for (final why in SignedOutWhy.values)
     ScreenState('screen_signed_out_${why.name}', (_) => SignedOutPage(why)),

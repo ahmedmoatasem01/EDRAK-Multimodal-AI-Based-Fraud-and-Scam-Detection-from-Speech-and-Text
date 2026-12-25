@@ -125,6 +125,9 @@ abstract final class Texts {
   static const oldCode = 'This code is too old. Send a new one.';
   static String tooManyTries(int minutes) =>
       'Too many tries. Wait $minutes ${minutes == 1 ? 'minute' : 'minutes'}.';
+
+  /// In the place of a name that is empty.
+  static const noName = 'No name';
   static const slow = 'This takes longer than usual.';
 
   /// Read aloud only.

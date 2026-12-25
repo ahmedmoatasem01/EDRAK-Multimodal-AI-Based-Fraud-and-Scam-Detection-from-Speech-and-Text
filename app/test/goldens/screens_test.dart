@@ -27,19 +27,6 @@ void main() {
     ),
   );
 
-  Future<void> load(WidgetTester tester, ScreenState state) async {
-    for (var i = 0; i < 8; i++) {
-      if (i == 4) {
-        if (state.act == null) return;
-        await state.act!(tester);
-      }
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-  }
-
   final wanted = Platform.environment['EDRAK_SCREENS']?.split(',');
   for (final state in screenStates) {
     goldenTest(
@@ -47,7 +34,7 @@ void main() {
       fileName: state.name,
       skip: !Platform.isLinux,
       constraints: BoxConstraints.tight(_phone),
-      pumpBeforeTest: (tester) => load(tester, state),
+      pumpBeforeTest: (tester) => loadState(tester, state),
       builder: () => still(Builder(builder: state.builder)),
     );
 
@@ -74,7 +61,7 @@ void main() {
             ),
           ),
         );
-        await load(tester, state);
+        await loadState(tester, state);
         final box =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         await tester.runAsync(() async {

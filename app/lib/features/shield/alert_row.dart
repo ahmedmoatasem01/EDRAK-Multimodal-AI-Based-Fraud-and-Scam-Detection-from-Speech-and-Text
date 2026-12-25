@@ -6,6 +6,7 @@ import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
+import 'package:edrak/design/widgets/one_line.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/features/shell/times.dart';
@@ -76,10 +77,8 @@ class AlertRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  EdrakOneLine(
                     name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: EdrakType.buttonSmall500.copyWith(height: 21 / 15),
                   ),
                   const SizedBox(height: EdrakSpace.s2),

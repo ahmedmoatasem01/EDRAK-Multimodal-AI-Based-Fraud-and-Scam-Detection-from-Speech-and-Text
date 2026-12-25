@@ -9,6 +9,7 @@ import '../typography.dart';
 
 /// The first letters of the first two words. Empty when there is no name.
 String initialsOf(String name) {
+  if (name == Texts.noName) return '?';
   final letters = name
       .trim()
       .split(RegExp(r'\s+'))
