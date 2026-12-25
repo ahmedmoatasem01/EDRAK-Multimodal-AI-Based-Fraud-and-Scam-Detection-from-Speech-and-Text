@@ -121,7 +121,9 @@ class Accounts:
         used = await db.execute(
             update(m.Invite)
             .where(
-                m.Invite.code_hash == self.hash_invite(invite), m.Invite.used_at.is_(None), m.Invite.expires_at > now
+                m.Invite.code_hash == crypto.invite_hash(self._settings.hash_key, invite),
+                m.Invite.used_at.is_(None),
+                m.Invite.expires_at > now,
             )
             .values(used_by=account_id, used_at=now)
         )
@@ -145,9 +147,6 @@ class Accounts:
 
     def _hash_code(self, email: str, code: str) -> bytes:
         return crypto.keyed_hash(self._settings.hash_key, "code", email, code)
-
-    def hash_invite(self, invite: str) -> bytes:
-        return crypto.keyed_hash(self._settings.hash_key, "invite", crypto.plain_invite(invite))
 
 
 async def _one_at_a_time(db: AsyncSession, email: str) -> None:

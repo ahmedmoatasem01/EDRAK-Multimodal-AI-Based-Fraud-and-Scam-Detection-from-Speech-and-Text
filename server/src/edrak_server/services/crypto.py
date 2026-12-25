@@ -32,6 +32,6 @@ def new_invite() -> str:
     return "-".join(letters[at : at + 4] for at in range(0, _INVITE_LENGTH, 4))
 
 
-def plain_invite(typed: str) -> str:
-    """An invite as it is hashed: small letters, spaces and missing lines do not matter."""
-    return "".join(letter for letter in typed.upper() if letter.isalnum())
+def invite_hash(key: str, typed: str) -> bytes:
+    """Small letters, spaces and missing lines do not matter."""
+    return keyed_hash(key, "invite", "".join(letter for letter in typed.upper() if letter.isalnum()))

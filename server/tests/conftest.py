@@ -20,7 +20,7 @@ from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.logging import set_up_logs
 from edrak_server.main import create_app
-from edrak_server.services.crypto import new_invite
+from edrak_server.services.crypto import invite_hash, new_invite
 from fastapi.testclient import TestClient
 from httpx import Response
 from jsonschema import Draft202012Validator
@@ -147,7 +147,7 @@ class Server:
 
         async def save(db: AsyncSession) -> None:
             valid = {"expires_at": self.time + timedelta(days=7)} | values
-            db.add(m.Invite(code_hash=self.tools.accounts.hash_invite(code), **valid))
+            db.add(m.Invite(code_hash=invite_hash(self.tools.settings.hash_key, code), **valid))
 
         self.db(save)
         return code
