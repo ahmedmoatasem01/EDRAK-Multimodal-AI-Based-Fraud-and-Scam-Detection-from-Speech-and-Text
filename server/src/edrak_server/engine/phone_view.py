@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from . import marks
 from .reference.edrak_floor import render
 
 Json = dict[str, Any]
@@ -35,12 +36,22 @@ def item(
         "text": render(decision),
     }
     if not by_itself:
-        content |= {"checked": decision["checked"], "links": links(card, places, event_id), "marks": []}
+        content |= {
+            "checked": decision["checked"],
+            "links": links(card, places, event_id),
+            "marks": marked(card, places, decision, event_id),
+        }
     if card["note_id"]:
         content |= {"note_id": card["note_id"], "part": card["part"]}
     if with_rules:
         content["rules"] = decision["rules"]
     return content
+
+
+def marked(card: Json, places: Json, decision: Json, event_id: uuid.UUID) -> list[Json]:
+    """The words that name what was asked for: places in a text, times in a voice note."""
+    start, end = ("start", "end") if card["speech"] is None else ("from_s", "to_s")
+    return [{"event_id": str(event_id), start: a, end: b} for a, b in marks.shown(places, decision)]
 
 
 def links(card: Json, places: Json, event_id: uuid.UUID) -> list[Json]:

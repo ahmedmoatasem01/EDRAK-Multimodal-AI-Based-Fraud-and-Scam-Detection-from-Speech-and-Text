@@ -129,7 +129,8 @@ class Engine:
             decision["checked"] = decision["checked"] and card["sender_role"] == "U"
         if revision == 0:
             state.previous = card
-        return self._outcome(person, card, event.places, reading, decision, level_before, tracked, [*before], ended)
+        places = event.places | {"marks": _marks(event, card, state, tracked)}
+        return self._outcome(person, card, places, reading, decision, level_before, tracked, [*before], ended)
 
     def time_passes(self, person: Person, *, now: datetime, revision: int) -> Outcome:
         """Something ends by itself (rule L5): the tracker and the rules run with an empty event of the other person.
@@ -266,6 +267,19 @@ def _seen(link: Json) -> tuple:
     """What a rule or a sentence on the phone can depend on."""
     age = link["domain_age_days"]
     return link["risk"], age if age is not None and age < YOUNG_DAYS else None, link["reputation"] == "listed"
+
+
+def _marks(event: Prepared, card: Json, state: PersonState, tracked: Sequence[Json]) -> list[list]:
+    """For each request of this message, the place of the words that name it. Numbers and the id of the request."""
+    if card["sender_role"] != "O":
+        return []
+    asked = {one["slot"] for one in tracked if one["kind"] in ("open", "reask")}
+    found = []
+    for slot in state.tracker.slots:
+        if slot["slot_id"] in asked:
+            place = event.place_of(slot["object_type"])
+            found += [[slot["slot_id"], *place]] if place else []
+    return found
 
 
 def _remember_what_is_asked(person: Person, events: Sequence[Prepared]) -> None:

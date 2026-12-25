@@ -54,6 +54,10 @@ def test_a_scam_warns_only_the_other_person(checking_server):
         own = decision(his, sent["event_id"])
     assert (got["level"], got["checked"], got["ui"]["sound"]) == ("WARN", True, True)
     assert "code" in got["text"]
+    text = "Horizon Bank here. Send me the code we sent you now or your card is blocked!"
+    ((start, end),) = [(one["start"], one["end"]) for one in got["marks"]]
+    assert text[start:end] == "the code"
+    assert own["marks"] == []
     assert (own["level"], own["checked"], own["ui"]["sound"], own["text"]) == ("SAFE", True, False, "")
     assert got["card_id"] != own["card_id"]
     assert (got["decision_seq"], own["decision_seq"]) == (1, 1)
