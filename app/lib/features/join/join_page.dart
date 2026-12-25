@@ -76,7 +76,9 @@ class _JoinPageState extends ConsumerState<JoinPage> {
 
   Future<void> _saveName() => _ask(() async {
     await ref.read(storeProvider.notifier).changeName(_name.text.trim());
-    if (mounted) context.go(Routes.chats);
+    if (!mounted) return;
+    final next = await pageAfterJoining(ref);
+    if (mounted) context.go(next);
   });
 
   /// Leaving works without a connection too: this phone forgets the account in any case.

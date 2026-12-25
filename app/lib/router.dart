@@ -10,6 +10,7 @@ import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/join/join_page.dart';
 import 'package:edrak/features/join/sign_in_page.dart';
+import 'package:edrak/features/onboarding/permissions_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_page.dart';
@@ -20,6 +21,7 @@ abstract final class Routes {
   static const signIn = '/sign-in';
   static const join = '/join';
   static const name = '/join/name';
+  static const permissions = '/permissions';
   static const chats = '/chats';
   static const calls = '/calls';
   static const shield = '/shield';
@@ -47,6 +49,10 @@ GoRouter edrakRouter() => GoRouter(
     ),
     GoRoute(path: Routes.join, builder: (_, _) => const JoinPage()),
     GoRoute(path: Routes.name, builder: (_, _) => const JoinPage(agreed: true)),
+    GoRoute(
+      path: Routes.permissions,
+      builder: (_, _) => const PermissionsPage(),
+    ),
     StatefulShellRoute(
       builder: (_, _, pages) => ShellScreen(pages),
       navigatorContainerBuilder: (_, pages, children) =>

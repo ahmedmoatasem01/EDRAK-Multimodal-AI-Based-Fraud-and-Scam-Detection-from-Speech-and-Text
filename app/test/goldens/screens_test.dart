@@ -12,7 +12,7 @@ import 'screens.dart';
 const _phone = Size(390, 844);
 
 /// Picture tests of whole pages on Linux. `EDRAK_SCREENS=1 flutter test test/goldens/screens_test.dart` draws every page
-/// beside its approved picture into `build/screens/`, on any computer. `EDRAK_SCREENS=screen_welcome` draws one.
+/// beside its approved picture into `build/screens/`, on any computer. `EDRAK_SCREENS=screen_welcome,screen_call` draws two.
 void main() {
   Widget still(Widget child) => Builder(
     builder: (context) => MediaQuery(
@@ -40,7 +40,7 @@ void main() {
     }
   }
 
-  final wanted = Platform.environment['EDRAK_SCREENS'];
+  final wanted = Platform.environment['EDRAK_SCREENS']?.split(',');
   for (final state in screenStates) {
     goldenTest(
       state.name,
@@ -53,7 +53,9 @@ void main() {
 
     testWidgets(
       '${state.name} beside its picture',
-      skip: wanted == null || (wanted != '1' && wanted != state.name),
+      skip:
+          wanted == null ||
+          !(wanted.contains('1') || wanted.contains(state.name)),
       (tester) async {
         final shadows = debugDisableShadows;
         debugDisableShadows = false;

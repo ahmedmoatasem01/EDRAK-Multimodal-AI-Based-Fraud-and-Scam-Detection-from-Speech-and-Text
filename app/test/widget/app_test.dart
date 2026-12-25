@@ -1,6 +1,7 @@
 import 'package:edrak/app.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
@@ -9,9 +10,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../still_store.dart';
+
+/// A phone that has seen the page of the permissions.
+Widget _app() => ProviderScope(
+  overrides: [
+    onPhoneProvider.overrideWithValue(MemoryPhone({'permissions_seen': '1'})),
+  ],
+  child: const EdrakApp(),
+);
+
 void main() {
   testWidgets('the app opens on the black Welcome page', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(
@@ -25,7 +36,7 @@ void main() {
       ..physicalSize = const Size(390, 844)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text(Texts.continueWithGoogle));
     await tester.pump();
@@ -46,7 +57,7 @@ void main() {
         ..physicalSize = const Size(390, 844)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+      await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
       ProviderScope.containerOf(tester.element(find.byType(WelcomeScreen)))
           .read(scriptProvider.notifier)

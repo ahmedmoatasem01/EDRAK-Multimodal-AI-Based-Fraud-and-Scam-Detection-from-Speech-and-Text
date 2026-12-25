@@ -155,7 +155,17 @@ They are approved together with their screens at the stop after task 2.22.
 | Consent, after "Not now" | EDRAK needs your OK / EDRAK can only protect you when it may check your messages, voice notes and calls. You also have to be 18 or older. Without this you cannot join. / Back / Leave |
 | Your name | Your name / People see this name in chats and calls. / Continue |
 | Contact search | No EDRAK account with this email |
-| Permissions | Notifications, so calls can ring / Microphone, for calls and voice notes / Full-screen calls, so a locked phone can ring / Test ring |
+| Permissions | Let EDRAK ring / Notifications, so calls can ring / Microphone, for calls and voice notes / Full-screen calls, so a locked phone can ring / Allow / On / Settings / Test ring / Stop / Continue |
+| Permission refused | Without notifications, calls do not ring. Warnings stay inside the app. / Without the microphone, you cannot call or record voice notes. / Without this, a call on a locked phone may stay unseen. |
+| Test ring | It rings for 10 seconds. / Nothing rang. Try again. |
+| Phones that stop apps, title | Some {maker} phones stop apps in the background |
+| Samsung | In the settings open Battery, then Background usage limits. Add EDRAK to the apps that never sleep. |
+| Xiaomi, Redmi, POCO | In the app settings turn on Autostart. Under Battery saver choose No restrictions. Under Other permissions allow Show on Lock screen. |
+| Oppo, Realme | In the app settings open Battery usage. Allow background activity and auto launch. |
+| Vivo | In the app settings open Permissions and turn on Autostart. Under Battery allow background use. |
+| Infinix | Open Phone Master, then Auto-start. Turn on EDRAK. |
+| Phones that stop apps, button | Open settings |
+| iPhone, the question for the microphone | EDRAK uses the microphone for calls and voice notes. |
 | Call notice | EDRAK checks this call for scams. The audio is not recorded. / Accept / Decline |
 | Call notice, no speech model | This call is not checked for scams. / Continue |
 | Call | Calling / Ringing / Connecting / Reconnecting / Busy / No answer / Declined / Call ended |
