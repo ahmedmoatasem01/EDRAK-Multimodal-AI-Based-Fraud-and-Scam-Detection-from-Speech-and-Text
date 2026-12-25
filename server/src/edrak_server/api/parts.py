@@ -20,6 +20,7 @@ from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
+from edrak_server.services.feedback import Feedbacks
 from edrak_server.services.google import Google
 from edrak_server.services.listeners import Listeners
 from edrak_server.services.live import Live
@@ -60,6 +61,7 @@ class Services:
         self.sites = Sites(now=lambda: self.now(), ages=settings.site_age == "on", key=key)
         self.worker = self._worker() if settings.checking == "on" else None
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
+        self.feedbacks = Feedbacks(self.sessions, self.worker, self.live.news_for)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)

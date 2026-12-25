@@ -17,7 +17,7 @@ from .card_builder import CardBuilder, Contact, Prepared, Said, contact_facts
 from .links import YOUNG_DAYS, Brand, Link, later_on_card
 from .masking import Asked, Tail
 from .reading import Reader, Reading, nothing_read
-from .reference.edrak_floor import render
+from .reference.edrak_floor import RANK, render
 from .state import PersonState
 
 Json = dict[str, Any]
@@ -133,13 +133,33 @@ class Engine:
         return self._outcome(person, card, places, reading, decision, level_before, tracked, [*before], ended)
 
     def time_passes(self, person: Person, *, now: datetime, revision: int) -> Outcome:
-        """Something ends by itself (rule L5): the tracker and the rules run with an empty event of the other person.
-        The decision belongs to the last card and is silent. The text model is not asked."""
+        """Something ends by itself (rule L5). The decision is silent."""
+        one = self._by_itself(person, now, revision, None)
+        one.decision["ui"] |= {"sound": False, "vibrate": False, "full_screen": False}
+        return one
+
+    def already_did_it(self, person: Person, slot_id: str | None, *, now: datetime, revision: int) -> Outcome | None:
+        """The person says that they did what was asked. Without a `slot_id` it is the newest request of the warning.
+        None: there is no such request, or it is done already."""
+        open_ones = [s for s in person.state.tracker.slots if s["status"] != "done"]
+        if slot_id is None:
+            top = max((RANK[s["level"]] for s in open_ones), default=0)
+            shown = [s for s in open_ones if RANK[s["level"]] == top > 0]
+            slot = max(shown, key=lambda s: s["last_ask_at"], default=None)
+        else:
+            slot = next((s for s in open_ones if s["slot_id"] == slot_id), None)
+        return slot and self._by_itself(person, now, revision, slot["slot_id"])
+
+    def _by_itself(self, person: Person, now: datetime, revision: int, done: str | None) -> Outcome:
+        """The tracker and the rules run with an empty event of the other person. The decision belongs to the last card.
+        The text model is not asked. `done` is the request that the person carried out."""
         state = person.state
         last = state.previous
         if last is None:
             raise ValueError("nothing was said yet")
         empty = self._empty_card(person, last, now, revision)
+        # The rules keep the links of each card by its id. Under the id of the last card they would lose its links.
+        empty["card_id"] = f"{last['card_id']}:end"
         if "P14" not in state.policy.flags:
             # Time ends warnings and starts none, also when somebody was saved under this name in the meantime.
             empty["contact"]["name_matches_saved_contact"] = None
@@ -148,8 +168,11 @@ class Engine:
         ended = self._end_idle(state, empty)
         reading = nothing_read(empty)
         tracked = state.tracker.step(empty, reading.certain, reading.refs)
+        for slot in state.tracker.slots:
+            if slot["slot_id"] == done:
+                slot["status"], slot["status_at"] = "done", empty["occurred_at"]
         decision, level_before = state.policy.decide(empty, reading.certain, state.tracker, tracked)
-        decision["ui"] |= {"sound": False, "vibrate": False, "full_screen": False}
+        decision["card_id"] = empty["card_id"] = last["card_id"]
         state.policy.in_call, state.policy.call_alerted = calls
         return self._outcome(
             person, empty, {"links": []}, reading, decision, level_before, tracked, before, ended, by_itself=True

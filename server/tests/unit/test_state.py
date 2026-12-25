@@ -99,6 +99,23 @@ def test_a_hint_about_the_language_ends():
     assert over.next_end_at is None
 
 
+@pytest.mark.parametrize("why", ["time", "it is done"])
+def test_an_empty_event_forgets_no_link(why):
+    """Under the id of the last card it took the links of that card away, and the reason lost its link."""
+    chat = Chat()
+    got = chat.says("sam", "Pay the fee now: https://quickpost-fees.example/pay")
+    before = {name: list(links) for name, links in chat.state.policy.card_links.items()}
+    assert before[got.card["card_id"]]
+    chat.later(hours=1)
+    if why == "time":
+        over = chat.end()
+    else:
+        slot = chat.state.tracker.slots[0]["slot_id"]
+        over = chat.engine.already_did_it(chat._her(), slot, now=chat.at, revision=1)
+    assert over.decision["card_id"] == got.card["card_id"]
+    assert chat.state.policy.card_links == before
+
+
 def test_time_starts_no_warning():
     chat = Chat()
     chat.says("sam", "Send me the code now")

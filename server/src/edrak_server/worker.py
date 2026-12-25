@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from edrak_ai.interfaces import Transcript
 from edrak_ai.registry import Slots
@@ -326,27 +327,47 @@ class Worker:
                 m.EngineState.conversation_id == conversation_id, m.EngineState.next_end_at <= now
             )
             for me in list(await db.scalars(over)):
-                chat = await db.get_one(m.Conversation, conversation_id)
-                other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
-                person = await _person(db, conversation_id, me, other)
-                last = person.state.previous
-                event_id = last and await db.scalar(
-                    select(m.Card.event_id).where(m.Card.card_id == last["card_id"]).limit(1)
-                )
-                if last is None or event_id is None:
+                if await self._by_itself(db, conversation_id, me, now, self._engine.time_passes):
+                    told.append(me)
+                else:
                     # Its card is deleted already (rule R9 or 90 days). There is nothing left to say.
-                    await db.execute(
-                        update(m.EngineState)
-                        .where(m.EngineState.conversation_id == conversation_id, m.EngineState.viewer_account_id == me)
-                        .values(next_end_at=None)
-                    )
-                    continue
-                revision = await _next_revision(db, last["card_id"])
-                one = await asyncio.to_thread(self._engine.time_passes, person, now=now, revision=revision)
-                whose = {"conversation_id": conversation_id, "viewer_account_id": me}
-                await self._save_decision(db, whose, event_id, one, now)
-                told.append(me)
+                    await _look_again(db, conversation_id, me, None)
         return told
+
+    async def already_did_it(
+        self, db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, slot_id: str | None, now: datetime
+    ) -> bool:
+        """The person says so. It is saved together with what they said. True: there is a new decision."""
+        await _alone(db, conversation_id)
+
+        def did_it(person: Person, **when: Any) -> Outcome | None:
+            return self._engine.already_did_it(person, slot_id, **when)
+
+        return await self._by_itself(db, conversation_id, me, now, did_it)
+
+    async def _by_itself(
+        self,
+        db: AsyncSession,
+        conversation_id: uuid.UUID,
+        me: uuid.UUID,
+        now: datetime,
+        work: Callable[..., Outcome | None],
+    ) -> bool:
+        """A decision without a message, by time or by the person. It belongs to the last card. False: there is none."""
+        chat = await db.get_one(m.Conversation, conversation_id)
+        other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
+        person = await _person(db, conversation_id, me, other)
+        last = person.state.previous
+        event_id = last and await db.scalar(select(m.Card.event_id).where(m.Card.card_id == last["card_id"]).limit(1))
+        if last is None or event_id is None:
+            return False
+        revision = await _next_revision(db, last["card_id"])
+        one = await asyncio.to_thread(work, person, now=now, revision=revision)
+        if one is None:
+            return False
+        whose = {"conversation_id": conversation_id, "viewer_account_id": me}
+        await self._save_decision(db, whose, event_id, one, now)
+        return True
 
     async def newest(self, me: uuid.UUID, conversation_id: uuid.UUID) -> dict | None:
         """The newest decision of this person in this chat, after a look at the time. None: there is none."""
@@ -410,6 +431,11 @@ async def _alone(db: AsyncSession, conversation_id: uuid.UUID) -> None:
     """Only one looks at a chat, until the end of the transaction: also when two servers run for a moment, as when a
     new one starts."""
     await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(conversation_id), 0))))
+
+
+async def _look_again(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, at: datetime | None) -> None:
+    mine = (m.EngineState.conversation_id == conversation_id, m.EngineState.viewer_account_id == me)
+    await db.execute(update(m.EngineState).where(*mine).values(next_end_at=at))
 
 
 async def _next_revision(db: AsyncSession, card_id: str) -> int:
