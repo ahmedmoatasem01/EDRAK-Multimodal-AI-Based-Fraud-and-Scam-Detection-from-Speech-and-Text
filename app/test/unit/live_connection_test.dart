@@ -1,10 +1,14 @@
 import 'dart:async';
 
+import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/local/store.dart';
+import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/data/repositories/live_connection.dart';
 import 'package:edrak/data/repositories/server_backend.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../memory_server.dart';
@@ -294,5 +298,99 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     expect(socket.closedByPhone, isTrue);
     expect(server.sockets.length, 1);
+  });
+
+  // --- Task 5.3 ---
+
+  /// The app without its pages, on top of this server.
+  Store storeOn(WidgetTester tester) {
+    final container = ProviderContainer(
+      overrides: [backendProvider.overrideWithValue(backend)],
+    );
+    addTearDown(container.dispose);
+    container.listen(storeProvider, (_, _) {});
+    return container.read(storeProvider.notifier);
+  }
+
+  testWidgets('a message whose answer got lost is stored once', (tester) async {
+    final store = storeOn(tester);
+    await connected(tester);
+    server.losesAnswers = true;
+    store.send('c', 'hello');
+    await settle(tester);
+    ChatLine line() => store.state.chats['c']!.lines.single;
+    // It comes back again and again, and each time the answer is lost. The waits grow, also while requests work.
+    for (final wait in [...ServerBackend.retryWaits, 30, 30, 30, 30]) {
+      final before = server.sockets.length;
+      await tester.pump(Duration(milliseconds: wait * 1000 - 10));
+      expect(server.sockets.length, before, reason: 'too early at $wait');
+      await tester.pump(const Duration(milliseconds: 10));
+      await settle(tester);
+      expect(server.sockets.length, before + 1, reason: 'too late at $wait');
+    }
+    int sent() => [
+      for (final socket in server.sockets)
+        ...socket.types.where((type) => type == 'message.send'),
+    ].length;
+    expect(sent(), 11);
+    expect(line().state, LineState.sending);
+    server.losesAnswers = false;
+    await tester.pump(const Duration(seconds: 30));
+    await settle(tester);
+    expect(server.stored.length, 1);
+    expect(server.stored.values.single['text'], 'hello');
+    expect((line().state, line().seq), (LineState.sent, 1));
+    // And not once more after the next break, which starts with the short wait again.
+    final before = sent();
+    await tester.pump(ServerBackend.steadyAfter);
+    server.sockets.last.end();
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(sent(), before);
+  });
+
+  testWidgets('what was written without a connection goes out in order', (
+    tester,
+  ) async {
+    final store = storeOn(tester);
+    final socket = await connected(tester);
+    server.gone = true;
+    socket.end();
+    await settle(tester);
+    for (var i = 0; i < 5; i++) {
+      store.send('c', 'number $i');
+    }
+    await tester.pump(const Duration(minutes: 5));
+    expect(store.state.chats['c']!.lines.map((line) => line.state).toSet(), {
+      LineState.sending,
+    }, reason: 'the line without a connection says it already');
+    server.gone = false;
+    await tester.pump(const Duration(seconds: 30));
+    await settle(tester);
+    expect(
+      [for (final one in server.stored.values) one['text']],
+      [for (var i = 0; i < 5; i++) 'number $i'],
+    );
+    expect(store.state.chats['c']!.lines.map((line) => line.state).toSet(), {
+      LineState.sent,
+    });
+  });
+
+  testWidgets('a message that is too long never leaves the phone', (
+    tester,
+  ) async {
+    final store = storeOn(tester);
+    final socket = await connected(tester);
+    // One letter for the chat box, seven for the server.
+    store
+      ..send('c', '👨‍👩‍👧‍👦' * 600)
+      ..send('c', '👍' * 4000);
+    await settle(tester);
+    expect(socket.types.where((type) => type == 'message.send').length, 1);
+    expect(store.state.chats['c']!.lines.map((line) => line.state).toSet(), {
+      LineState.failed,
+      LineState.sent,
+    });
+    expect(online, [true]);
   });
 }

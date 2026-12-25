@@ -43,6 +43,9 @@ class ServerBackend implements Backend {
   /// How many seconds to wait before each new try without a connection.
   static const retryWaits = [1, 2, 4, 8, 16, 30];
 
+  /// From then on a break is only a break.
+  static const steadyAfter = Duration(seconds: 10);
+
   /// Whose sign-in this is. It stays after the sign-in ended, so that the same person finds the chats again.
   static const accountKey = 'account_id';
   static const _refreshKey = 'refresh_token';
@@ -83,6 +86,11 @@ class ServerBackend implements Backend {
   Timer? _retry;
   int _tries = 0;
 
+  /// The last connection was ready, and has not lasted for [steadyAfter]. When something that this phone sends breaks
+  /// it, the next one breaks too. So it waits longer each time, also when requests get through.
+  bool _shaky = false;
+  Timer? _steady;
+
   /// Whether somebody signed in on this phone and did not sign out.
   static Future<bool> signedIn(OnPhone phone) async =>
       await phone.read(_refreshKey) != null;
@@ -105,6 +113,7 @@ class ServerBackend implements Backend {
   /// The app is in front again, or the network may be back: does not wait for the next try.
   void wake() {
     _tries = 0;
+    _shaky = false;
     if (_connection case final here?) {
       here.ping();
     } else {
@@ -147,13 +156,17 @@ class ServerBackend implements Backend {
     }
     if (turn != _turn || _closed) return;
     var refused = false;
+    var ready = false;
     _connection = LiveConnection(
       _socket(_live),
       hello: hello,
       onMessage: (message) {
         switch (message) {
           case Ready():
-            _tries = 0;
+            ready = true;
+            if (!_shaky) _tries = 0;
+            _shaky = true;
+            _steady = Timer(steadyAfter, () => _shaky = false);
             _online.value = true;
           case SignedOut():
             unawaited(_signedOut(turn, message));
@@ -170,6 +183,8 @@ class ServerBackend implements Backend {
       onEnd: () {
         _connection = null;
         _online.value = false;
+        _steady?.cancel();
+        if (!ready) _shaky = false;
         // Once at once: a token that was made just now and is refused too is no reason to hurry.
         if (refused && known != null) {
           unawaited(_connect());
@@ -193,6 +208,8 @@ class ServerBackend implements Backend {
     _connection?.close();
     _connection = null;
     _retry?.cancel();
+    _steady?.cancel();
+    _shaky = false;
     _tries = 0;
     if (!_closed) _online.value = false;
   }
@@ -201,7 +218,7 @@ class ServerBackend implements Backend {
   void _reached({required bool yes}) {
     if (!yes) {
       _connection?.ping();
-    } else if (_connection == null) {
+    } else if (_connection == null && !_shaky) {
       unawaited(_connect());
     }
   }
@@ -215,9 +232,23 @@ class ServerBackend implements Backend {
     await _messages.close();
   }
 
-  /// The messages of a chat go out from tasks 5.3 to 5.5 on. Until then the store keeps them and says "Not sent".
+  /// False without a connection. Then the store keeps it and sends it again.
   @override
-  bool send(PhoneMessage message) => false;
+  bool send(PhoneMessage message) {
+    // `ack`, `read` and `typing` come with tasks 5.4 and 5.5, `feedback` with 6.10.
+    if (message is! SendMessage) return false;
+    final connection = _connection;
+    if (connection == null || !connection.isReady) return false;
+    if (message.text.runes.length > SendMessage.maxLength) {
+      // The chat box counts what looks like one letter. An emoji can be many, and a server that gets too much ends the
+      // connection, again after every new start.
+      _messages.add(
+        Rejected(clientId: message.clientId, code: RejectCode.tooLong),
+      );
+      return true;
+    }
+    return connection.send(message);
+  }
 
   // --- Requests ---
 

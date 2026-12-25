@@ -18,9 +18,11 @@ from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
 from edrak_server.services.google import Google
 from edrak_server.services.live import Live
+from edrak_server.services.messages import Messages
 from edrak_server.services.names import plain_name
 from edrak_server.services.people import People
 from edrak_server.services.profiles import Profiles
+from edrak_server.services.queue import Queue
 from edrak_server.services.tokens import Tokens, Who
 
 
@@ -37,6 +39,8 @@ class Services:
         self.live = Live(self.tokens.still_in)
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
+        self.queue = Queue(settings)
+        self.messages = Messages(self.sessions, self.queue)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)

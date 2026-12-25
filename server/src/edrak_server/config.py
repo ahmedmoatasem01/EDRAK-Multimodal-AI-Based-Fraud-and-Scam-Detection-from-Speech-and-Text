@@ -51,6 +51,11 @@ class Settings:
     # Signs the access tokens.
     token_key: str = field(default="only-for-a-laptop-token-key-00000", repr=False)
 
+    # Encrypts what waits for a phone. With a new key, everything that waits now is lost.
+    queue_key: str = field(default="only-for-a-laptop-queue-key-00000", repr=False)
+    # After this an item is given up.
+    queue_days: int = 30
+
     # The id of the web client in the team's Google project. Without it nobody can sign in with Google.
     google_client_id: str = ""
 
