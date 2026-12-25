@@ -1,4 +1,7 @@
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/decision.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/features/shell/times.dart';
 
 /// One thing in the list of a chat.
@@ -30,6 +33,17 @@ class LineEntry extends ChatEntry {
   String get key => 'line ${line.id}';
 }
 
+/// A caution, under the message it came with.
+class CautionEntry extends ChatEntry {
+  const CautionEntry(this.text, this.id);
+
+  final String text;
+  final String id;
+
+  @override
+  String get key => 'caution $id';
+}
+
 class TypingEntry extends ChatEntry {
   const TypingEntry();
 
@@ -41,6 +55,7 @@ class TypingEntry extends ChatEntry {
 List<ChatEntry> entriesOf(Chat chat) {
   final entries = <ChatEntry>[];
   DateTime? before;
+  Decision? said;
   for (final line in chat.lines) {
     // A phone with a wrong clock can send an older time later. The day never goes back.
     if (before == null || daysBetween(before, line.at) > 0) {
@@ -48,7 +63,26 @@ List<ChatEntry> entriesOf(Chat chat) {
       before = line.at;
     }
     entries.add(LineEntry(line));
+    final decision = chat.facts[line.eventId];
+    if (decision == null) continue;
+    // The same caution under every message would be noise.
+    if (said == null || !saysTheSame(said, decision)) {
+      _addCaution(entries, decision);
+    }
+    said = decision;
+  }
+  // Time or feedback can bring a caution without a message.
+  final current = chat.current;
+  if (current != null && (said == null || !saysTheSame(said, current))) {
+    _addCaution(entries, current);
   }
   if (chat.typing) entries.add(const TypingEntry());
   return entries;
+}
+
+void _addCaution(List<ChatEntry> entries, Decision decision) {
+  final text = decision.level == Level.caution
+      ? cautionText(decision.reason)
+      : null;
+  if (text != null) entries.add(CautionEntry(text, decision.cardId));
 }

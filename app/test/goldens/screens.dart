@@ -75,6 +75,15 @@ final screenStates = <ScreenState>[
     approved: '03_chat_warning',
   ),
   ScreenState(
+    'screen_chat_warning',
+    (_) => withData(warnedChat(), const ChatScreen('chat-bank')),
+    approved: '03_chat_warning',
+  ),
+  ScreenState(
+    'screen_chat_warning_hidden',
+    (_) => withData(warnedChat(hidden: true), const ChatScreen('chat-bank')),
+  ),
+  ScreenState(
     'screen_chat_states',
     (_) => withData(
       chatOfThePicture(

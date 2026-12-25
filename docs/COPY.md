@@ -52,7 +52,7 @@ Two exceptions for the line of the table:
 | Fact | Text |
 |---|---|
 | `lookalike_of` | It copies {site}. |
-| `domain_age_days` below 30 | The site is {n} days old. |
+| `domain_age_days` below 30 | The site is {n} days old. (For 1: The site is 1 day old.) |
 | `shared_host` | It is on a free site builder. |
 | Nothing else | The site is new or hidden. |
 

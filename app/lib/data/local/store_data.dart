@@ -109,6 +109,13 @@ class Chat {
   int get unread =>
       lines.where((line) => !line.mine && (line.seq ?? 0) > seenUpTo).length;
 
+  /// The words or the seconds of [line] that EDRAK marked. A later decision can mark an earlier message.
+  List<Mark> marksOf(ChatLine line) => [
+    for (final decision in [...facts.values, ?current])
+      for (final mark in decision.marks ?? const <Mark>[])
+        if (mark.eventId == line.eventId) mark,
+  ];
+
   CheckState checkOf(ChatLine line) {
     final event = line.eventId;
     if (event == null) return CheckState.waiting;

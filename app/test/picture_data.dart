@@ -185,3 +185,51 @@ StoreData chatOfThePicture({
     chats: {chat.id: chat},
   );
 }
+
+/// The same chat with its caution, its marks and its warning.
+StoreData warnedChat({bool hidden = false, bool blocked = false}) {
+  const bankFacts = {
+    'object_type': 'OTP',
+    'action': 'DISCLOSE_SECRET',
+    'claims_to_be': 'Horizon Bank',
+    'rule_line': 'No bank needs it.',
+  };
+  const badges = ['unverified_brand_claim'];
+  final now = warning(
+    seq: 4,
+    event: 'e4',
+    facts: bankFacts,
+    badges: badges,
+    marks: const [Mark(eventId: 'e4', start: 12, end: 24)],
+    slots: const [
+      Slot(
+        slotId: 's1',
+        action: RiskyAction.discloseSecret,
+        objectType: ObjectType.otp,
+        status: 'pending',
+        level: Level.warn,
+      ),
+    ],
+  );
+  return chatOfThePicture(
+    current: now,
+    hidden: hidden,
+    blocked: blocked,
+    facts: {
+      'e1': warning(
+        level: Level.caution,
+        template: 'caution:early_tip',
+        facts: const {'claims_to_be': 'Horizon Bank'},
+        badges: badges,
+      ),
+      'e3': warning(
+        seq: 3,
+        event: 'e3',
+        facts: bankFacts,
+        badges: badges,
+        marks: const [Mark(eventId: 'e3', fromS: 4.5, toS: 8.2)],
+      ),
+      'e4': now,
+    },
+  );
+}
