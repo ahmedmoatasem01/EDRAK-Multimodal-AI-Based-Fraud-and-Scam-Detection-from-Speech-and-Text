@@ -29,6 +29,7 @@ _FIELDS: dict[str, re.Pattern[str] | type] = {
     "call_id": _UUID,
     "note_id": _UUID,
     "device_id": _UUID,
+    "release_id": re.compile(r"r-[0-9a-f]{10}"),
     "method": _WORD,
     "route": _ROUTE,
     "code": _WORD,

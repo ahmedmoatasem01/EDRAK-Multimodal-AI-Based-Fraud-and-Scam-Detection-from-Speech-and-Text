@@ -102,7 +102,11 @@ class Pushes:
     async def _waits(self, account_id: uuid.UUID, event_id: uuid.UUID) -> bool:
         item = m.QueueItem
         waiting = exists().where(
-            item.event_id == event_id, item.recipient_account_id == account_id, item.delivered_at.is_(None)
+            item.event_id == event_id,
+            item.recipient_account_id == account_id,
+            # A decision about it that still waits is no new message.
+            item.kind == "message",
+            item.delivered_at.is_(None),
         )
         async with self._sessions() as db:
             return bool(await db.scalar(select(waiting)))

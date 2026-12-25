@@ -88,8 +88,9 @@ class Prepared:
 
     @property
     def places(self) -> dict[str, Any]:
-        """Where the links stand in the original text. Numbers only."""
-        return {"links": [[link.start, link.end] for link in self.links]}
+        """Where the links stand in the original text. Numbers only, counted in UTF-16 units as Dart does."""
+        text = self.said.text
+        return {"links": [[_utf16(text, link.start), _utf16(text, link.end)] for link in self.links]}
 
 
 class CardBuilder:
@@ -255,6 +256,11 @@ def _same_name(display_name: str, saved_names: Iterable[str]) -> str | None:
 
 def _plain_name(name: str) -> str:
     return _spaces(links.plain_letters(base_name(name)))
+
+
+def _utf16(text: str, place: int) -> int:
+    """An emoji is one letter for Python and two for Dart."""
+    return len(text[:place].encode("utf-16-le")) // 2
 
 
 # --- Small parts ------------------------------------------------------------------------------------------------------

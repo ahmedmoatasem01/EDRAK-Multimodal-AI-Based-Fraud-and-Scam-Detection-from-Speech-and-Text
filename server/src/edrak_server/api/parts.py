@@ -4,14 +4,18 @@ import re
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
+from edrak_ai.registry import Slots
 from fastapi import Depends, Request
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from edrak_server.config import Settings
 from edrak_server.db.session import make_engine, make_sessions
+from edrak_server.engine.links import BRANDS_FILE, load_brands
+from edrak_server.engine.session import Engine
 from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
@@ -29,6 +33,7 @@ from edrak_server.services.push_fcm import Firebase
 from edrak_server.services.queue import Queue
 from edrak_server.services.ticks import Ticks
 from edrak_server.services.tokens import Tokens, Who
+from edrak_server.worker import Worker
 
 
 class Services:
@@ -47,16 +52,33 @@ class Services:
         self.ticks = Ticks(self.sessions)
         self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
-        # The engine comes with phase 6.
-        self.messages = Messages(self.sessions, self.queue, checked=False)
+        self.slots = Slots()
+        self.worker = self._worker() if settings.checking == "on" else None
+        self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
 
+    def _worker(self) -> Worker:
+        settings = self.settings
+        brands = load_brands(Path(settings.brands_file) if settings.brands_file else BRANDS_FILE)
+        return Worker(
+            self.sessions,
+            self.queue,
+            self.notes,
+            Engine(self.slots, brands),
+            self.slots,
+            now=lambda: self.now(),
+            tell=self.live.news_for,
+            with_rules=settings.environment == "dev",
+        )
+
     def announce(self, sent: Accepted, conversation_id: uuid.UUID) -> None:
-        """A message is stored. Whoever gets it hears of it, one way or the other."""
+        """A message is stored. Whoever gets it hears of it, one way or the other, and the engine looks at it."""
+        if self.worker is not None:
+            self.worker.wake(conversation_id)
         if sent.to is not None:
             self.live.news_for(sent.to)
             self.pushes.message_for(sent.to, conversation_id, sent.event_id)

@@ -1,0 +1,153 @@
+"""The live engine for one event (rule R7): masks it once, then goes once through the card, the text model, the tracker
+and the rules for each of the two people.
+
+It knows no database and no network. The worker gives it what is stored and saves what comes back.
+"""
+
+import copy
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from edrak_ai.registry import Slots
+
+from .card_builder import CardBuilder, Contact, Prepared, Said
+from .links import Brand, Link
+from .masking import Asked
+from .reading import Reader, Reading, nothing_read
+from .reference.edrak_floor import render
+from .state import PersonState
+
+Json = dict[str, Any]
+# What is known about the site of a link already. Nothing is looked up here.
+SiteFacts = Callable[[Link], Mapping[str, Any] | None]
+
+
+@dataclass
+class Person:
+    """One of the two people: what is stored for them, and the other one as they know them."""
+
+    account_id: uuid.UUID | str
+    state: PersonState
+    contact: Contact = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What one event means for one person. All of it is masked."""
+
+    viewer: uuid.UUID | str
+    card: Json
+    # Numbers only: where the links are in the original text.
+    places: Json
+    s1_output: Json
+    decision: Json
+    decision_seq: int
+    level_before: str
+    text: str
+    tracked: Sequence[Json]
+    # The requests that changed, as contract `slot` objects.
+    requests: Sequence[Json]
+    state: PersonState
+
+    @property
+    def next_end_at(self) -> datetime | None:
+        end = self.state.next_end()
+        return None if end is None else datetime.fromtimestamp(end, UTC)
+
+
+class Engine:
+    def __init__(self, slots: Slots, brands: Sequence[Brand], site_facts: SiteFacts = lambda link: None) -> None:
+        self._builder = CardBuilder(slots.language, brands, slots.links)
+        self._reader = Reader(slots.text)
+        self._site_facts = site_facts
+
+    def analyse(
+        self,
+        said: Said,
+        sender: Person,
+        other: Person | None,
+        *,
+        now: datetime,
+        revision: int = 0,
+        card_id: Callable[[uuid.UUID | str], str] | None = None,
+    ) -> tuple[Prepared, list[Outcome]]:
+        """The states of the two people change. `other` is None when the event never reaches them (rule R8)."""
+        event = self.prepare(said, sender)
+        outcomes = [
+            self._for(person, event, now, revision, card_id(person.account_id) if card_id else None)
+            for person in (sender, other)
+            if person is not None
+        ]
+        if other is not None and revision == 0 and event.source != "none":
+            raw = " ".join(w.w for w in said.transcript.words) if said.transcript else said.text
+            other.state.asked = Asked.by(raw, unread=not event.supported)
+        return event, outcomes
+
+    def prepare(self, said: Said, sender: Person) -> Prepared:
+        """Masks it in the context of the sender (rule L1): the last message of the other person, and the secrets that
+        are still asked from the sender."""
+        state = sender.state
+        still = Asked.by(None, [s["object_type"] for s in state.tracker.slots if s["status"] == "pending"])
+        event = self._builder.prepare(said, Asked(state.asked.kinds | still.kinds, state.asked.unread))
+        known = [link.later(**facts) if (facts := self._site_facts(link)) else link for link in event.links]
+        return event.with_links(known, self._builder.brands) if known else event
+
+    def _for(self, person: Person, event: Prepared, now: datetime, revision: int, card_id: str | None) -> Outcome:
+        state = person.state
+        card = self._builder.card(event, person.account_id, person.contact, now=now, revision=revision, card_id=card_id)
+        before = copy.deepcopy(state.tracker.slots)
+        ended = self._end_idle(state, card)
+        waiting = [s for s in state.tracker.slots if s["status"] == "pending"]
+        reading = self._reader.read(card, state.previous, copy.deepcopy(waiting))
+        tracked = state.tracker.step(card, reading.certain, reading.refs)
+        decision, level_before = state.policy.decide(card, reading.certain, state.tracker, tracked)
+        if event.said.channel in ("voice_note", "call_segment") and event.said.transcript is None:
+            # The rules take silence for checked. Here nobody listened (rule R10).
+            decision["checked"] = decision["checked"] and card["sender_role"] == "U"
+        if revision == 0:
+            state.previous = card
+        return self._outcome(person, card, event.places, reading, decision, level_before, tracked, [*before], ended)
+
+    def _end_idle(self, state: PersonState, card: Json) -> list[Json]:
+        """The tracker ends a request after 14 days without a new ask. Then it goes, before the card is read: otherwise
+        "done" would bring it back to life (rule L5)."""
+        idle = state.idle(card["occurred_at"])
+        if idle:
+            empty = nothing_read(card)
+            state.tracker.step(card, empty.certain, empty.refs)
+        ended = state.remove(idle)
+        return [slot | {"level": "SAFE", "status_at": card["occurred_at"]} for slot in ended]
+
+    def _outcome(
+        self,
+        person: Person,
+        card: Json,
+        places: Json,
+        reading: Reading,
+        decision: Json,
+        level_before: str,
+        tracked: Sequence[Json],
+        before: Sequence[Json],
+        ended: Sequence[Json],
+    ) -> Outcome:
+        state = person.state
+        changed = [copy.deepcopy(slot) for slot in state.tracker.slots if slot not in before]
+        state.decision_seq += 1
+        state.decided_at = card["occurred_at"]
+        state.trim(card["occurred_at"], keep_ids=reading.given_ids)
+        return Outcome(
+            viewer=person.account_id,
+            card=card,
+            places=places,
+            s1_output=reading.raw,
+            decision=decision,
+            decision_seq=state.decision_seq,
+            level_before=level_before,
+            text=render(decision),
+            tracked=tracked,
+            requests=[*changed, *ended],
+            state=state,
+        )
