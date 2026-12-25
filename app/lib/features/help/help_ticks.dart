@@ -48,6 +48,12 @@ class HelpTicks extends Notifier<Map<String, DateTime>> {
     if (_read) _save();
   }
 
+  /// The account leaves this phone.
+  Future<void> forget() async {
+    state = const {};
+    await (_writing = _writing.then((_) => _phone.write(_key, null)));
+  }
+
   Future<void> _load() async {
     final text = await _phone.read(_key);
     if (!ref.mounted) return;

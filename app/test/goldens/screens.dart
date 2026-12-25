@@ -16,7 +16,11 @@ import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/contacts/add_person_page.dart';
 import 'package:edrak/features/contacts/people_page.dart';
 import 'package:edrak/features/contacts/person_page.dart';
+import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/help/help_screen.dart';
+import 'package:edrak/features/profile/blocked_page.dart';
+import 'package:edrak/features/profile/privacy_page.dart';
+import 'package:edrak/features/profile/profile_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
@@ -81,6 +85,18 @@ final _someContacts = StoreData(
       one.accountId: one,
   },
 );
+
+/// A sheet needs pages of its own to come up over [page], inside the size of the picture.
+class _OnRoute extends StatelessWidget {
+  const _OnRoute(this.page);
+
+  final Widget page;
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => page),
+  );
+}
 
 Widget _access(PhoneAccess phone) => ProviderScope(
   overrides: [phoneAccessProvider.overrideWithValue(phone)],
@@ -222,6 +238,24 @@ final screenStates = <ScreenState>[
       const PersonPage('hr'),
     ),
   ),
+  ScreenState(
+    'screen_profile',
+    (_) => withData(
+      _someContacts,
+      const ProfilePage(),
+      phone: MemoryPhone({bankNumberKey: '19000'}),
+    ),
+  ),
+  ScreenState(
+    'screen_profile_delete',
+    (_) => withData(_someContacts, const _OnRoute(ProfilePage())),
+    act: (tester) => _press(tester, Texts.deleteAccount),
+  ),
+  ScreenState(
+    'screen_blocked',
+    (_) => withData(_someContacts, const BlockedPage()),
+  ),
+  ScreenState('screen_privacy', (_) => const PrivacyPage()),
   ScreenState(
     'screen_chats',
     (_) => _inFrame(EdrakTab.chats, chatsOfThePicture, const ChatsPage()),

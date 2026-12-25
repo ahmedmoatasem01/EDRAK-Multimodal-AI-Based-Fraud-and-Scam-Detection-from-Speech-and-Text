@@ -16,6 +16,7 @@ class PersonRow extends StatelessWidget {
     this.note,
     this.label,
     this.end,
+    this.side = EdrakSpace.screenSide,
     super.key,
   });
 
@@ -29,6 +30,9 @@ class PersonRow extends StatelessWidget {
   /// At the end of the row.
   final Widget? end;
 
+  /// The space left and right.
+  final double side;
+
   @override
   Widget build(BuildContext context) => EdrakPress(
     onTap: onTap,
@@ -38,10 +42,7 @@ class PersonRow extends StatelessWidget {
     pressedGround: EdrakColours.rowPress,
     child: Container(
       constraints: const BoxConstraints(minHeight: 72),
-      padding: const EdgeInsets.symmetric(
-        horizontal: EdrakSpace.screenSide,
-        vertical: EdrakSpace.s8,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: side, vertical: EdrakSpace.s8),
       child: Row(
         children: [
           EdrakAvatar(person.name, saved: person.saved, tone: person.tone),

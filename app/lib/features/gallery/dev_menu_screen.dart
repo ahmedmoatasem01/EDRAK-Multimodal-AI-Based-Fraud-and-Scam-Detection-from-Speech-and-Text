@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/store.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
@@ -40,6 +41,7 @@ class DevMenuScreen extends ConsumerWidget {
                 script.label,
                 kind: EdrakPillKind.secondary,
                 onTap: () {
+                  ref.read(accountHereProvider.notifier).change(here: true);
                   ref.read(scriptProvider.notifier).play(script);
                   ref.invalidate(
                     backendProvider,

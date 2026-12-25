@@ -7,6 +7,7 @@ import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/join/signed_in.dart';
+import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:flutter/widgets.dart';
@@ -55,6 +56,7 @@ class OpenApp {
           onPhoneProvider.overrideWithValue(
             phone ?? MemoryPhone({'permissions_seen': '1'}),
           ),
+          versionProvider.overrideWith((_) => '0.1.0'),
           phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),
           if (google != null) googleTokenProvider.overrideWithValue(google),
