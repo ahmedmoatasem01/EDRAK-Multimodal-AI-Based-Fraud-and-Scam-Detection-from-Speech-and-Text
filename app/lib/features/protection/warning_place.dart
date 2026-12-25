@@ -42,11 +42,16 @@ class WarningPlace extends ConsumerWidget {
 
     final Widget child;
     if (decision.level == Level.helpNow) {
-      child = EdrakWarningPill(shortText(decision), onShow: onHelp);
+      child = EdrakWarningPill(
+        shortText(decision),
+        onShow: onHelp,
+        onDetails: onDetails,
+      );
     } else if (chat.hidden) {
       child = EdrakWarningPill(
         shortText(decision),
         onShow: () => store.showWarning(chat.id),
+        onDetails: onDetails,
       );
     } else {
       final texts = cardTexts(decision);

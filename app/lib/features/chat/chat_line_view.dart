@@ -9,6 +9,8 @@ import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/design/widgets/bubble.dart';
 import 'package:edrak/design/widgets/voice_bubble.dart';
 import 'package:edrak/features/call/call_bar.dart';
+import 'package:edrak/features/chat/link_sheet.dart';
+import 'package:edrak/features/chat/links.dart';
 import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/shell/times.dart';
 
@@ -50,6 +52,18 @@ class ChatLineView extends ConsumerWidget {
           for (final mark in marks)
             if (mark case Mark(:final start?, :final end?))
               TextRange(start: start, end: end),
+        ],
+        links: [
+          for (final link in linksOf(chat, line))
+            (
+              range: TextRange(start: link.start, end: link.end),
+              onTap: () => showLinkSheet(
+                context,
+                chatId: chat.id,
+                lineId: line.id,
+                link: link,
+              ),
+            ),
         ],
         notChecked: notChecked,
         onRetry: again,

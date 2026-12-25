@@ -266,6 +266,16 @@ String? cautionText(Reason? reason) {
   };
 }
 
+/// The heading and the full reason of the details sheet. The reason is the one text that the server writes.
+({String title, String text}) detailTexts(Decision decision) => (
+  title: decision.level == Level.warn
+      ? cardTexts(decision).title
+      : shortText(decision),
+  text: decision.text.isNotEmpty
+      ? decision.text
+      : cautionText(decision.reason) ?? cardTexts(decision).line,
+);
+
 /// The short line in the pill of a closed warning, on Shield and in the list of calls.
 String shortText(Decision decision) {
   final reason = decision.reason;

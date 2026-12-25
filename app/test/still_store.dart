@@ -33,8 +33,11 @@ class StillStore extends Store {
   StoreData build() => data;
 
   @override
-  void feedback(Decision decision, FeedbackKind kind, {String? slotId}) =>
-      feedbacks.add((kind, slotId));
+  Future<void> feedback(
+    Decision decision,
+    FeedbackKind kind, {
+    String? slotId,
+  }) async => feedbacks.add((kind, slotId));
 
   /// Two answers: somebody new, or nobody.
   @override

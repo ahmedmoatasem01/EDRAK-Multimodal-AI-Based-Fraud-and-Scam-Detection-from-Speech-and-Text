@@ -57,6 +57,7 @@ class Store extends Notifier<StoreData> {
   final _known = <String>{};
   final _readSent = <String, int>{};
   final _feedback = <String, SendFeedback>{};
+  final _saved = <String, Completer<void>>{};
   final _timers = <String, Timer>{};
 
   /// Calls that ended here. The server may still say something older about them.
@@ -72,6 +73,7 @@ class Store extends Notifier<StoreData> {
     _known.clear();
     _readSent.clear();
     _feedback.clear();
+    _saved.clear();
     _callsToEnd.clear();
     _endedCalls.clear();
     void online() => _onOnline(backend.online.value);
@@ -464,7 +466,12 @@ class Store extends Notifier<StoreData> {
   }
 
   /// Goes out again after a break, until the server says that it is saved.
-  void feedback(Decision decision, FeedbackKind kind, {String? slotId}) {
+  /// Ends when it is saved.
+  Future<void> feedback(
+    Decision decision,
+    FeedbackKind kind, {
+    String? slotId,
+  }) {
     final feedback = SendFeedback(
       clientId: _uuid.v4(),
       cardId: decision.cardId,
@@ -475,6 +482,7 @@ class Store extends Notifier<StoreData> {
     );
     _feedback[feedback.clientId] = feedback;
     _backend.send(feedback);
+    return (_saved[feedback.clientId] = Completer()).future;
   }
 
   // --- What the back end says ---
@@ -554,6 +562,7 @@ class Store extends Notifier<StoreData> {
         }
       case FeedbackSaved(:final clientId):
         _feedback.remove(clientId);
+        _saved.remove(clientId)?.complete();
       case PartsChanged(:final parts):
         final checksCallsNow =
             parts.calls == PartState.on && state.parts.calls != PartState.on;

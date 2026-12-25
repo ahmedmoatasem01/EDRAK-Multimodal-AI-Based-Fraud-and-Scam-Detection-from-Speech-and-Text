@@ -91,6 +91,7 @@ class EdrakBubble extends StatelessWidget {
     this.mine = false,
     this.state,
     this.marks = const [],
+    this.links = const [],
     this.notChecked = false,
     this.onRetry,
     super.key,
@@ -105,6 +106,7 @@ class EdrakBubble extends StatelessWidget {
 
   /// The words that EDRAK marked.
   final List<TextRange> marks;
+  final List<EdrakLink> links;
   final bool notChecked;
   final VoidCallback? onRetry;
 
@@ -123,6 +125,7 @@ class EdrakBubble extends StatelessWidget {
           EdrakMarkedText(
             text,
             marks: marks,
+            links: links,
             style: EdrakType.body400.copyWith(
               color: mine ? EdrakColours.ownInk : EdrakColours.inInk,
             ),

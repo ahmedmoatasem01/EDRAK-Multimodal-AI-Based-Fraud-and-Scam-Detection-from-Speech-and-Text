@@ -6,6 +6,7 @@ import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/features/chat/links.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/profile/about_page.dart';
@@ -42,6 +43,7 @@ class OpenApp {
     double text = 1,
     OnPhone? phone,
     Future<bool> Function(String number)? dial,
+    Future<bool> Function(Uri address)? openLink,
     Future<String?> Function()? google,
     PhoneAccess? access,
   }) async {
@@ -61,6 +63,9 @@ class OpenApp {
           versionProvider.overrideWith((_) => '0.1.0'),
           phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),
+          linkOpenerProvider.overrideWithValue(
+            openLink ?? (_) => throw StateError('EDRAK opened a link itself'),
+          ),
           if (google != null) googleTokenProvider.overrideWithValue(google),
         ],
         child: const EdrakApp(),

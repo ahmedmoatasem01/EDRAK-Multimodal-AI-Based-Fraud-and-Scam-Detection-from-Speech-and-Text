@@ -27,27 +27,32 @@ class EdrakDayChip extends StatelessWidget {
 
 /// A quiet yellow note between the messages, up to two lines.
 class EdrakCautionPill extends StatelessWidget {
-  const EdrakCautionPill(this.text, {super.key});
+  const EdrakCautionPill(this.text, {this.onDetails, super.key});
 
   final String text;
+  final VoidCallback? onDetails;
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: true,
-    child: _Pill(
-      minHeight: 34,
-      padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-      ground: EdrakColours.cautionBg,
-      line: EdrakColours.cautionLine,
-      child: _MarkAndText(
-        icon: 15,
-        iconColour: EdrakColours.caution,
-        gap: 8,
-        text: Text(
-          text,
-          style: EdrakType.label400.copyWith(
-            color: EdrakColours.cautionNoteInk,
+    button: onDetails != null,
+    child: GestureDetector(
+      onTap: onDetails,
+      child: _Pill(
+        minHeight: 34,
+        padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
+        ground: EdrakColours.cautionBg,
+        line: EdrakColours.cautionLine,
+        child: _MarkAndText(
+          icon: 15,
+          iconColour: EdrakColours.caution,
+          gap: 8,
+          text: Text(
+            text,
+            style: EdrakType.label400.copyWith(
+              color: EdrakColours.cautionNoteInk,
+            ),
           ),
         ),
       ),
@@ -81,17 +86,19 @@ class EdrakCodeHint extends StatelessWidget {
   );
 }
 
-/// What stays of a warning after it was hidden. A tap shows it again.
+/// What stays of a warning after it was hidden. A tap on the text opens the details, and "Show" shows it again.
 class EdrakWarningPill extends StatelessWidget {
   const EdrakWarningPill(
     this.text, {
     required this.onShow,
+    this.onDetails,
     this.inCall = false,
     super.key,
   });
 
   final String text;
   final VoidCallback onShow;
+  final VoidCallback? onDetails;
   final bool inCall;
 
   @override
@@ -99,26 +106,51 @@ class EdrakWarningPill extends StatelessWidget {
     onTap: onShow,
     child: _Pill(
       minHeight: EdrakTouch.minTarget,
-      padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
       ground: inCall ? EdrakColours.cwPill : EdrakColours.wpill,
       line: inCall ? EdrakColours.cwPillLine : EdrakColours.wpillLine,
       child: Row(
         children: [
-          EdrakIcon(
-            EdrakIcons.mark,
-            size: 18,
-            color: inCall ? EdrakColours.cwPillIcon : EdrakColours.wpillIcon,
-          ),
-          const SizedBox(width: EdrakSpace.s10),
           Expanded(
-            child: Text(
-              text,
-              style: EdrakType.note500.copyWith(
-                color: inCall ? EdrakColours.cwPillInk : EdrakColours.wpillInk,
+            child: GestureDetector(
+              onTap: onDetails,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                // With the line around the pill it is as high as the pill.
+                constraints: const BoxConstraints(
+                  minHeight: EdrakTouch.minTarget - 2,
+                ),
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  EdrakSpace.s8,
+                  EdrakSpace.s10,
+                  EdrakSpace.s8,
+                ),
+                child: Row(
+                  children: [
+                    EdrakIcon(
+                      EdrakIcons.mark,
+                      size: 18,
+                      color: inCall
+                          ? EdrakColours.cwPillIcon
+                          : EdrakColours.wpillIcon,
+                    ),
+                    const SizedBox(width: EdrakSpace.s10),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: EdrakType.note500.copyWith(
+                          color: inCall
+                              ? EdrakColours.cwPillInk
+                              : EdrakColours.wpillInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          const SizedBox(width: EdrakSpace.s10),
           Text(
             Texts.show,
             style: EdrakType.note500.copyWith(

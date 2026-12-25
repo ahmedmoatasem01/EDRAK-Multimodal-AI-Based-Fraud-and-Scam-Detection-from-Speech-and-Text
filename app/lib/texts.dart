@@ -195,6 +195,15 @@ abstract final class Texts {
   static const decline = 'Decline';
   static const answer = 'Answer';
   static const reconnecting = 'Reconnecting';
+  static const linkNew = 'New or hidden site';
+  static String linkCopies(String site) => 'Copies $site';
+  static const linkNotChecked = 'Not checked yet';
+  static const linkNoRisk = 'No risk found';
+  static const copy = 'Copy';
+  static const open = 'Open';
+  static const notScam = 'Not a scam';
+  static const reportIt = 'Report';
+  static const thanksSaved = 'Thanks. Saved.';
   static const pushCall = 'EDRAK call';
   static const letRing = 'Let EDRAK ring';
   static const notificationsWhy = 'Notifications, so calls can ring';

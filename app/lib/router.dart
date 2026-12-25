@@ -42,7 +42,6 @@ abstract final class Routes {
   static const licences = '/me/about/licences';
   static const call = '/call';
   static const record = '/record';
-  static const details = '/details';
   static const report = '/report';
   static const team = '/team';
 
@@ -116,10 +115,6 @@ GoRouter edrakRouter() => GoRouter(
     GoRoute(
       path: Routes.report,
       builder: (_, _) => const LaterScreen('Report', task: '2.20'),
-    ),
-    GoRoute(
-      path: Routes.details,
-      builder: (_, _) => const LaterScreen('Warning details', task: '2.18'),
     ),
     GoRoute(
       path: Routes.record,
