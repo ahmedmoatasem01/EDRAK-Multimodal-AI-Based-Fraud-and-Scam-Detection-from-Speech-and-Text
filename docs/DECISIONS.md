@@ -111,3 +111,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.10 | How long Help now can be opened again comes from the server, which ends HELP NOW after 48 hours (L5). The phone does not count | One clock. If both counted, the warning and the page could disagree |
 | 2026-12-25 | 2.10 | "I shared it" opens the page at once, before the server has answered, also without a connection | These steps cannot wait |
 | 2026-12-25 | 2.10 | On a device that cannot call, "Call" also says "Use the number on your card" | There is no approved text for it, and this one helps |
+| 2026-12-25 | 2.11 | When something is not checked, the tick on the card becomes "!", and each part says "On", "Basic checks" or "Not checked". With everything on, the card is that of the picture | There is no picture of these states. To be approved at this stop |
+| 2026-12-25 | 2.11 | "Basic checks" on all three parts gives "Protection is off" | Rule R10 counts only real models. To be approved at this stop |
+| 2026-12-25 | 2.11 | "No warnings. Good." stands there only while protection is on | "Good." would be too much while something is not checked |
+| 2026-12-25 | 2.11 | A row opens the chat with its card open again; "You shared your code" opens Help now while the server keeps it at HELP NOW | The details sheet comes with 2.18 |
+| 2026-12-25 | 2.11 | The dot goes only when Shield can really be seen, not while another page lies over it or the app is in the background | Rule R10: a warning that was not seen yet |
