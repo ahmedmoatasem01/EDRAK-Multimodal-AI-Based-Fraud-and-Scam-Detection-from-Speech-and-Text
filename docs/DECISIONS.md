@@ -256,3 +256,5 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 5.8 | The server runs as one process | Who is connected is known only in its memory. For 30 to 50 people one is enough; task 10.5 measures it |
 | 2026-12-25 | 5.8 | The server takes the address of a phone from Caddy. It can be reached only from the machine itself | Otherwise all phones would share one request limit |
 | 2026-12-25 | 5.8 | LiveKit writes only warnings | Below that it writes the addresses of the phones |
+| 2026-12-25 | 5.9 | The fake back end stays in the code, and the compiler leaves it out of the pilot build, because the setting is fixed when it is built | Tests and the dev build need it. Whether it is really out is not believed but looked up in the finished app |
+| 2026-12-25 | 5.9 | The check also fails while `pilot.json` has no address of the server | Such an app could not sign anybody in |

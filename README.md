@@ -165,6 +165,19 @@ To see every part beside the approved picture, on any computer: `EDRAK_SHEET=1 f
 
 The database test is skipped unless `EDRAK_TEST_DATABASE_URL` is set (see `.env.example`). CI always runs it.
 
+## The pilot build
+
+It talks to the public machine (`docs/RUNBOOK.md`) and has nothing of the fake back end or the dev pages in it. `EDRAK_SERVER_URL` in
+`app/config/pilot.json` must hold its address. From `app/`, without `--no-pub`, which would leave the test packages in:
+
+```
+flutter build apk --release --dart-define-from-file=config/pilot.json
+python ../tools/check_pilot_build.py build/app/outputs/flutter-apk/app-release.apk
+```
+
+The second line looks into the finished app and must say "0 problems". The build is signed with the release key, so a phone with a dev build must
+delete that first, and its chats go with it.
+
 ## Signing and Firebase
 
 Without these files everything builds and runs; only push and Google sign-in are off.
