@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/design/motion.dart';
@@ -17,12 +18,14 @@ import 'package:edrak/design/wallpaper.dart';
 import 'package:edrak/design/widgets/chat_box.dart';
 import 'package:edrak/design/widgets/enter.dart';
 import 'package:edrak/design/widgets/pills.dart';
+import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/design/widgets/snackbar.dart';
 import 'package:edrak/design/widgets/typing_dots.dart';
 import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_header.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/chat/note_player.dart';
+import 'package:edrak/features/protection/code_guard.dart';
 import 'package:edrak/features/protection/warning_place.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/offline_line.dart';
@@ -41,6 +44,8 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen>
     with WidgetsBindingObserver {
+  static const _undoTime = Duration(seconds: 6);
+
   final _text = EdrakMessageController();
   final _scroll = ScrollController();
   late final Store _store = ref.read(storeProvider.notifier);
@@ -48,6 +53,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   /// What was here when the page opened does not come in with a movement.
   Set<String>? _old;
   DateTime? _saidTyping;
+
+  /// Somebody wants a code here, so a code in the chat box needs a hold.
+  bool _wantsCode = false;
+
+  /// "Horizon Bank blocked / Undo" stands for a while, then "You blocked Horizon Bank."
+  Timer? _undo;
+
+  /// A request that did not reach the server.
+  bool _failed = false;
 
   String get _id => widget.conversationId;
 
@@ -61,6 +75,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _undo?.cancel();
     _text.dispose();
     _scroll.dispose();
     super.dispose();
@@ -79,6 +94,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   /// Says "typing" again every few seconds, because the other phone lets it end by itself.
   void _onText() {
+    _lookForCode();
     final now = ref.read(clockProvider)();
     if (_text.text.trim().isEmpty) {
       if (_saidTyping != null) _store.typing(_id, on: false);
@@ -88,6 +104,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       _saidTyping = now;
       _store.typing(_id, on: true);
     }
+  }
+
+  void _lookForCode() {
+    final codes = _wantsCode ? codesIn(_text.text) : const <TextRange>[];
+    if (codes.isEmpty == _text.marks.isEmpty) {
+      _text.marks = codes;
+    } else {
+      setState(() => _text.marks = codes);
+    }
+  }
+
+  Future<void> _block(Contact person, {Decision? from}) async {
+    FocusScope.of(context).unfocus();
+    _undo?.cancel();
+    setState(() {
+      _failed = false;
+      _undo = Timer(_undoTime, () => setState(() => _undo = null));
+    });
+    if (await _store.block(person.accountId, from: from) || !mounted) return;
+    _endUndo();
+    setState(() => _failed = true);
+  }
+
+  Future<void> _unblock(Contact person) async {
+    _endUndo();
+    setState(() => _failed = false);
+    if (await _store.unblock(person.accountId) || !mounted) return;
+    setState(() => _failed = true);
+  }
+
+  void _endUndo() {
+    _undo?.cancel();
+    setState(() => _undo = null);
   }
 
   void _send() {
@@ -117,8 +166,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (chat.unread > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _markSeen());
     }
+    final wantsCodeNow = wantsCode(chat.current);
+    if (wantsCodeNow != _wantsCode) {
+      _wantsCode = wantsCodeNow;
+      // The text of the box may already hold the code.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _lookForCode();
+      });
+    }
     final gone = data.gone.contains(chat.accountId);
-    final failed = ref.watch(notePlayerProvider.select((play) => play.failed));
+    final noteFailed = ref.watch(
+      notePlayerProvider.select((play) => play.failed),
+    );
     return Scaffold(
       backgroundColor: EdrakColours.bgChat,
       body: EdrakWallpaper(
@@ -129,22 +188,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 builder: (context, box) => Column(
                   children: [
                     Expanded(child: _messages(chat, person, data, gone: gone)),
-                    _warning(chat, box.maxHeight),
+                    _warning(chat, person, box.maxHeight),
                   ],
                 ),
               ),
             ),
             if (data.loaded && !data.online) const OfflineLine(),
-            if (failed)
+            if (_failed || noteFailed)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: EdrakSnackbar(
                   Texts.noConnection,
                   action: Texts.ok,
-                  onAction: ref.read(notePlayerProvider.notifier).stop,
+                  onAction: () {
+                    if (noteFailed) {
+                      ref.read(notePlayerProvider.notifier).stop();
+                    }
+                    setState(() => _failed = false);
+                  },
                 ),
               ),
-            _bottom(gone: gone),
+            _bottom(person, gone: gone),
           ],
         ),
       ),
@@ -169,7 +233,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           onBack: () =>
               context.canPop() ? context.pop() : context.go(Routes.chats),
           onPerson: _later,
-          onCall: gone ? null : () => context.push(Routes.call),
+          onCall: gone || (person?.blocked ?? false)
+              ? null
+              : () => context.push(Routes.call),
           onMore: _later,
         ),
       ),
@@ -177,7 +243,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   );
 
   /// With large text and an open keyboard the card can be higher than the place that is left. Then it scrolls.
-  Widget _warning(Chat chat, double place) {
+  Widget _warning(Chat chat, Contact? person, double place) {
     final most = max(0.0, place - ChatHeader.heightOf(context));
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: most),
@@ -186,7 +252,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         clipBehavior: most > 400 ? Clip.none : Clip.hardEdge,
         child: WarningPlace(
           chat: chat,
-          onBlock: () => context.push(Routes.block),
+          blocked: person?.blocked ?? false,
+          onBlock: () {
+            if (person != null) unawaited(_block(person, from: chat.current));
+          },
           onHelp: () => context.push(Routes.help(_id)),
           onDetails: () => context.push(Routes.details),
         ),
@@ -243,33 +312,83 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
-  Widget _bottom({required bool gone}) {
+  Widget _bottom(Contact? person, {required bool gone}) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         12,
-        6,
+        _text.marks.isEmpty ? 6 : 2,
         12,
         keyboard ? EdrakSpace.s8 : bottomEdge(context, 22),
       ),
       child: gone
-          ? Container(
-              constraints: const BoxConstraints(
-                minHeight: EdrakTouch.minTarget,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                Texts.accountDeleted,
-                textAlign: TextAlign.center,
-                style: EdrakType.note400.copyWith(color: EdrakColours.ink2),
-              ),
-            )
+          ? const _InsteadOfBox(Texts.accountDeleted)
+          : person != null && person.blocked
+          ? _undo != null
+                ? EdrakEnter(
+                    key: const ValueKey('undo'),
+                    motion: EdrakMotions.fade,
+                    child: EdrakSnackbar(
+                      Texts.blocked(person.name),
+                      action: Texts.undo,
+                      onAction: () => _unblock(person),
+                    ),
+                  )
+                : _InsteadOfBox(
+                    Texts.youBlocked(person.name),
+                    action: Texts.unblock,
+                    onAction: () => _unblock(person),
+                  )
           : EdrakChatBox(
               controller: _text,
               maxLength: SendMessage.maxLength,
+              holdToSend: _text.marks.isNotEmpty,
               onSend: _send,
               onRecord: () => context.push(Routes.record),
             ),
+    );
+  }
+}
+
+/// Where nothing can be written.
+class _InsteadOfBox extends StatelessWidget {
+  const _InsteadOfBox(this.text, {this.action, this.onAction});
+
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = this.action;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: EdrakTouch.minTarget),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: EdrakType.note400.copyWith(color: EdrakColours.ink2),
+            ),
+          ),
+          if (action != null)
+            EdrakPress(
+              onTap: onAction,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: EdrakSpace.s14),
+                child: Text(
+                  action,
+                  style: EdrakType.note500.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: EdrakColours.ink,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

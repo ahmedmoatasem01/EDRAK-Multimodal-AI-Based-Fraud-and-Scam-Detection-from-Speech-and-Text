@@ -17,6 +17,7 @@ class WarningPlace extends ConsumerWidget {
     required this.onBlock,
     required this.onHelp,
     required this.onDetails,
+    this.blocked = false,
     super.key,
   });
 
@@ -27,10 +28,16 @@ class WarningPlace extends ConsumerWidget {
   final VoidCallback onHelp;
   final VoidCallback onDetails;
 
+  /// The person can ask for nothing more, so only the steps of Help now stay.
+  final bool blocked;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final decision = chat.current;
     if (decision == null || !chat.warned) return const SizedBox.shrink();
+    if (blocked && decision.level != Level.helpNow) {
+      return const SizedBox.shrink();
+    }
     final store = ref.read(storeProvider.notifier);
 
     final Widget child;

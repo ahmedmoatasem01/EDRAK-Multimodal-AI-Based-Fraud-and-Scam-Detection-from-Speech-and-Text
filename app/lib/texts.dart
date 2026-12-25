@@ -20,6 +20,9 @@ abstract final class Texts {
   // E.5
   static const search = 'Search';
   static const undo = 'Undo';
+  static String blocked(String name) => '$name blocked';
+  static String youBlocked(String name) => 'You blocked $name.';
+  static const unblock = 'Unblock';
   static const block = 'Block';
   static const show = 'Show';
   static const typing = 'typing';

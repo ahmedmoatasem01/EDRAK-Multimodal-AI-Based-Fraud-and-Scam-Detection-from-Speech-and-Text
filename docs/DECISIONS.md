@@ -90,3 +90,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.5 | The same caution is shown once, not under every message | The server sends it again with every message while it lasts |
 | 2026-12-25 | 2.5 | With large text and an open keyboard the warning card scrolls inside the place that is left | Otherwise its buttons would be outside a small screen |
 | 2026-12-25 | 2.5 | New text: "The site is 1 day old." | "1 days old" is wrong English. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.6 | A code is also found in Arabic and Persian digits, and with spaces or dashes between the digits | Rule R10 speaks of digits; phones in Egypt write both kinds |
+| 2026-12-25 | 2.6 | "Undo" stands for 6 seconds, then "You blocked {name}. / Unblock" | Rule R8 names the second state, the picture shows the first. No time was given. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.6 | After a block the warning card and its pill are not shown, but the marks, the yellow pills and Help now stay. After "Unblock" the warning is back | The picture shows no card, and rule R8 keeps the warnings |
+| 2026-12-25 | 2.6 | The call button of a blocked person is grey and does nothing | A call to somebody who is blocked makes no sense. The picture shows it white. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.6 | A block shows at once. If the server cannot be reached it is taken back and the chat says "No connection. Try again." | The app must not say "blocked" when the person can still write |

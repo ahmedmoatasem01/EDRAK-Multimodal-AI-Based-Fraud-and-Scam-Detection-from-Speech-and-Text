@@ -22,7 +22,6 @@ abstract final class Routes {
   static const chatMenu = '/chat-menu';
   static const call = '/call';
   static const record = '/record';
-  static const block = '/block';
   static const details = '/details';
   static const team = '/team';
 
@@ -78,10 +77,6 @@ GoRouter edrakRouter() => GoRouter(
     GoRoute(
       path: Routes.help(':id'),
       builder: (_, _) => const LaterScreen('Help now', task: '2.10'),
-    ),
-    GoRoute(
-      path: Routes.block,
-      builder: (_, _) => const LaterScreen('Block', task: '2.6'),
     ),
     GoRoute(
       path: Routes.details,

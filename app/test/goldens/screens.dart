@@ -5,18 +5,23 @@ import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
-import 'package:flutter/widgets.dart';
+import 'package:edrak/texts.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../picture_data.dart';
 import '../still_store.dart';
 
 /// A whole page in one state. [approved] is its picture in `design/ui_handoff/screens`, if it has one.
 class ScreenState {
-  const ScreenState(this.name, this.builder, {this.approved});
+  const ScreenState(this.name, this.builder, {this.approved, this.act});
 
   final String name;
   final WidgetBuilder builder;
   final String? approved;
+
+  /// What the person does before the picture is taken.
+  final Future<void> Function(WidgetTester tester)? act;
 }
 
 void _nothing() {}
@@ -82,6 +87,22 @@ final screenStates = <ScreenState>[
   ScreenState(
     'screen_chat_warning_hidden',
     (_) => withData(warnedChat(hidden: true), const ChatScreen('chat-bank')),
+  ),
+  ScreenState(
+    'screen_chat_code',
+    (_) => withData(warnedChat(hidden: true), const ChatScreen('chat-bank')),
+    approved: '03b_chat_hold_to_send',
+    act: (tester) => tester.enterText(find.byType(TextField), '482913'),
+  ),
+  ScreenState(
+    'screen_chat_blocked',
+    (_) => withData(warnedChat(), const ChatScreen('chat-bank')),
+    approved: '03c_chat_blocked',
+    act: (tester) => tester.tap(find.text(Texts.block)),
+  ),
+  ScreenState(
+    'screen_chat_blocked_later',
+    (_) => withData(warnedChat(blocked: true), const ChatScreen('chat-bank')),
   ),
   ScreenState(
     'screen_chat_states',

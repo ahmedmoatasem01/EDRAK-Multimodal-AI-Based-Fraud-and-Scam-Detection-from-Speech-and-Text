@@ -28,6 +28,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 2.3 | Done | Beside `02_chats.png` it looks the same; the filters stand one point higher. All 10 scripts play to their end on the page; every button and filter is pressed at 390 and 360 wide, with 100 % and 200 % text | 2026-12-25 |
 | 2.4 | Done | Beside `03_chat_warning.png` everything except the warnings looks the same; those come with 2.5. The scripts play to their end in the open chat; every button is pressed at 390 and 360 wide, with 100 % and 200 % text; a message written without a connection goes out later. The sound of voice notes comes with 5.6 | 2026-12-25 |
 | 2.5 | Done | Beside `03_chat_warning.png` the warned chat looks the same, apart from the two safer texts of the copy table (marked with a star there). A test reads the tables E.1 to E.4 of `docs/COPY.md` and compares every text. All buttons are pressed at 390 and 360 wide, with 100 % and 200 % text, also with an open keyboard | 2026-12-25 |
+| 2.6 | Done | Beside `03b_chat_hold_to_send.png` and `03c_chat_blocked.png` it looks the same. A code goes out only after 1.5 seconds; a tap or an early release sends nothing. Block, Undo and Unblock are pressed at 390 and 360 wide, with 100 % and 200 % text | 2026-12-25 |
 
 ## Waiting for the team
 
