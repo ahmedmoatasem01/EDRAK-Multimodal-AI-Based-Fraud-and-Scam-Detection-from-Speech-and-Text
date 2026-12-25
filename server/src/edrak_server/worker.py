@@ -17,6 +17,7 @@ from edrak_ai.interfaces import Transcript
 from edrak_ai.registry import Slots
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.db import models as m
@@ -25,7 +26,7 @@ from edrak_server.engine.card_builder import Contact, Said
 from edrak_server.engine.reference.edrak_floor import RECENT_LINK_S
 from edrak_server.engine.releases import put_into_use
 from edrak_server.engine.session import Engine, Outcome, Person
-from edrak_server.engine.state import VERSION, PersonState
+from edrak_server.engine.state import VERSION, PersonState, UnknownState
 from edrak_server.logging import log
 from edrak_server.services.notes import Notes
 from edrak_server.services.queue import Queue
@@ -35,6 +36,16 @@ from edrak_server.services.sites import Facts, Question, Sites
 _AGAIN_AFTER_S = 5
 # How often it looks whether something ended by itself. The shortest time in the rules is 48 hours.
 _LOOK_EVERY_S = 30
+
+
+# A model that takes longer than this counts as broken.
+_ENGINE_S = 20
+# When the engine could not end something, it tries again after this.
+_NOT_AT_ONCE = timedelta(hours=1)
+
+
+class EngineBroken(Exception):
+    """The engine failed, not the database."""
 
 
 # The note, its event and its sound. None: nobody heard it.
@@ -149,7 +160,7 @@ class Worker:
     async def _oldest(self, conversation_id: uuid.UUID) -> m.Event | None:
         """The oldest event that is not checked yet."""
         async with self._sessions() as db:
-            return await db.scalar(_not_checked(conversation_id))
+            return await db.scalar(_oldest_of(conversation_id))
 
     async def _listen(self, event: m.Event) -> Sequence[Transcript] | None:
         """The words of a voice note, part by part. None: nobody heard it."""
@@ -159,16 +170,29 @@ class Worker:
         return None if sound is None else await self._hear(event.note_id, event.event_id, sound)
 
     async def _next(self, oldest: m.Event, heard: Sequence[Transcript] | None) -> Done:
-        """Checks this event and saves everything about it in one transaction (rule L6)."""
+        """Checks this event and saves everything about it in one transaction (rule L6). When the engine fails, the
+        decision says that this message is not checked."""
+        try:
+            return await self._try(oldest, heard)
+        except Exception as error:
+            if _comes_back(error):
+                raise
+            log("engine_broken", level=logging.ERROR, error=error.__cause__ or error, event_id=oldest.event_id)
+            return await self._try(oldest, None, broken=True)
+
+    async def _try(self, oldest: m.Event, heard: Sequence[Transcript] | None, *, broken: bool = False) -> Done:
         conversation_id = oldest.conversation_id
         async with self._sessions.begin() as db:
             await _alone(db, conversation_id)
-            event = await db.scalar(_not_checked(conversation_id))
+            event = await db.scalar(_oldest_of(conversation_id))
             if event is None or event.event_id != oldest.event_id:
                 # Another server was faster.
                 return Done([], [])
             now = self._now()
-            outcomes, questions = await self._check(db, event, heard, now)
+            if broken:
+                outcomes, questions = await self._not_checked(db, event, now), []
+            else:
+                outcomes, questions = await self._check(db, event, heard, now)
             for outcome in outcomes:
                 await self._save(db, event, outcome, now)
             await self._queue.analysed(db, event.event_id, now)
@@ -197,13 +221,41 @@ class Worker:
             note_id=event.note_id,
             part=1 if event.note_id else None,
         )
-        # Not in this loop: a real model takes its time, and the other phones must not wait for it.
         if event.note_id is not None:
             parts = [_part(said, n, one) for n, one in enumerate(heard, 1)] if heard else [said]
-            return await asyncio.to_thread(self._engine.analyse_note, parts, sender, other, now=now), []
-        ready, outcomes = await asyncio.to_thread(self._engine.analyse, said, sender, other, now=now)
+            return await _run(self._engine.analyse_note, parts, sender, other, now=now), []
+        ready, outcomes = await _run(self._engine.analyse, said, sender, other, now=now)
         # Nobody asks about a link that never reaches anybody.
         return outcomes, [Question.about(link) for link in ready.links] if other else []
+
+    async def _not_checked(self, db: AsyncSession, event: m.Event, now: datetime) -> list[Outcome]:
+        """The same people as in [_check], without a look at the message."""
+        chat = await db.get_one(m.Conversation, event.conversation_id)
+        me = event.sender_account_id
+        other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
+        waits = None if event.dropped else await self._queue.content(db, event.event_id)
+        said = Said(
+            event_id=event.event_id,
+            conversation_id=event.conversation_id,
+            seq=event.seq,
+            channel=event.channel,
+            sender=me,
+            occurred_at=event.occurred_at,
+            note_id=event.note_id,
+            part=1 if event.note_id else None,
+        )
+        outcomes = []
+        for viewer, them in ((me, other), (other, me)) if waits else ((me, other),):
+            saved = await db.get(m.EngineState, (event.conversation_id, viewer))
+            try:
+                person, readable = await _person(db, event.conversation_id, viewer, them), True
+            except (UnknownState, KeyError, TypeError, ValueError, AttributeError):
+                contact = await _contact(db, viewer, them)
+                person, readable = Person(viewer, PersonState(), contact), saved is None
+            last = await _last(db, event.conversation_id, viewer)
+            body, seq = (last.body, last.decision_seq + 1) if last else (None, 1)
+            outcomes.append(self._engine.not_checked(person, said, body, decision_seq=seq, readable=readable, now=now))
+        return outcomes
 
     async def _save(self, db: AsyncSession, event: m.Event, one: Outcome, now: datetime) -> None:
         """Everything of one person: card, output, requests, decision, state, and the item for the phone."""
@@ -212,7 +264,8 @@ class Worker:
         db.add(m.Card(**key, **whose, event_id=event.event_id, body=one.card, places=one.places, created_at=now))
         # The tables have no relations in this program, so the order is given here.
         await db.flush()
-        db.add(m.S1Output(**key, release_id=self._release_id, body=one.s1_output))
+        if one.s1_output is not None:
+            db.add(m.S1Output(**key, release_id=self._release_id, body=one.s1_output))
         await self._save_decision(db, whose, event.event_id, one, now)
 
     # --- What comes in later about its links (rule L4) ---
@@ -227,7 +280,15 @@ class Worker:
         facts = [self._sites.known(one) for one in questions]
 
         async def work() -> None:
-            for account_id in await self._add_facts(event_id, conversation_id, facts):
+            try:
+                told = await self._add_facts(event_id, conversation_id, facts)
+            except Exception as error:
+                if _comes_back(error):
+                    raise
+                # The first decision stays.
+                log("engine_broken", level=logging.ERROR, error=error.__cause__ or error, event_id=event_id)
+                return
+            for account_id in told:
                 self._tell(account_id)
 
         await _until_it_works(work, conversation_id=conversation_id)
@@ -250,7 +311,7 @@ class Worker:
                     .order_by(m.DecisionRow.revision.desc())
                     .limit(1)
                 )
-                one = await asyncio.to_thread(
+                one = await _run(
                     self._engine.late_facts,
                     await _person(db, conversation_id, me, other),
                     card.body,
@@ -288,7 +349,8 @@ class Worker:
             )
         )
         await _save_requests(db, whose, one)
-        await _save_state(db, whose, one)
+        if one.state is not None:
+            await _save_state(db, whose, one)
         content = phone_view.item(
             one.card,
             one.places,
@@ -327,7 +389,20 @@ class Worker:
                 m.EngineState.conversation_id == conversation_id, m.EngineState.next_end_at <= now
             )
             for me in list(await db.scalars(over)):
-                if await self._by_itself(db, conversation_id, me, now, self._engine.time_passes):
+                try:
+                    ended = await self._by_itself(db, conversation_id, me, now, self._engine.time_passes)
+                except Exception as error:
+                    if _comes_back(error):
+                        raise
+                    log(
+                        "engine_broken",
+                        level=logging.ERROR,
+                        error=error.__cause__ or error,
+                        conversation_id=conversation_id,
+                    )
+                    await _look_again(db, conversation_id, me, now + _NOT_AT_ONCE)
+                    continue
+                if ended:
                     told.append(me)
                 else:
                     # Its card is deleted already (rule R9 or 90 days). There is nothing left to say.
@@ -362,7 +437,7 @@ class Worker:
         if last is None or event_id is None:
             return False
         revision = await _next_revision(db, last["card_id"])
-        one = await asyncio.to_thread(work, person, now=now, revision=revision)
+        one = await _run(work, person, now=now, revision=revision)
         if one is None:
             return False
         whose = {"conversation_id": conversation_id, "viewer_account_id": me}
@@ -401,7 +476,23 @@ class Worker:
         )
 
 
-def _not_checked(conversation_id: uuid.UUID) -> Select[tuple[m.Event]]:
+async def _run(work: Callable[..., Any], *args: Any, **more: Any) -> Any:
+    """The engine, not in this loop: a real model takes its time, and the other phones must not wait for it."""
+    try:
+        async with asyncio.timeout(_ENGINE_S):
+            return await asyncio.to_thread(work, *args, **more)
+    except Exception as error:
+        raise EngineBroken from error
+
+
+def _comes_back(error: Exception) -> bool:
+    """Whether the same work can succeed a little later: the database is away, or somebody else was in it."""
+    if isinstance(error, SQLAlchemyError):
+        return not isinstance(error, (DataError, IntegrityError))
+    return isinstance(error, OSError)
+
+
+def _oldest_of(conversation_id: uuid.UUID) -> Select[tuple[m.Event]]:
     waiting = (m.Event.conversation_id == conversation_id, m.Event.analysed_at.is_(None))
     return select(m.Event).where(*waiting).order_by(m.Event.seq).limit(1)
 
@@ -468,10 +559,22 @@ async def _save_state(db: AsyncSession, whose: dict, one: Outcome) -> None:
     await db.execute(new.on_conflict_do_update(index_elements=same, set_=later))
 
 
+async def _last(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID) -> m.DecisionRow | None:
+    mine = (m.DecisionRow.conversation_id == conversation_id, m.DecisionRow.viewer_account_id == me)
+    return await db.scalar(select(m.DecisionRow).where(*mine).order_by(m.DecisionRow.decision_seq.desc()).limit(1))
+
+
 async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, other: uuid.UUID) -> Person:
     """What is stored for [me], and [other] as [me] knows them."""
     saved = await db.get(m.EngineState, (conversation_id, me))
     state = PersonState.from_json(saved.state, saved.version) if saved else PersonState()
+    # A decision that was made while nobody could read the state counts too.
+    last = await _last(db, conversation_id, me)
+    state.decision_seq = max(state.decision_seq, last.decision_seq if last else 0)
+    return Person(me, state, await _contact(db, me, other))
+
+
+async def _contact(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Contact:
     account = await db.get_one(m.AccountRow, other)
     known = await db.scalar(
         select(m.Contact).where(m.Contact.owner_account_id == me, m.Contact.contact_account_id == other)
@@ -479,7 +582,7 @@ async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, o
     names = select(m.Contact.saved_name).where(
         m.Contact.owner_account_id == me, m.Contact.contact_account_id != other, m.Contact.saved_name.is_not(None)
     )
-    contact = Contact(
+    return Contact(
         display_name=account.display_name,
         verified_business=account.verified_business,
         official_domains=tuple(account.official_domains),
@@ -487,7 +590,6 @@ async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, o
         first_message_at=known.first_message_at if known else None,
         other_saved_names=tuple(await db.scalars(names)),
     )
-    return Person(me, state, contact)
 
 
 async def _until_it_works(work: Callable[[], Awaitable[None]], **ids: uuid.UUID) -> None:

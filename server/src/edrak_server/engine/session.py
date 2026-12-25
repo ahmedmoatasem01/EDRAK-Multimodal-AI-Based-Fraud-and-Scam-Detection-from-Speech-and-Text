@@ -42,7 +42,8 @@ class Outcome:
     card: Json
     # Numbers only: where the links are in the original text.
     places: Json
-    s1_output: Json
+    # None: the engine failed before it had any.
+    s1_output: Json | None
     decision: Json
     decision_seq: int
     level_before: str
@@ -50,7 +51,8 @@ class Outcome:
     tracked: Sequence[Json]
     # The requests that changed, as contract `slot` objects.
     requests: Sequence[Json]
-    state: PersonState
+    # None: nobody could read it, so it stays as it is stored.
+    state: PersonState | None
     # Made by time or by the person, not by a message: it says nothing about whether a message is checked.
     by_itself: bool = False
     # Made by a fact that came in later. Nobody said anything.
@@ -58,7 +60,7 @@ class Outcome:
 
     @property
     def next_end_at(self) -> datetime | None:
-        end = self.state.next_end()
+        end = self.state.next_end() if self.state else None
         return None if end is None else datetime.fromtimestamp(end, UTC)
 
 
@@ -219,6 +221,46 @@ class Engine:
             state.previous = revised
         one = self._outcome(person, shown, places, reading, decision, level_before, [], before, [], late=True)
         return replace(one, card=revised)
+
+    def not_checked(
+        self, person: Person, said: Said, last: Json | None, *, decision_seq: int, readable: bool, now: datetime
+    ) -> Outcome:
+        """The engine failed at this message. The level stays as in the `last` decision, silently, and the message
+        is not checked (rule R10). `said` holds no words: they may be what broke it. `readable`: the state could be
+        read."""
+        card = self._builder.card(self._builder.prepare(said), person.account_id, person.contact, now=now)
+        before = last or {"level": "SAFE", "slots": [], "reason": None, "help": None, "ui": {"badges": []}}
+        quiet = dict.fromkeys(("sound", "vibrate", "full_screen", "protection_notice", "show_to_other_party"), False)
+        decision = {
+            "schema": "edrak.decision/1",
+            "card_id": card["card_id"],
+            "revision": 0,
+            "viewer_account": card["viewer_account"],
+            **{name: copy.deepcopy(before[name]) for name in ("level", "slots", "reason", "help")},
+            "checked": False,
+            "ui": quiet | {"badges": list(before["ui"]["badges"])},
+            "rules": [],
+            "history_kept": True,
+        }
+        state = person.state if readable else None
+        if state is not None:
+            state.decision_seq = decision_seq
+            if card["sender_role"] == "O":
+                # Perhaps it asked for a code. So the next bare number is hidden, whatever it is (rule L1).
+                state.asked = Asked(state.asked.kinds, unread=True)
+        return Outcome(
+            viewer=person.account_id,
+            card=card,
+            places={"links": []},
+            s1_output=None,
+            decision=decision,
+            decision_seq=decision_seq,
+            level_before=before["level"],
+            text=render(decision),
+            tracked=[],
+            requests=[],
+            state=state,
+        )
 
     def _empty_card(self, person: Person, last: Json, now: datetime, revision: int) -> Json:
         said = Said(
