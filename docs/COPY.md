@@ -148,10 +148,12 @@ They are approved together with their screens at the stop after task 2.22.
 | Empty Shield | No warnings. Good. |
 | Offline | No connection. Messages wait here. |
 | Something failed because there is no connection | No connection. Try again. / OK |
-| Email sign-in | Your email / Send code / Enter the 6 digits we sent to {email} / Send again |
-| Sign-in errors | Wrong code. {n} tries left. / This code is too old. Send a new one. / Too many tries. Wait {n} minutes. |
+| Email sign-in | Your email / Send code / Enter the 6 digits we sent to {email} / Send again / Code sent. / Continue |
+| Sign-in errors | Wrong code. {n} tries left. (1 try left.) / This code is too old. Send a new one. / Too many tries. Wait {n} minutes. (1 minute.) / Something went wrong. Try again. |
 | Invite | Enter your invite code / This invite does not work. |
-| Consent | Text from the privacy owner / I am 18 or older / I agree / Not now |
+| Consent | Before you start / the privacy text below / I am 18 or older / EDRAK may check my messages, voice notes and calls / I agree / Not now |
+| Consent, after "Not now" | EDRAK needs your OK / EDRAK can only protect you when it may check your messages, voice notes and calls. You also have to be 18 or older. Without this you cannot join. / Back / Leave |
+| Your name | Your name / People see this name in chats and calls. / Continue |
 | Contact search | No EDRAK account with this email |
 | Permissions | Notifications, so calls can ring / Microphone, for calls and voice notes / Full-screen calls, so a locked phone can ring / Test ring |
 | Call notice | EDRAK checks this call for scams. The audio is not recorded. / Accept / Decline |
@@ -164,6 +166,15 @@ They are approved together with their screens at the stop after task 2.22.
 | System pages | Update EDRAK to go on / You signed in on another phone / This account is suspended / Your account was deleted |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |
 | Delete account | Delete my account / This deletes your account and its data within 7 days. Chats on other people's phones stay. / Delete / Cancel |
+
+**Privacy text. Draft: the privacy owner writes the final one before task 10.2.** The app shows the word "Draft" above it.
+
+- EDRAK checks messages, voice notes and calls for scams, the ones you get and the ones you send.
+- The audio of calls is not recorded. Messages and voice notes are deleted from our server when they were delivered and checked.
+- Codes, card numbers and other private numbers are hidden in what EDRAK keeps of a check. That is deleted after 90 days.
+- Only you see your warnings.
+- These services help us. Google Firebase and Apple wake the app. Google signs you in, if you choose it. An email service gets your address to send the code. Site registries get the names of sites in links, and Google Safe Browsing gets a shortened code of them. TestFlight, Firebase or Google Play know your email if you install the app from them. None of them gets your messages. A hosting company holds the encrypted disk of our server.
+- You can delete your account at any time. Its data is deleted within 7 days.
 
 "No risk found" is used instead of "Safe": EDRAK never says that a link is safe.
 

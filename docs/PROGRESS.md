@@ -35,6 +35,8 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 2.10 | Done | Beside `06_help_now.png` and `06b_help_now_step_done.png` it looks the same, except the longer text of the first row (star in `docs/COPY.md`). Every button is pressed at 390 and 360 wide, with 100 % and 200 % text. The rows of all objects are compared with table E.4. The dialler was tested with a stand-in, not yet on a phone. The number of the bank is typed in on My profile (2.16); until then "Call" says "Use the number on your card" | 2026-12-25 |
 | 2.11 | Done | Beside `07_shield.png` it looks the same. The three states of R10, the rows, the dot and every button are pressed or compared at 390 and 360 wide, with 100 % and 200 % text; every script plays to its end on this page. **Stop for approval** | 2026-12-25 |
 | 2.11 | Done | Run on the Android emulator (Android 16): the call scam from the first ring to "Call ended", then Shield, its row, "I shared it", Help now and a tick | 2026-12-25 |
+| 2.11 | Approved | The pages and the open points of 2.1 to 2.11 are approved | 2026-12-25 |
+| 2.12 | Done | Email, code, invite, consent, "Not now" and name. Every button is pressed at 390 and 360 wide, with 100 % and 200 % text; a new account joins on all ten scripts; wrong, old and too many codes; Google with and without an invite. No approved picture exists | 2026-12-25 |
 
 ## Waiting for the team
 

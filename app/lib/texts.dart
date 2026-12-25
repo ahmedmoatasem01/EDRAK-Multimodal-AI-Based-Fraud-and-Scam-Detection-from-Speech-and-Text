@@ -113,6 +113,53 @@ abstract final class Texts {
   static const recent = 'Recent';
   static const noWarnings = 'No warnings. Good.';
   static const caution = 'Caution';
+  static const yourEmail = 'Your email';
+  static const sendCode = 'Send code';
+  static String enterCode(String email) =>
+      'Enter the 6 digits we sent to $email';
+  static const sendAgain = 'Send again';
+  static const codeSent = 'Code sent.';
+  static String wrongCode(int left) =>
+      'Wrong code. $left ${left == 1 ? 'try' : 'tries'} left.';
+  static const oldCode = 'This code is too old. Send a new one.';
+  static String tooManyTries(int minutes) =>
+      'Too many tries. Wait $minutes ${minutes == 1 ? 'minute' : 'minutes'}.';
+  static const wentWrong = 'Something went wrong. Try again.';
+  static const enterInvite = 'Enter your invite code';
+  static const wrongInvite = 'This invite does not work.';
+  static const continueOn = 'Continue';
+  static const beforeYouStart = 'Before you start';
+  static const draft = 'Draft';
+  static const privacy = [
+    'EDRAK checks messages, voice notes and calls for scams, the ones you get '
+        'and the ones you send.',
+    'The audio of calls is not recorded. Messages and voice notes are deleted '
+        'from our server when they were delivered and checked.',
+    'Codes, card numbers and other private numbers are hidden in what EDRAK '
+        'keeps of a check. That is deleted after 90 days.',
+    'Only you see your warnings.',
+    'These services help us. Google Firebase and Apple wake the app. Google '
+        'signs you in, if you choose it. An email service gets your address '
+        'to send the code. Site registries get the names of sites in links, '
+        'and Google Safe Browsing gets a shortened code of them. TestFlight, '
+        'Firebase or Google Play know your email if you install the app from '
+        'them. None of them gets your messages. A hosting company holds the '
+        'encrypted disk of our server.',
+    'You can delete your account at any time. Its data is deleted within 7 '
+        'days.',
+  ];
+  static const adult = 'I am 18 or older';
+  static const mayCheck = 'EDRAK may check my messages, voice notes and calls';
+  static const agree = 'I agree';
+  static const notNow = 'Not now';
+  static const needsOk = 'EDRAK needs your OK';
+  static const needsOkWhy =
+      'EDRAK can only protect you when it may check your messages, voice notes '
+      'and calls. You also have to be 18 or older. Without this you cannot '
+      'join.';
+  static const leave = 'Leave';
+  static const yourName = 'Your name';
+  static const nameSeen = 'People see this name in chats and calls.';
   static const doTheseNow = 'Do these now.';
   static String progress(int done, int of) => '$done of $of';
   static String report(String name) => 'Report $name';

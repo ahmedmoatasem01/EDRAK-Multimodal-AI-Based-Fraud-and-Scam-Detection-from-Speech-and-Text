@@ -20,23 +20,23 @@ void main() {
     );
   });
 
-  for (final button in [Texts.continueWithGoogle, Texts.useEmail]) {
-    testWidgets('"$button" signs in and opens the chats', (tester) async {
-      tester.view
-        ..physicalSize = const Size(390, 844)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(button));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(ChatsPage), findsOneWidget);
-      expect(find.byType(WelcomeScreen), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    });
-  }
+  testWidgets('Google signs in and opens the chats', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Texts.continueWithGoogle));
+    await tester.pump();
+    // The sign-in, then who I am.
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ChatsPage), findsOneWidget);
+    expect(find.byType(WelcomeScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final script in Script.values) {
     testWidgets('sign-in works with the script "${script.label}"', (
@@ -53,6 +53,8 @@ void main() {
           .play(script);
       await tester.tap(find.text(Texts.continueWithGoogle));
       await tester.pump();
+      // The sign-in, then who I am.
+      await tester.pump(script.answer + const Duration(milliseconds: 50));
       await tester.pump(script.answer + const Duration(milliseconds: 50));
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(ChatsPage), findsOneWidget);

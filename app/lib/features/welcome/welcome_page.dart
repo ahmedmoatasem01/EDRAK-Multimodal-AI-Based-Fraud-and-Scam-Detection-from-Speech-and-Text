@@ -1,9 +1,9 @@
 import 'package:edrak/config.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/router.dart';
-import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,17 +20,30 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
   bool _busy = false;
   String? _problem;
 
-  /// The fake back end takes any token. Google's own window comes with task 4.5.
   Future<void> _google() async {
     setState(() {
       _busy = true;
       _problem = null;
     });
+    String? token;
     try {
-      await ref.read(backendProvider).signInWithGoogle(idToken: '');
-      if (mounted) context.go(Routes.chats);
-    } on OfflineException {
-      _problem = Texts.noConnection;
+      token = await ref.read(googleTokenProvider)();
+      if (token == null || !mounted) return;
+      final isNew = await ref
+          .read(backendProvider)
+          .signInWithGoogle(idToken: token);
+      if (!mounted) return;
+      final next = await pageAfterSignIn(ref, isNew: isNew);
+      if (mounted) context.go(next);
+    } on BackendException catch (error) {
+      if (!mounted) return;
+      if (error.code == 'invite_needed') {
+        context.push(Routes.signIn, extra: token).ignore();
+      } else {
+        _problem = problemText(error);
+      }
+    } on OfflineException catch (error) {
+      _problem = problemText(error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -41,8 +54,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
     busy: _busy,
     problem: _problem,
     onGoogle: _google,
-    // The email pages come with task 2.12. Until then the button goes the same way.
-    onEmail: _google,
+    onEmail: () => context.push(Routes.signIn),
     onLogo: Config.flavour == 'dev' ? () => context.push(Routes.team) : null,
   );
 }

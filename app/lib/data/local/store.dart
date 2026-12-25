@@ -168,6 +168,17 @@ class Store extends Notifier<StoreData> {
     );
   }
 
+  /// These two throw when the server cannot be reached.
+  Future<void> agree(String version) async =>
+      _showMe(await _backend.consent(version));
+
+  Future<void> changeName(String name) async =>
+      _showMe(await _backend.changeName(name));
+
+  void _showMe(Profile me) {
+    if (ref.mounted) state = state.copyWith(me: me);
+  }
+
   /// Does nothing while another call runs.
   Future<void> startCall(String conversationId) async {
     if (state.call != null && !state.call!.over) return;

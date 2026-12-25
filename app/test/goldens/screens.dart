@@ -1,4 +1,10 @@
+import 'package:edrak/data/backend_provider.dart';
+import 'package:edrak/data/fake/fake_backend.dart';
+import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/features/join/join_page.dart';
+import 'package:edrak/features/join/sign_in_page.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/parts.dart';
@@ -12,6 +18,7 @@ import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/texts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,6 +52,28 @@ Widget _inFrame(EdrakTab tab, StoreData data, Widget page) => withData(
   ),
 );
 
+/// A page that asks the back end, which takes no time here.
+Widget _join(Widget page) => ProviderScope(
+  overrides: [
+    backendProvider.overrideWith((_) => FakeBackend(Script.normalChat)),
+    storeProvider.overrideWith(() => StillStore(const StoreData(loaded: true))),
+  ],
+  child: page,
+);
+
+Future<void> _press(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text));
+  await tester.tap(find.text(text));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(EditableText), text);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+}
+
 final screenStates = <ScreenState>[
   ScreenState(
     'screen_welcome',
@@ -58,6 +87,39 @@ final screenStates = <ScreenState>[
       onEmail: _nothing,
       problem: 'No connection. Try again.',
     ),
+  ),
+  ScreenState('screen_sign_in', (_) => _join(const SignInPage())),
+  ScreenState(
+    'screen_sign_in_wrong_code',
+    (_) => _join(const SignInPage()),
+    act: (tester) async {
+      await _type(tester, 'nour@mail.example');
+      await _press(tester, Texts.sendCode);
+      await _type(tester, '000000');
+    },
+  ),
+  ScreenState(
+    'screen_invite',
+    (_) => _join(const SignInPage(googleToken: 'new')),
+  ),
+  ScreenState('screen_consent', (_) => _join(const JoinPage())),
+  ScreenState(
+    'screen_consent_ticked',
+    (_) => _join(const JoinPage()),
+    act: (tester) async {
+      await _press(tester, Texts.adult);
+      await _press(tester, Texts.mayCheck);
+    },
+  ),
+  ScreenState(
+    'screen_consent_needed',
+    (_) => _join(const JoinPage()),
+    act: (tester) => _press(tester, Texts.notNow),
+  ),
+  ScreenState(
+    'screen_name',
+    (_) => _join(const JoinPage(agreed: true)),
+    act: (tester) => _type(tester, 'Nour Hassan'),
   ),
   ScreenState(
     'screen_chats',
