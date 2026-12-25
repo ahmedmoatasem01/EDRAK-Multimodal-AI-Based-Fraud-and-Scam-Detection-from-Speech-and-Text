@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://edrak.example/contracts/listener/v1",
+  "title": "EDRAK listener protocol, version 1",
+  "description": "Listener and server, WebSocket /v1/listener over TLS, Appendix C of docs/PLAN.md. The LiveKit key stays on the server.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "A UUID in small letters. Every id is one, except card_id and slot_id."
+    },
+    "time": {
+      "type": "number",
+      "minimum": 1500000000,
+      "description": "UTC, in seconds since 1970. Fractions are allowed."
+    },
+    "listener_message": {
+      "description": "Everything the listener may send.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/hello"
+        },
+        {
+          "$ref": "#/$defs/segment"
+        },
+        {
+          "$ref": "#/$defs/note_done"
+        },
+        {
+          "$ref": "#/$defs/heartbeat"
+        }
+      ]
+    },
+    "server_message": {
+      "description": "Everything the server may send to the listener.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ready"
+        },
+        {
+          "$ref": "#/$defs/call_join"
+        },
+        {
+          "$ref": "#/$defs/call_leave"
+        },
+        {
+          "$ref": "#/$defs/note_check"
+        }
+      ]
+    },
+    "hello": {
+      "description": "live and notes say what it can do. recogniser is null when no speech model is loaded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "service_token",
+        "listener_id",
+        "recogniser",
+        "live",
+        "notes"
+      ],
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "service_token": {
+          "type": "string"
+        },
+        "listener_id": {
+          "type": "string"
+        },
+        "recogniser": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "live": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "boolean"
+        }
+      }
+    },
+    "segment": {
+      "description": "Raw speech text: the server masks it first, and nobody writes it to a file or a log. mean_conf is null when no word was heard. start_at and end_at are already corrected to the server's clock.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "speaker",
+        "segment_id",
+        "final",
+        "words",
+        "mean_conf",
+        "speech_ratio",
+        "recogniser",
+        "start_at",
+        "end_at"
+      ],
+      "properties": {
+        "type": {
+          "const": "segment"
+        },
+        "speaker": {
+          "$ref": "#/$defs/id"
+        },
+        "segment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "final": {
+          "type": "boolean"
+        },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "w",
+              "start_s",
+              "end_s",
+              "conf"
+            ],
+            "properties": {
+              "w": {
+                "type": "string",
+                "minLength": 1
+              },
+              "start_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "conf": {
+                "$ref": "https://edrak.example/contracts/v1#/$defs/prob"
+              }
+            }
+          }
+        },
+        "mean_conf": {
+          "oneOf": [
+            {
+              "$ref": "https://edrak.example/contracts/v1#/$defs/prob"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speech_ratio": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/prob"
+        },
+        "recogniser": {
+          "type": "string"
+        },
+        "start_at": {
+          "$ref": "#/$defs/time"
+        },
+        "end_at": {
+          "$ref": "#/$defs/time"
+        },
+        "call_id": {
+          "$ref": "#/$defs/id"
+        },
+        "note_id": {
+          "$ref": "#/$defs/id"
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "call_id"
+          ]
+        },
+        {
+          "required": [
+            "note_id",
+            "part"
+          ]
+        }
+      ]
+    },
+    "note_done": {
+      "description": "parts is the number of parts that were sent. Or failed, and the note shows \"Not checked\".",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "note_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "note.done"
+        },
+        "note_id": {
+          "$ref": "#/$defs/id"
+        },
+        "parts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "const": true
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "parts"
+          ]
+        },
+        {
+          "required": [
+            "failed"
+          ]
+        }
+      ]
+    },
+    "heartbeat": {
+      "description": "Every 3 seconds, with the calls it is listening to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "calls",
+        "clock"
+      ],
+      "properties": {
+        "type": {
+          "const": "heartbeat"
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "clock": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "server_time"
+      ],
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "server_time": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "call_join": {
+      "description": "The token is hidden, listen only, and good for this room only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "call_id",
+        "livekit_url",
+        "token",
+        "speakers"
+      ],
+      "properties": {
+        "type": {
+          "const": "call.join"
+        },
+        "call_id": {
+          "$ref": "#/$defs/id"
+        },
+        "livekit_url": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "speakers": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 2,
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "LiveKit name to account_id."
+        }
+      }
+    },
+    "call_leave": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "call_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "call.leave"
+        },
+        "call_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "note_check": {
+      "description": "The next binary message holds the audio. It stays in memory.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "note_id",
+        "event_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "note.check"
+        },
+        "note_id": {
+          "$ref": "#/$defs/id"
+        },
+        "event_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    }
+  }
+}

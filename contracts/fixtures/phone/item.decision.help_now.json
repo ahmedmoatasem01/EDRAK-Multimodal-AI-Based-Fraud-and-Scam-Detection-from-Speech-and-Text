@@ -1,0 +1,68 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "783093db-5438-5f7a-aba2-40425d09c208",
+ "conversation_id": "a13c4fa6-161a-5ab4-a322-d741e090a01c",
+ "event_id": "945aa750-a7ff-52bf-83e1-9c09b94c0493",
+ "card_id": "G06-03",
+ "revision": 0,
+ "decision_seq": 3,
+ "decided_at": 1796407380.4,
+ "level": "HELP_NOW",
+ "checked": true,
+ "reason": {
+  "template": "help_now:done_request",
+  "facts": {
+   "action": "TRANSFER_VALUE",
+   "object_type": "MONEY",
+   "status": "done",
+   "asked_again": 0,
+   "tactics": [],
+   "rule": "P5",
+   "link": {
+    "lookalike_of": "quickpost.example",
+    "domain_age_days": 6,
+    "shared_host": false
+   },
+   "claims_to_be": "QuickPost Express"
+  }
+ },
+ "help": {
+  "template": "help_now:steps",
+  "items": [
+   {
+    "action": "TRANSFER_VALUE",
+    "object_type": "MONEY"
+   }
+  ]
+ },
+ "ui": {
+  "sound": true,
+  "vibrate": true,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [
+   "unverified_brand_claim"
+  ],
+  "show_to_other_party": false
+ },
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "TRANSFER_VALUE",
+   "object_type": "MONEY",
+   "status": "done",
+   "level": "HELP_NOW"
+  },
+  {
+   "slot_id": "s2",
+   "action": "SEND_MEDIA",
+   "object_type": "NATIONAL_ID",
+   "status": "pending",
+   "level": "WARN"
+  }
+ ],
+ "text": "You may have done what they asked (send money). Do this now: call your bank or wallet provider now to stop or dispute the transfer; keep the chat; report the account.",
+ "links": [],
+ "marks": []
+}

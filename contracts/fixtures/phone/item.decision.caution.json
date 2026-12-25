@@ -1,0 +1,35 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "92dfe2cf-8aa0-58e1-a54f-17ee3cfb7a9b",
+ "conversation_id": "350e8e9a-584b-5b79-a708-115535fe720c",
+ "event_id": "a32edd05-ace3-5b61-9ad5-027be2478e64",
+ "card_id": "G01-01",
+ "revision": 0,
+ "decision_seq": 1,
+ "decided_at": 1796407200.4,
+ "level": "CAUTION",
+ "checked": true,
+ "reason": {
+  "template": "caution:early_tip",
+  "facts": {
+   "claims_to_be": "Horizon Bank",
+   "saved_contact": null
+  }
+ },
+ "help": null,
+ "ui": {
+  "sound": false,
+  "vibrate": false,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [
+   "unverified_brand_claim"
+  ],
+  "show_to_other_party": false
+ },
+ "slots": [],
+ "text": "This contact claims to be Horizon Bank and is pushing you; the account is not verified.",
+ "links": [],
+ "marks": []
+}

@@ -1,0 +1,9 @@
+{
+ "method": "POST",
+ "path": "/v1/calls/{call_id}/join",
+ "request": null,
+ "answer": {
+  "livekit_url": "wss://calls.example",
+  "livekit_token": "example-livekit-token"
+ }
+}

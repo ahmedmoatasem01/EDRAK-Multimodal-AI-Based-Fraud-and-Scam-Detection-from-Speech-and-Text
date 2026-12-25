@@ -1,0 +1,10 @@
+{
+ "method": "POST",
+ "path": "/v1/sandbox/actions",
+ "request": {
+  "client_id": "0570d838-7fe7-5021-821b-91ddfbbd711f",
+  "conversation_id": "350e8e9a-584b-5b79-a708-115535fe720c",
+  "kind": "test_code"
+ },
+ "answer": null
+}

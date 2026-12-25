@@ -1,0 +1,6 @@
+{
+ "error": {
+  "code": "invite_wrong",
+  "retry_after_s": 0
+ }
+}

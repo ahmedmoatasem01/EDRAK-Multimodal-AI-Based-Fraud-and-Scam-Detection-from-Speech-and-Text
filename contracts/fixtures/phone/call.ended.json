@@ -1,0 +1,8 @@
+{
+ "type": "call",
+ "call_id": "6052e98e-5986-5733-ae4a-8b3173b5aa76",
+ "conversation_id": "c9a39104-5843-5b5e-bf53-d8b9a9822bfe",
+ "state": "ended",
+ "checked": false,
+ "end_reason": "hung_up"
+}

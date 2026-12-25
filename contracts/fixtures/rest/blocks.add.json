@@ -1,0 +1,9 @@
+{
+ "method": "PUT",
+ "path": "/v1/blocks/{account_id}",
+ "request": {
+  "card_id": "G01-03",
+  "revision": 0
+ },
+ "answer": null
+}

@@ -1,0 +1,13 @@
+{
+ "method": "POST",
+ "path": "/v1/conversations",
+ "request": {
+  "account_id": "4f6868a8-2121-58c0-bb9b-079624ab8627"
+ },
+ "answer": {
+  "conversation_id": "350e8e9a-584b-5b79-a708-115535fe720c",
+  "account_id": "4f6868a8-2121-58c0-bb9b-079624ab8627",
+  "delivered_up_to": 4,
+  "read_up_to": 2
+ }
+}

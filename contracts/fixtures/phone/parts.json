@@ -1,0 +1,9 @@
+{
+ "type": "parts",
+ "parts": {
+  "chats": "basic",
+  "links": "basic",
+  "voice_notes": "off",
+  "calls": "off"
+ }
+}

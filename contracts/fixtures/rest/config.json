@@ -1,0 +1,15 @@
+{
+ "method": "GET",
+ "path": "/v1/config",
+ "request": null,
+ "answer": {
+  "min_app_version": "0.1.0",
+  "protocol": 1,
+  "parts": {
+   "chats": "basic",
+   "links": "basic",
+   "voice_notes": "off",
+   "calls": "off"
+  }
+ }
+}

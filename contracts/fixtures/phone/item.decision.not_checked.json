@@ -1,0 +1,35 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "d493c5e0-39da-56a3-b805-642edb9021e8",
+ "conversation_id": "471683b1-f983-58ad-ba75-d8f978ffdafb",
+ "event_id": "af40362c-2e43-58a8-bba5-7d79e1a83dd5",
+ "card_id": "G07-01",
+ "revision": 0,
+ "decision_seq": 1,
+ "decided_at": 1796407200.4,
+ "level": "CAUTION",
+ "checked": false,
+ "reason": {
+  "template": "caution:language_not_checked",
+  "facts": {
+   "claims_to_be": null,
+   "saved_contact": null
+  }
+ },
+ "help": null,
+ "ui": {
+  "sound": false,
+  "vibrate": false,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [
+   "not_checked_language"
+  ],
+  "show_to_other_party": false
+ },
+ "slots": [],
+ "text": "EDRAK cannot read this language yet. Be careful with any request for codes or money.",
+ "links": [],
+ "marks": []
+}

@@ -1,0 +1,10 @@
+{
+ "method": "PUT",
+ "path": "/v1/me/device",
+ "request": {
+  "push_token": "example-push-token",
+  "voip_token": null,
+  "full_screen_ok": true
+ },
+ "answer": null
+}

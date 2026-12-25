@@ -1,0 +1,8 @@
+{
+ "method": "POST",
+ "path": "/v1/auth/logout",
+ "request": {
+  "refresh": "example-refresh-token"
+ },
+ "answer": null
+}

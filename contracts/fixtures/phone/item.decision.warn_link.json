@@ -1,0 +1,77 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "8fca4929-4433-5f03-830d-1c04ed8f1e21",
+ "conversation_id": "a13c4fa6-161a-5ab4-a322-d741e090a01c",
+ "event_id": "ab6ae820-925f-50e2-af0d-e28a0d5bbf59",
+ "card_id": "G06-01",
+ "revision": 0,
+ "decision_seq": 1,
+ "decided_at": 1796407200.4,
+ "level": "WARN",
+ "checked": true,
+ "reason": {
+  "template": "warn:request",
+  "facts": {
+   "action": "SEND_MEDIA",
+   "object_type": "NATIONAL_ID",
+   "status": "pending",
+   "asked_again": 0,
+   "tactics": [
+    "AUTHORITY_IMPERSONATION",
+    "URGENCY_SCARCITY"
+   ],
+   "rule": "P5",
+   "link": {
+    "lookalike_of": "quickpost.example",
+    "domain_age_days": 6,
+    "shared_host": false
+   },
+   "claims_to_be": "QuickPost Express"
+  }
+ },
+ "help": null,
+ "ui": {
+  "sound": true,
+  "vibrate": true,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [
+   "unverified_brand_claim"
+  ],
+  "show_to_other_party": false
+ },
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "TRANSFER_VALUE",
+   "object_type": "MONEY",
+   "status": "pending",
+   "level": "WARN"
+  },
+  {
+   "slot_id": "s2",
+   "action": "SEND_MEDIA",
+   "object_type": "NATIONAL_ID",
+   "status": "pending",
+   "level": "WARN"
+  }
+ ],
+ "text": "This account claims to be QuickPost Express but is not verified; it is asking you to send your ID. The link imitates quickpost.example and the site is 6 days old. They are claiming authority and rushing you.",
+ "links": [
+  {
+   "event_id": "ab6ae820-925f-50e2-af0d-e28a0d5bbf59",
+   "start": 106,
+   "end": 155,
+   "site": "quickpost-release.example",
+   "risk": "high"
+  }
+ ],
+ "marks": [
+  {
+   "event_id": "ab6ae820-925f-50e2-af0d-e28a0d5bbf59",
+   "start": 206,
+   "end": 217
+  }
+ ]
+}

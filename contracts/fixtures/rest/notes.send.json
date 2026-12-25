@@ -1,0 +1,15 @@
+{
+ "method": "POST",
+ "path": "/v1/notes",
+ "request": {
+  "client_id": "bd0275cd-e71b-566d-9a43-287e641f1f30",
+  "conversation_id": "a01513fb-f2fc-5953-9ddd-bfab590a5dce",
+  "duration_s": 9.0,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "answer": {
+  "event_id": "104cc13b-31cc-513e-a922-1b9d8df36994",
+  "seq": 3,
+  "note_id": "6c532a55-f29d-534a-957e-481393d433b9"
+ }
+}

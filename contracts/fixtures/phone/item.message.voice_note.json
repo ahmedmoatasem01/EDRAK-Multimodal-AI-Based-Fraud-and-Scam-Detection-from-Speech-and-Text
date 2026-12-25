@@ -1,0 +1,15 @@
+{
+ "type": "item",
+ "kind": "message",
+ "item_id": "1f05c4a7-8475-558a-9cc5-ad241dc701fa",
+ "event_id": "104cc13b-31cc-513e-a922-1b9d8df36994",
+ "conversation_id": "a01513fb-f2fc-5953-9ddd-bfab590a5dce",
+ "seq": 3,
+ "from": "97beafd6-416b-513d-8737-1269e2f13dbc",
+ "channel": "voice_note",
+ "sent_at": 1796407380.0,
+ "note": {
+  "note_id": "6c532a55-f29d-534a-957e-481393d433b9",
+  "duration_s": 9.0
+ }
+}

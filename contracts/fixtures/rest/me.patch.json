@@ -1,0 +1,14 @@
+{
+ "method": "PATCH",
+ "path": "/v1/me",
+ "request": {
+  "display_name": "Nour Hassan"
+ },
+ "answer": {
+  "account_id": "c9dd6507-6b53-5ae5-ac19-c20d66804e6a",
+  "display_name": "Nour Hassan",
+  "verified_business": false,
+  "status": "active",
+  "consent_version": "2026-12"
+ }
+}

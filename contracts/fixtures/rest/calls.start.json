@@ -1,0 +1,13 @@
+{
+ "method": "POST",
+ "path": "/v1/calls",
+ "request": {
+  "client_id": "cded3521-3ef4-5f0f-b926-3bd81c3bb968",
+  "conversation_id": "c9a39104-5843-5b5e-bf53-d8b9a9822bfe",
+  "notice_ok": true
+ },
+ "answer": {
+  "call_id": "6052e98e-5986-5733-ae4a-8b3173b5aa76",
+  "state": "ringing"
+ }
+}

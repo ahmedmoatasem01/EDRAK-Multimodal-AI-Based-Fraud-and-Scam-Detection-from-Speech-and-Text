@@ -1,0 +1,57 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "559b5ce9-941a-592a-96f6-7d78d34d6713",
+ "conversation_id": "a01513fb-f2fc-5953-9ddd-bfab590a5dce",
+ "event_id": "104cc13b-31cc-513e-a922-1b9d8df36994",
+ "card_id": "G15-03",
+ "revision": 0,
+ "decision_seq": 3,
+ "decided_at": 1796407382.0,
+ "level": "WARN",
+ "checked": true,
+ "reason": {
+  "template": "warn:request",
+  "facts": {
+   "action": "RECEIVE_OR_FORWARD_FUNDS",
+   "object_type": "MONEY",
+   "status": "pending",
+   "asked_again": 0,
+   "tactics": [
+    "PHANTOM_RICHES",
+    "URGENCY_SCARCITY"
+   ],
+   "rule": "P4",
+   "rule_line": "No real job asks you to receive money and send it on for someone else."
+  }
+ },
+ "help": null,
+ "ui": {
+  "sound": true,
+  "vibrate": true,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [],
+  "show_to_other_party": false
+ },
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "RECEIVE_OR_FORWARD_FUNDS",
+   "object_type": "MONEY",
+   "status": "pending",
+   "level": "WARN"
+  }
+ ],
+ "text": "They are asking you to receive money and pass it on. They are promising easy money and rushing you. No real job asks you to receive money and send it on for someone else.",
+ "links": [],
+ "marks": [
+  {
+   "event_id": "104cc13b-31cc-513e-a922-1b9d8df36994",
+   "from_s": 1.8,
+   "to_s": 3.6
+  }
+ ],
+ "note_id": "6c532a55-f29d-534a-957e-481393d433b9",
+ "part": 1
+}

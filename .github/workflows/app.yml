@@ -27,6 +27,8 @@ jobs:
           flutter-version: 3.50.4
           cache: true
       - run: flutter pub get --enforce-lockfile
+      # The generated files are in the repository. This fails when somebody changed a model and forgot to make them again.
+      - run: dart run build_runner build && dart format lib && git diff --exit-code -- lib
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test
