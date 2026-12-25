@@ -69,6 +69,10 @@ class Settings:
     listener_key: str = field(default="only-for-a-laptop-listener-key-0", repr=False)
     # So long the server waits for the words of a voice note. After 30 seconds the phone shows "Not checked".
     note_wait_s: int = 25
+    # Asks the registries of site names how old a site is. They get the name of the site and nothing else.
+    site_age: OnOff = "on"
+    # A file with the key of Google Safe Browsing. Without it that list is not asked. It is free only without a profit.
+    safe_browsing_file: str = ""
     # The companies whose names scammers use. Empty: server/data/protected_brands.json of this repository.
     brands_file: str = ""
 
@@ -114,7 +118,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         else:
             values[one.name] = text
     settings = Settings(**values)
-    for name in ("firebase_file", "apns_key_file", "brands_file"):
+    for name in ("firebase_file", "apns_key_file", "brands_file", "safe_browsing_file"):
         if (path := getattr(settings, name)) and not Path(path).is_file():
             raise SettingsError(f"EDRAK_{name.upper()} names a file that is not there")
     if settings.apns_key_file and not (settings.apns_key_id and settings.apns_team_id):

@@ -329,7 +329,9 @@ def start(database: str, tmp_path: Path) -> Callable[..., Any]:
     def run(**settings: Any) -> Iterator[Server]:
         notes = str(tmp_path / "notes")
         many = {"requests_at_once": 10_000, "sign_ins_at_once": 10_000}
-        with TestClient(create_app(Settings(database_url=database, note_dir=notes, **many, **settings))) as client:
+        # No test asks anybody outside.
+        values = {"database_url": database, "note_dir": notes, "site_age": "off"} | many | settings
+        with TestClient(create_app(Settings(**values))) as client:
             yield Server(client)
 
     return run

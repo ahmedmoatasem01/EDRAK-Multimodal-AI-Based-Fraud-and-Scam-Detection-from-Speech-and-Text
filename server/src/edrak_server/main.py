@@ -29,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cleaning.cancel()
         if services.worker is not None:
             await services.worker.close()
+        await services.sites.close()
         await services.pushes.close()
         await services.engine.dispose()
 
