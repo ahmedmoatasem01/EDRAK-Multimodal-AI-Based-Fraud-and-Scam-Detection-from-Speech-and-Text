@@ -44,6 +44,9 @@ _IDS = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\br-[0-9a-f]{10}
 _LONG_NUMBER = re.compile(r"(?<![\d.])\d(?:[ -]?\d){12,18}(?!\d)")
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b")
 _PHONE = re.compile(r"(?<![\d.])(?:(?:\+|00)20[ -]?1|01)[0125](?:[ -]?\d){8}(?!\d)")
+# In something encrypted, chance alone makes an email address every 12 MB, but hardly ever among so many readable signs.
+# What was never encrypted is longer: a whole message in JSON.
+_READABLE = re.compile(r"[^\x00-\x08\x0e-\x1f\x7f-\x9f\ufffd]{16,}")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}", re.I)
 _SECRET = re.compile(
     r"\b(?:code|otp|pin|passcode|password|cvv|كود|الكود|رمز|الرمز)[\s:=]{1,3}(?:(?:is|هو)[\s:=]{1,3})?\d{3,8}\b", re.I
@@ -107,6 +110,11 @@ def by_value(values: list[str]) -> Callable[[str], Counter[str]]:
     return look
 
 
+def in_bytes(raw: bytes, look: Callable[[str], Counter[str]]) -> Counter[str]:
+    text = raw.decode("utf-8", "replace")
+    return look("\n".join(_READABLE.findall(text)) if look is by_shape else text)
+
+
 def words_of(value: object) -> str:
     """The texts of a JSON value. A number with a point is a probability or a time."""
     if isinstance(value, dict):
@@ -133,7 +141,7 @@ async def database(db: AsyncConnection, look: Callable[[str], Counter[str]]) -> 
         async for (value,) in rows:
             if kind == "bytea":
                 # What is encrypted looks like nothing. As hex too, for what stands there in the open.
-                found += look(bytes(value).decode("utf-8", "replace"))
+                found += in_bytes(bytes(value), look)
             else:
                 found += look(words_of(value))
         yield f"{table}.{column}", found
@@ -145,7 +153,7 @@ def files(folders: list[Path], look: Callable[[str], Counter[str]]) -> Iterator[
             raise SystemExit(f"{folder} is not there")
         for one in [folder] if folder.is_file() else sorted(folder.rglob("*")):
             if one.is_file():
-                yield str(one), look(one.read_bytes().decode("utf-8", "replace"))
+                yield str(one), in_bytes(one.read_bytes(), look)
 
 
 async def _database(look: Callable[[str], Counter[str]]) -> list[tuple[str, Counter[str]]]:
