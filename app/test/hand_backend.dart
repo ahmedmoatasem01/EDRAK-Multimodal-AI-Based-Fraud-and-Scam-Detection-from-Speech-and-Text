@@ -39,6 +39,12 @@ class HandBackend implements Backend {
     return online.value;
   }
 
+  /// The calls that the phone told of.
+  final expected = <String>[];
+
+  @override
+  void expectCall(String callId) => expected.add(callId);
+
   final reports = <Report>[];
 
   @override

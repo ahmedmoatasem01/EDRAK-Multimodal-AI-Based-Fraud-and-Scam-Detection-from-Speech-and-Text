@@ -318,3 +318,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 7.4 | Over the lock only the page of the call shows. A cover lies over the app until that page is there, and going on into the app asks for the PIN | Whoever holds the locked phone must not get to the chats |
 | 2026-12-26 | 7.4 | If Android refuses the call service, the notification rings alone | A push that came late gives an app no time for a service. It must ring all the same |
 | 2026-12-26 | 7.4 | Opening the app takes only the lines of messages away, not every line | The emulator showed that the app silenced its own ringing when it opened |
+| 2026-12-26 | 7.5 | Calls of EDRAK do not go into the list of the Phone app | That list goes to the other devices of the person through iCloud |
+| 2026-12-26 | 7.5 | Apple's call page says "(not in your contacts)" behind the name of somebody who is not saved | It has one line only, and a scammer can call themselves "Bank" |
+| 2026-12-26 | 7.5 | The app makes its Flutter engine itself, at the start, instead of the storyboard | A push of a call starts the app without a page. The engine of the storyboard would only start when somebody opens the app |
+| 2026-12-26 | 7.5 | Three functions of the call library are marked as experimental: they let Apple's call page own the sound | There is no other way in this library. Its version is fixed, and an update needs a test on an iPhone |

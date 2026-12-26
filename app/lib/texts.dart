@@ -215,6 +215,9 @@ abstract final class Texts {
   static const reportIt = 'Report';
   static const thanksSaved = 'Thanks. Saved.';
   static const pushCall = 'EDRAK call';
+
+  /// Apple's own page of a call has one line for a name.
+  static String callerNotSaved(String name) => '$name (not in your contacts)';
   static const pushChannel = 'Messages';
 
   /// On the phone's line during a call. The Android part holds a copy of it, and of three others.

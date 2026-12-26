@@ -1,5 +1,5 @@
 name: edrak_calls
-description: "The native parts of EDRAK that no package has. Ringing on Android, pushes on the iPhone."
+description: "The native parts of EDRAK that no package has. Ringing, and pushes on the iPhone."
 publish_to: 'none'
 version: 0.1.0
 

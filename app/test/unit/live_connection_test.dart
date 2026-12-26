@@ -213,6 +213,18 @@ void main() {
     expect(online, [true, false]);
   });
 
+  testWidgets('comes back for a call that the phone knows of', (tester) async {
+    await connected(tester);
+    backend.rest();
+    backend.expectCall('k1');
+    await settle(tester);
+    expect(server.sockets.length, 2);
+    expect(server.sockets.last.closedByPhone, isFalse);
+    // The call was over already, and nobody opened the app.
+    await tester.pump(ServerBackend.callComes);
+    expect(server.sockets.last.closedByPhone, isTrue);
+  });
+
   testWidgets('stays connected during a call, and until its end', (
     tester,
   ) async {

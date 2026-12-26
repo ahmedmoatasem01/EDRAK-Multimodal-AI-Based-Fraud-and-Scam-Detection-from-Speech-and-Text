@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Task 7.4: a closed app rings with texts that the Android part holds itself. They are copies.
+/// Tasks 7.4 and 7.5: a closed app rings with texts that the native parts hold themselves. They are copies.
 void main() {
   test('the texts of the Android part are those of the app', () {
     final file = File(
@@ -20,5 +20,13 @@ void main() {
         'edrak_running_call': Texts.runningCall,
       },
     );
+  });
+
+  test('the texts of the iPhone part are those of the app', () {
+    final swift = File(
+      'packages/edrak_calls/ios/edrak_calls/Sources/edrak_calls/Names.swift',
+    ).readAsStringSync();
+    expect(swift, contains('static let nobody = "${Texts.pushCall}"'));
+    expect(swift, contains('"${Texts.callerNotSaved(r'\(name)')}"'));
   });
 }

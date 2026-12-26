@@ -56,6 +56,10 @@ abstract interface class Backend {
   Future<void> noteReceived(String noteId);
 
   // Calls
+
+  /// The phone knows of a call before the server told the app. The connection comes back for it, also when nobody sees
+  /// the app.
+  void expectCall(String callId);
   Future<StartedCall> startCall(NewCall call);
   Future<CallState> answerCall(String callId);
   Future<CallState> declineCall(String callId);

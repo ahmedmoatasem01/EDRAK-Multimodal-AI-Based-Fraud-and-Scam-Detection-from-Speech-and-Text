@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:edrak/platform/call_phone.dart';
+import 'package:flutter/foundation.dart';
 
 /// The phone around the app, as far as calls go, in the memory of the test.
 class TestCallPhone implements CallPhone {
@@ -14,6 +15,17 @@ class TestCallPhone implements CallPhone {
 
   @override
   Stream<(CallWish, String)> get wishes => given.stream;
+
+  /// Null as on Android.
+  @override
+  ValueNotifier<bool>? sound;
+
+  @override
+  final address = ValueNotifier<String?>(null);
+
+  @override
+  Future<void> mute(String callId, {required bool on}) async =>
+      did.add('mute $callId $on');
 
   @override
   Future<void> know(String server, Map<String, CallerName> names) async =>

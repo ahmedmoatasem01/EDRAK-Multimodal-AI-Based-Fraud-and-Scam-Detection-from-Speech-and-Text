@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:edrak/config.dart';
+import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
@@ -19,6 +20,7 @@ final callKeeperProvider = Provider<void>((ref) {
   final keeper = CallKeeper(
     phone: phone,
     store: () => ref.read(storeProvider.notifier),
+    expect: (callId) => ref.read(backendProvider).expectCall(callId),
   );
   ref
     ..onDispose(keeper.close)
@@ -36,12 +38,19 @@ Future<void> _nobody(CallPhone phone, OnPhone small) async {
 }
 
 class CallKeeper {
-  CallKeeper({required this._phone, required this._store}) {
+  CallKeeper({
+    required this._phone,
+    required this._store,
+    required this._expect,
+  }) {
     _wishes = _phone.wishes.listen(_onWish);
   }
 
   final CallPhone _phone;
   final Store Function() _store;
+
+  /// The app may rest, and then it has no connection.
+  final void Function(String callId) _expect;
   late final StreamSubscription<(CallWish, String)> _wishes;
 
   /// Answered on the line of the notification, before the server told the app of the call.
@@ -51,6 +60,7 @@ class CallKeeper {
   Map<String, CallerName>? _names;
   String? _call;
   Object? _told;
+  bool _muted = false;
 
   void close() => unawaited(_wishes.cancel());
 
@@ -91,6 +101,7 @@ class CallKeeper {
     final id = call == null || call.over ? null : call.callId;
     if (_call case final old? when old != id) {
       _call = _told = null;
+      _muted = false;
       unawaited(_phone.end(old));
     }
     if (id == null) return;
@@ -99,11 +110,16 @@ class CallKeeper {
     final who = _who(data, conversationId);
     final rings = incoming && state == CallState.ringing;
     final now = (rings, who, connectedAt);
-    if (now == _told) return;
-    _told = now;
-    unawaited(
-      rings ? _phone.ring(id, who) : _phone.talk(id, who, since: connectedAt),
-    );
+    if (now != _told) {
+      _told = now;
+      unawaited(
+        rings ? _phone.ring(id, who) : _phone.talk(id, who, since: connectedAt),
+      );
+    }
+    if (call.muted != _muted) {
+      _muted = call.muted;
+      unawaited(_phone.mute(id, on: _muted));
+    }
   }
 
   void _onWish((CallWish, String) wish) {
@@ -111,10 +127,18 @@ class CallKeeper {
     final call = _data?.call;
     final here = call != null && !call.over && call.callId == id;
     switch (what) {
+      case CallWish.rings:
+        _expect(id);
+      case CallWish.muted || CallWish.unmuted:
+        final muted = what == CallWish.muted;
+        // The phone knows it already.
+        _muted = muted;
+        if (here && call.muted != muted) _store().switchMute();
       case CallWish.answered when here:
         unawaited(_store().answerCall());
       case CallWish.answered:
         _answered = id;
+        _expect(id);
       case CallWish.declined || CallWish.hungUp when here:
         _store().endCall();
       case CallWish.declined:
