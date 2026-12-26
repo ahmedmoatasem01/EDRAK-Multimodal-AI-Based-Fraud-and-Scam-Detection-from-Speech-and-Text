@@ -11,6 +11,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/widgets/empty_state.dart';
 import 'package:edrak/features/calls/call_row.dart';
 import 'package:edrak/features/shell/list_head.dart';
+import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/features/shell/offline_line.dart';
 import 'package:edrak/features/shell/shell_page.dart';
 import 'package:edrak/texts.dart';
@@ -81,7 +82,9 @@ class _CallsPageState extends ConsumerState<CallsPage> {
         ),
         if (data.loaded && !data.online)
           const SliverToBoxAdapter(child: OfflineLine()),
-        if (calls.isEmpty && data.loaded)
+        if (calls.isEmpty && !data.loaded)
+          const SliverToBoxAdapter(child: LoadingList())
+        else if (calls.isEmpty)
           SliverToBoxAdapter(
             child: EdrakEmptyState(
               all ? Texts.noCalls : Texts.nothingFound,

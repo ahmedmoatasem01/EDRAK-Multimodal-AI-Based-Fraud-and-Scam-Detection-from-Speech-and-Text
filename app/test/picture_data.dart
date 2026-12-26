@@ -354,8 +354,8 @@ StoreData callOfThePicture({
   );
 }
 
-/// The bank sends a link.
-StoreData linkChat(LinkRisk risk) {
+/// The bank sends a link. Null: the server has not said anything about it.
+StoreData linkChat(LinkRisk? risk) {
   const text =
       'Confirm your card here: https://horizonbank-verify.example/login';
   final base = chatOfThePicture();
@@ -369,13 +369,14 @@ StoreData linkChat(LinkRisk risk) {
       'link': {'lookalike_of': 'horizonbank.example', 'domain_age_days': 2},
     },
     links: [
-      MessageLink(
-        eventId: 'e2',
-        start: text.indexOf('https'),
-        end: text.length,
-        site: 'horizonbank-verify.example',
-        risk: risk,
-      ),
+      if (risk != null)
+        MessageLink(
+          eventId: 'e2',
+          start: text.indexOf('https'),
+          end: text.length,
+          site: 'horizonbank-verify.example',
+          risk: risk,
+        ),
     ],
   );
   return base.copyWith(
@@ -383,8 +384,8 @@ StoreData linkChat(LinkRisk risk) {
       ...base.chats,
       chat.id: chat.copyWith(
         lines: [chat.lines.first, line(2, ago(minute: 43), text)],
-        facts: {'e2': fact},
-        current: fact,
+        facts: {if (risk != null) 'e2': fact},
+        current: risk == null ? null : fact,
       ),
     },
   );

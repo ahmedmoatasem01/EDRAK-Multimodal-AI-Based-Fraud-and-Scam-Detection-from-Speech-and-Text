@@ -72,7 +72,8 @@ class _ReportPageState extends ConsumerState<ReportPage> {
       buttons: [
         EdrakPillButton(
           Texts.send,
-          onTap: reason == null || _busy ? null : () => _send(reason),
+          waiting: _busy,
+          onTap: reason == null ? null : () => _send(reason),
         ),
       ],
       children: [

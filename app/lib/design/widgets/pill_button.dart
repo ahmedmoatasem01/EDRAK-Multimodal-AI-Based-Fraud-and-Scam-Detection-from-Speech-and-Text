@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
 
+import '../../texts.dart';
 import '../icons.dart';
 import '../tokens.dart';
 import '../typography.dart';
 import 'press.dart';
+import 'waiting.dart';
 
 enum EdrakPillKind {
   /// White. The one thing to do on a page.
@@ -44,6 +46,7 @@ class EdrakPillButton extends StatelessWidget {
     this.height = EdrakTouch.minTarget,
     this.small = false,
     this.wide = true,
+    this.waiting = false,
     super.key,
   });
 
@@ -61,16 +64,19 @@ class EdrakPillButton extends StatelessWidget {
   /// Takes all the space there is, or only what the text needs.
   final bool wide;
 
+  /// Its request runs: dots stand in the place of the text, and it cannot be pressed.
+  final bool waiting;
+
   @override
   Widget build(BuildContext context) {
-    final off = onTap == null;
+    final off = onTap == null || waiting;
     final ink = off ? EdrakColours.ink3 : kind.ink;
     final style = small
         ? (kind.strong ? EdrakType.buttonSmall600 : EdrakType.buttonSmall500)
         : (kind.strong ? EdrakType.body600 : EdrakType.body500);
     final icon = this.icon;
     return EdrakPress(
-      onTap: onTap,
+      onTap: off ? null : onTap,
       child: Container(
         width: wide ? double.infinity : null,
         constraints: BoxConstraints(minHeight: height),
@@ -92,21 +98,25 @@ class EdrakPillButton extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                EdrakIcon(icon, size: 18, color: ink),
-                const SizedBox(width: EdrakSpace.s8),
-              ],
-              Flexible(
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: style.copyWith(color: ink),
+          child: EdrakWaiting(
+            waiting: waiting,
+            label: Texts.loading,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  EdrakIcon(icon, size: 18, color: ink),
+                  const SizedBox(width: EdrakSpace.s8),
+                ],
+                Flexible(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(color: ink),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

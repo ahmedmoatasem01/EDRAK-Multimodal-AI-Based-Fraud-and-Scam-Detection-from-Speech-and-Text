@@ -6,6 +6,8 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/avatar.dart';
 import 'package:edrak/design/widgets/press.dart';
+import 'package:edrak/design/widgets/typing_dots.dart';
+import 'package:edrak/design/widgets/waiting.dart';
 import 'package:edrak/features/chats/chat_row.dart';
 
 /// A person in a list, without a message or a call.
@@ -65,6 +67,19 @@ class PersonRow extends StatelessWidget {
           if (end != null) ...[const SizedBox(width: EdrakSpace.s14), end!],
         ],
       ),
+    ),
+  );
+}
+
+/// At the end of a row whose request runs.
+class RowWaits extends StatelessWidget {
+  const RowWaits({super.key});
+
+  @override
+  Widget build(BuildContext context) => const EdrakAfterMoment(
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: EdrakSpace.s12),
+      child: EdrakTypingDots(colour: EdrakColours.ink2),
     ),
   );
 }

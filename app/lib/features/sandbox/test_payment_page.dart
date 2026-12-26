@@ -38,7 +38,7 @@ class _TestPaymentPageState extends ConsumerState<TestPaymentPage> {
   final _clientIds = {
     for (final kind in SandboxKind.values) kind: const Uuid().v4(),
   };
-  bool _busy = false;
+  SandboxKind? _busy;
   bool _saved = false;
   String? _problem;
 
@@ -50,10 +50,10 @@ class _TestPaymentPageState extends ConsumerState<TestPaymentPage> {
   }
 
   Future<void> _do(SandboxKind kind) async {
-    if (_busy) return;
+    if (_busy != null) return;
     FocusScope.of(context).unfocus();
     setState(() {
-      _busy = true;
+      _busy = kind;
       _problem = null;
     });
     try {
@@ -73,7 +73,7 @@ class _TestPaymentPageState extends ConsumerState<TestPaymentPage> {
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() {
-        _busy = false;
+        _busy = null;
         _problem = problemText(error);
       });
     }
@@ -128,7 +128,8 @@ class _TestPaymentPageState extends ConsumerState<TestPaymentPage> {
     EdrakPillButton(
       button,
       small: true,
-      onTap: field.text.isEmpty || _busy ? null : () => _do(kind),
+      waiting: _busy == kind,
+      onTap: field.text.isEmpty || _busy != null ? null : () => _do(kind),
     ),
   ];
 }

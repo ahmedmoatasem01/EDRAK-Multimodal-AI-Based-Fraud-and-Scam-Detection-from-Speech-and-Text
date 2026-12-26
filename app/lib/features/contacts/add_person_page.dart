@@ -32,7 +32,9 @@ class _AddPersonPageState extends ConsumerState<AddPersonPage> {
   late final _email = TextEditingController(text: widget.email);
   final _name = TextEditingController();
   Contact? _found;
-  bool _busy = false;
+
+  /// The text of the button whose request runs.
+  String? _busy;
   String? _note;
 
   @override
@@ -45,10 +47,10 @@ class _AddPersonPageState extends ConsumerState<AddPersonPage> {
   bool get _emailFits => looksLikeEmail(_email.text);
   String get _wantedName => _name.text.trim();
 
-  Future<void> _ask(Future<void> Function() request) async {
-    if (_busy) return;
+  Future<void> _ask(String button, Future<void> Function() request) async {
+    if (_busy != null) return;
     setState(() {
-      _busy = true;
+      _busy = button;
       _note = null;
     });
     try {
@@ -59,26 +61,30 @@ class _AddPersonPageState extends ConsumerState<AddPersonPage> {
       final unknown = error is BackendException && error.code == 'not_found';
       setState(() => _note = unknown ? Texts.noAccount : problemText(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
-  Future<void> _find() => _ask(() async {
+  Future<void> _find() => _ask(Texts.find, () async {
     final person = await ref
         .read(storeProvider.notifier)
         .findPerson(_email.text.trim());
     if (mounted) setState(() => _found = person);
   });
 
-  Future<void> _save() => _ask(() async {
+  Future<void> _save() => _ask(Texts.save, () async {
     final saved = await ref
         .read(storeProvider.notifier)
         .savePerson(_found!, _wantedName);
     if (mounted) setState(() => _found = saved);
   });
 
-  Future<void> _go() =>
-      _ask(() => goToPerson(context, ref, _found!, forCall: widget.forCall));
+  Future<void> _go() => _ask(
+    _goText,
+    () => goToPerson(context, ref, _found!, forCall: widget.forCall),
+  );
+
+  String get _goText => widget.forCall ? Texts.call : Texts.message;
 
   void _back() {
     if (_found == null) {
@@ -109,7 +115,8 @@ class _AddPersonPageState extends ConsumerState<AddPersonPage> {
       EdrakPillButton(
         Texts.find,
         height: 54,
-        onTap: _emailFits && !_busy ? _find : null,
+        waiting: _busy == Texts.find,
+        onTap: _emailFits ? _find : null,
       ),
     ],
     children: [
@@ -135,8 +142,7 @@ class _AddPersonPageState extends ConsumerState<AddPersonPage> {
   );
 
   Widget _personPage(Contact person) {
-    final go = widget.forCall ? Texts.call : Texts.message;
-    final canGo = !_busy && !(widget.forCall && person.blocked);
+    final canGo = _busy == null && !(widget.forCall && person.blocked);
     return FormPage(
       key: const ValueKey('person'),
       title: Texts.addByEmail,
@@ -147,12 +153,14 @@ class _AddPersonPageState extends ConsumerState<AddPersonPage> {
           EdrakPillButton(
             Texts.save,
             height: 54,
-            onTap: _wantedName.isEmpty || _busy ? null : _save,
+            waiting: _busy == Texts.save,
+            onTap: _wantedName.isEmpty || _busy != null ? null : _save,
           ),
         EdrakPillButton(
-          go,
+          _goText,
           height: 54,
           kind: person.saved ? EdrakPillKind.primary : EdrakPillKind.secondary,
+          waiting: _busy == _goText,
           onTap: canGo ? _go : null,
         ),
       ],

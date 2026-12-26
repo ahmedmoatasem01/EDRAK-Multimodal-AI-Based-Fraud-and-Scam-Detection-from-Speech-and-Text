@@ -4,6 +4,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/press.dart';
+import 'package:edrak/features/contacts/person_row.dart';
 
 /// A line of a menu that opens something.
 class MenuRow extends StatelessWidget {
@@ -11,6 +12,7 @@ class MenuRow extends StatelessWidget {
     this.text, {
     required this.onTap,
     this.opensPage = true,
+    this.waiting = false,
     super.key,
   });
 
@@ -19,6 +21,9 @@ class MenuRow extends StatelessWidget {
 
   /// Shows the arrow.
   final bool opensPage;
+
+  /// Its request runs.
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) => EdrakPress(
@@ -39,6 +44,7 @@ class MenuRow extends StatelessWidget {
               ),
             ),
           ),
+          if (waiting) const RowWaits(),
           if (opensPage)
             // The arrow of "Back", turned round.
             const RotatedBox(

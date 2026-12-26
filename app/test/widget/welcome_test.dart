@@ -1,5 +1,6 @@
 import 'package:edrak/design/theme.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
+import 'package:edrak/design/widgets/typing_dots.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,7 +82,10 @@ void main() {
     await tester.tap(find.text(Texts.continueWithGoogle));
     await tester.tap(find.text(Texts.useEmail));
     expect(taps, isEmpty);
-    await tester.pumpAndSettle();
+    // The dots never stand still.
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byType(EdrakTypingDots), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a problem is shown and read aloud', (tester) async {

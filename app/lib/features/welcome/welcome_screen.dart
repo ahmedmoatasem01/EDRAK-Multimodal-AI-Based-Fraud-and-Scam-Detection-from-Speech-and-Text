@@ -155,7 +155,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         EdrakPillButton(
                           Texts.continueWithGoogle,
                           height: 54,
-                          onTap: widget.busy ? null : widget.onGoogle,
+                          waiting: widget.busy,
+                          onTap: widget.onGoogle,
                         ),
                         const SizedBox(height: EdrakSpace.s12),
                       ],

@@ -10,6 +10,7 @@ import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/features/contacts/person_row.dart';
 import 'package:edrak/features/shell/form_page.dart';
+import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
 
@@ -45,7 +46,9 @@ class _BlockedPageState extends ConsumerState<BlockedPage> {
       onBack: () => context.pop(),
       buttons: const [],
       children: [
-        if (blocked.isEmpty)
+        if (!data.loaded)
+          const LoadingList(side: 0)
+        else if (blocked.isEmpty)
           Text(
             Texts.nobodyBlocked,
             style: EdrakType.body400.copyWith(color: EdrakColours.ink2),

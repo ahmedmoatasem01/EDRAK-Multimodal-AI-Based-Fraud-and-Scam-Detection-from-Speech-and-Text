@@ -120,7 +120,8 @@ class _JoinPageState extends ConsumerState<JoinPage> {
       EdrakPillButton(
         Texts.agree,
         height: 54,
-        onTap: _adult && _mayCheck && !_busy ? _agree : null,
+        waiting: _busy,
+        onTap: _adult && _mayCheck ? _agree : null,
       ),
       EdrakPillButton(
         Texts.notNow,
@@ -179,7 +180,8 @@ class _JoinPageState extends ConsumerState<JoinPage> {
         EdrakPillButton(
           Texts.continueOn,
           height: 54,
-          onTap: fits && !_busy ? _saveName : null,
+          waiting: _busy,
+          onTap: fits ? _saveName : null,
         ),
       ],
       children: [

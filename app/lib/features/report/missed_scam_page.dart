@@ -15,6 +15,7 @@ import 'package:edrak/features/contacts/person_row.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/report/report_saved.dart';
 import 'package:edrak/features/shell/form_page.dart';
+import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/features/shell/times.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -34,8 +35,15 @@ class MissedScamChatsPage extends ConsumerWidget {
       onBack: context.pop,
       buttons: const [],
       children: [
-        if (chats.isEmpty)
-          const EdrakEmptyState(Texts.nothingToReport, icon: EdrakIcons.chat)
+        if (chats.isEmpty && !data.loaded)
+          const LoadingList(side: 0)
+        else if (chats.isEmpty)
+          const Center(
+            child: EdrakEmptyState(
+              Texts.nothingToReport,
+              icon: EdrakIcons.chat,
+            ),
+          )
         else ...[
           const _Question(Texts.whichChat),
           for (final chat in chats)
@@ -123,12 +131,18 @@ class _MissedScamPageState extends ConsumerState<MissedScamPage> {
         if (lines.isNotEmpty)
           EdrakPillButton(
             Texts.send,
-            onTap: event == null || _busy ? null : () => _send(event),
+            waiting: _busy,
+            onTap: event == null ? null : () => _send(event),
           ),
       ],
       children: [
         if (lines.isEmpty)
-          const EdrakEmptyState(Texts.nothingToReport, icon: EdrakIcons.chat)
+          const Center(
+            child: EdrakEmptyState(
+              Texts.nothingToReport,
+              icon: EdrakIcons.chat,
+            ),
+          )
         else if (chosen == null)
           const _Question(Texts.whichMessage),
         for (final line in lines)
