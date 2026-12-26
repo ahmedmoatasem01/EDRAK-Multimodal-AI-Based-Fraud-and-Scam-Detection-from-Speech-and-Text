@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Not a test: it draws every part beside its approved picture, to compare by
-/// eye. `EDRAK_SHEET=1 flutter test test/pictures/sheet_test.dart` writes
+/// eye. `EDRAK_SHEET=1 flutter test test/goldens/sheet_test.dart` writes
 /// `build/gallery/*.png`. `EDRAK_SHEET=Icons` draws one section.
 void main() {
   final wanted = Platform.environment['EDRAK_SHEET'];
