@@ -17,7 +17,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -68,6 +68,8 @@ class _Running:
     unchecked_since: datetime | None = None
     # Since when one of the two is not in the room.
     alone_since: datetime | None = None
+    # One look after the other. Or a slow answer of LiveKit would count more than a newer one.
+    one_look: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 class Calls:
@@ -332,6 +334,12 @@ class Calls:
         call = self._running.get(call_id)
         if call is None:
             return
+        async with call.one_look:
+            # It may have ended while this look waited.
+            if self._running.get(call_id) is call:
+                await self._look(call_id, call)
+
+    async def _look(self, call_id: uuid.UUID, call: _Running) -> None:
         now = self._now()
         age = now - call.since
         if call.state == "ringing":

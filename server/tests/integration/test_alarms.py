@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from chat_world import chat_of, says
@@ -21,6 +22,9 @@ def look(checking_server, monkeypatch):
 
     monkeypatch.setattr(server.tools.mailer, "alarm", alarm, raising=False)
     monkeypatch.setattr(server.tools.mailer, "fails", False, raising=False)
+    # The disk of this computer is not part of the test.
+    empty = SimpleNamespace(total=10**12, free=10**12)
+    monkeypatch.setattr("shutil.disk_usage", lambda folder: empty)
     server.tools.settings = replace(server.tools.settings, team_email="team@mail.example")
 
     async def answers() -> bool:
