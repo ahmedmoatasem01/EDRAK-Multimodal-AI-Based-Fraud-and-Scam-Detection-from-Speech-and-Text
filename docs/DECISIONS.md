@@ -382,3 +382,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 9.4 | When a chosen release turns out to be damaged, the server stays with the one it has and writes that into the database | The database always says what really decides |
 | 2026-12-26 | 9.4 | `release back` goes to the release that this one replaced when it was first used | That order never runs in a circle |
 | 2026-12-26 | 9.4 | The listener loads the speech model from its own copy of the release folder. It connects again only when the speech model changed | A new text model does not interrupt calls |
+| 2026-12-26 | 9.5 | The switch is `EDRAK_STAND_IN_TEXT=allow`, and it stands empty in `infra/pilot.env.example` | The team has to write the word itself. Then nobody starts a pilot with the stand-in without knowing it |
+| 2026-12-26 | 9.5 | Only the text model stops the start. A stand-in in another slot does not | So says the plan. Without speech or link model the phones show "Not checked" or "Basic checks only" for that part |
+| 2026-12-26 | 9.5 | **Mended:** ONNX Runtime 1.32 sends events about its use to Microsoft by default. It is switched off in `edrak_ai`, before it is loaded | Nothing about how EDRAK is used may leave the server. The tests of tasks 9.2 to 9.4 on the laptop ran without the switch, with made-up texts only |

@@ -78,8 +78,9 @@ def cutoffs_of(given: Json) -> Cutoffs:
 class Releases:
     """All that this server can use."""
 
-    def __init__(self, folder: str) -> None:
+    def __init__(self, folder: str, *, only_real_text: bool = False) -> None:
         self._folder = Path(folder) if folder else None
+        self.only_real_text = only_real_text
 
     @cached_property
     def own(self) -> InUse:
@@ -92,7 +93,7 @@ class Releases:
     def find(self, release_id: str) -> InUse:
         """Compares its files, and loads it. This takes a while. Raises [BadRelease]."""
         if release_id == self.own.release_id:
-            return self.own
+            return self.allowed(self.own)
         if release_id not in self.folders():
             raise BadRelease(f"There is no release {release_id}.")
         release = folders.read(self._folder / release_id)
@@ -108,7 +109,16 @@ class Releases:
             raise
         except Exception as error:
             raise BadRelease(f"{release_id} cannot be loaded: {type(error).__name__}: {error}") from error
-        return InUse(release_id, named, slots, cutoffs, pack, release_id, release.speech)
+        return self.allowed(InUse(release_id, named, slots, cutoffs, pack, release_id, release.speech))
+
+    def allowed(self, one: InUse) -> InUse:
+        """A pilot does not check with a stand-in by accident."""
+        if self.only_real_text and one.slots.text.kind != "real":
+            raise BadRelease(
+                f"The text model of {one.release_id} is a stand-in. Choose a release with a real one, or set "
+                "EDRAK_STAND_IN_TEXT=allow."
+            )
+        return one
 
 
 async def active_id(sessions: async_sessionmaker[AsyncSession]) -> str | None:

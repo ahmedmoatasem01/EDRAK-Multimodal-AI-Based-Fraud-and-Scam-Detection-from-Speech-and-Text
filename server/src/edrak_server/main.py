@@ -1,13 +1,15 @@
 import asyncio
 import logging
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from edrak_ai.releases import BadRelease
 from fastapi import FastAPI
 
 from edrak_server.api import auth, calls, config, health, listener, live, me, notes, people, reports
 from edrak_server.api.parts import Services
-from edrak_server.config import Settings, load_settings
+from edrak_server.config import Settings, load_settings, needs_a_real_model
 from edrak_server.errors import add_errors
 from edrak_server.guard import Guard
 from edrak_server.logging import log, set_up_logs
@@ -23,6 +25,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
+        if services.worker is not None and needs_a_real_model(settings):
+            # Before anybody can connect.
+            try:
+                await services.worker.take_the_active_release()
+            except BadRelease as error:
+                print(f"The server does not start. {error}", file=sys.stderr, flush=True)
+                await services.close()
+                raise
         jobs = [asyncio.create_task(_clean(services)), asyncio.create_task(services.calls.run())]
         if services.worker is not None:
             services.worker.start()

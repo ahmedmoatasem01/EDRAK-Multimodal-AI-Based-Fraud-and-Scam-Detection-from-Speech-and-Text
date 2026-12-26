@@ -32,6 +32,7 @@ PostgreSQL, LiveKit and Caddy, and the real AI models, which do not exist yet.
 | 5 | Low | The listener opened a voice note with every format that FFmpeg knows. Many are old and full of mistakes | Only AAC, which the app records |
 | 6 | Low | Another app on the phone could choose the page on which EDRAK opens | EDRAK always begins at its own start |
 | 7 | Low | The container of the server could change its own program | Read-only, without any special right |
+| 8 | Medium | Found later, in task 9.5: ONNX Runtime, which came with task 9.2, sends events about its use to its maker unless it is told not to. Its paper `Privacy.md` says so | Switched off in `edrak_ai` before it is loaded, and in the image. A test and `infra/check_pilot.sh` look at it |
 
 ## Open
 

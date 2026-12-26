@@ -143,6 +143,7 @@ class Worker:
         self._releases, self._engine_for = releases, engine_for
         # Its own release, until it knows which one is active.
         self._engine = engine_for(releases.own)
+        self._taken = False
         self._hear, self._sites = hear, sites
         self._now, self._tell, self._with_rules = now, tell, with_rules
         self._changed = changed
@@ -189,7 +190,7 @@ class Worker:
 
     async def _prepare(self) -> None:
         async def work() -> None:
-            await self._take_the_active_release()
+            await self.take_the_active_release()
             async with self._sessions() as db:
                 open_chats = select(m.Event.conversation_id).where(m.Event.analysed_at.is_(None)).distinct()
                 waiting = list(await db.scalars(open_chats))
@@ -205,20 +206,26 @@ class Worker:
         await _until_it_works(work)
 
     # --- Releases ---
-    async def _take_the_active_release(self) -> None:
+    async def take_the_active_release(self) -> None:
         """When the server starts. A release that is not there or was changed is not used: then this program goes on
-        with its own one, and the phones see that these are only basic checks."""
+        with its own one, and the phones see that these are only basic checks. Raises [BadRelease] when this server must
+        not check with a stand-in."""
+        if self._taken:
+            return
         active, using = await active_id(self._sessions), self._releases.own
         if active in self._releases.folders():
             try:
                 using = await asyncio.to_thread(self._releases.find, active)
             except BadRelease as error:
                 log("release_not_used", level=logging.ERROR, error=error, release_id=active)
+                if self._releases.only_real_text:
+                    raise
         elif active not in (None, using.release_id):
             # It can be the own release of an older program.
             log("release_not_there", level=logging.WARNING, release_id=active)
-        self._use(using)
+        self._use(self._releases.allowed(using))
         await put_into_use(self._sessions, using, self._now())
+        self._taken = True
 
     def _use(self, one: InUse) -> None:
         """From the next message on. What is being checked now ends with the old one, and says so."""

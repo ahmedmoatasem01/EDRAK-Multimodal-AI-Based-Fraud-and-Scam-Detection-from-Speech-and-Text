@@ -21,7 +21,9 @@ EDRAK_MAIL_HOST=mail.example
 EDRAK_MAIL_SECURITY=starttls
 EDRAK_MAIL_USER=nobody
 EDRAK_MAIL_PASSWORD=made-up
+EDRAK_RELEASES=.check/releases
 EOF
+mkdir -p $work/releases
 # A laptop with Docker Desktop has no journald.
 export EDRAK_LOG_DRIVER=json-file
 # Compose reads this path from the folder of its file.
@@ -42,7 +44,17 @@ sed '/^=== public ===$/,$d' $work/keys > $work/private.asc
 sed '1,/^=== public ===$/d' $work/keys > $work/public.asc
 export EDRAK_BACKUP_KEY=.check/public.asc EDRAK_BACKUP_DIR=.check/backups
 
-"${compose[@]}" up -d --build --wait
+"${compose[@]}" build --quiet
+"${compose[@]}" up -d --wait postgres migrate > /dev/null 2>&1 || true
+said=$("${compose[@]}" run --rm -T server 2>&1) && { echo "WRONG it starts with a stand-in"; exit 1; }
+[[ $said == *"The server does not start. The text model of r-"* ]] || { echo "WRONG another reason: $said"; exit 1; }
+echo "ok    without a real text model it does not start"
+# ONNX Runtime sends events about its use, unless it is told not to. It complains when it cannot keep its id.
+said=$("${compose[@]}" run --rm --no-deps -T server python -c "import edrak_ai.models.text_onnx" 2>&1)
+[[ $said != *elemetry* ]] || { echo "WRONG ONNX Runtime wants to send something"; exit 1; }
+echo "ok    ONNX Runtime sends nothing to its maker"
+echo "EDRAK_STAND_IN_TEXT=allow" >> $work/env
+"${compose[@]}" up -d --wait
 # From inside the network of the machine, because on a laptop with Windows its ports are not reachable from outside.
 # It reads the packets, so it must be root there.
 docker run --rm -i --network host --user root --cap-add NET_RAW --entrypoint python edrak-server - < infra/check_pilot.py
