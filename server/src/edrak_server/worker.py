@@ -354,7 +354,8 @@ class Worker:
                 contact = await _contact(db, viewer, them)
                 person, readable = Person(viewer, PersonState(), contact), saved is None
             last = await _last(db, event.conversation_id, viewer)
-            body, seq = (last.body, last.decision_seq + 1) if last else (None, 1)
+            seq = 1 + await _last_number(db, event.conversation_id, viewer, last)
+            body = last.body if last else None
             outcomes.append(self._engine.not_checked(person, said, body, decision_seq=seq, readable=readable, now=now))
         return outcomes
 
@@ -961,13 +962,22 @@ async def _last(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID) -> 
     return await db.scalar(select(m.DecisionRow).where(*mine).order_by(m.DecisionRow.decision_seq.desc()).limit(1))
 
 
+async def _last_number(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, last: m.DecisionRow | None) -> int:
+    """After 90 quiet days the decisions are gone, and only their last number is left."""
+    if last is not None:
+        return last.decision_seq
+    member = await db.get(m.ConversationMember, (conversation_id, me), **_FRESH)
+    return member.decision_seq if member else 0
+
+
 async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, other: uuid.UUID) -> Person:
     """What is stored for [me], and [other] as [me] knows them."""
     saved = await db.get(m.EngineState, (conversation_id, me))
     state = PersonState.from_json(saved.state, saved.version) if saved else PersonState()
     # A decision that was made while nobody could read the state counts too.
     last = await _last(db, conversation_id, me)
-    state.decision_seq = max(state.decision_seq, last.decision_seq if last else 0)
+    if saved is None or last is not None:
+        state.decision_seq = max(state.decision_seq, await _last_number(db, conversation_id, me, last))
     return Person(me, state, await _contact(db, me, other))
 
 

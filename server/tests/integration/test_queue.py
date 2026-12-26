@@ -207,13 +207,15 @@ def test_the_cleaning_goes_on_after_an_error(server, monkeypatch, logs):
     monkeypatch.setattr(server.tools.queue, "forget_old", forget)
 
     async def run() -> None:
-        with pytest.raises((StopIteration, RuntimeError, TimeoutError)):
-            async with asyncio.timeout(0.2):
-                await _clean(server.tools)
+        job = asyncio.create_task(_clean(server.tools))
+        async with asyncio.timeout(20):
+            while "queue_cleaned" not in logs.getvalue():
+                await asyncio.sleep(0.01)
+        job.cancel()
 
     server.client.portal.call(run)
     written = logs.getvalue()
-    assert "cleaning_failed" in written
+    assert "queue_not_cleaned" in written
     assert '"queue_cleaned", "count": 3' in written
     assert "private words" not in written
 

@@ -36,6 +36,7 @@ from edrak_server.services.push import Pushes, Sender
 from edrak_server.services.push_apns import Apple
 from edrak_server.services.push_fcm import Firebase
 from edrak_server.services.queue import Queue
+from edrak_server.services.retention import Retention
 from edrak_server.services.sites import Question, Sites
 from edrak_server.services.ticks import Ticks
 from edrak_server.services.tokens import Tokens, Who
@@ -58,6 +59,7 @@ class Services:
         self.ticks = Ticks(self.sessions)
         self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
+        self.retention = Retention(self.sessions, self.queue, self.notes)
         self.slots = Slots()
         self.rooms = Rooms(settings)
         self.listeners = Listeners(
