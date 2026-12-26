@@ -10,6 +10,7 @@ from edrak_server.engine.card_builder import Contact, Said
 from edrak_server.engine.reference import edrak_floor as floor
 from edrak_server.engine.session import Engine, Person
 from edrak_server.engine.state import PersonState
+from edrak_server.scan import by_shape, words_of
 
 
 def problems_of(event: dict, ready, one) -> list[str]:
@@ -58,6 +59,8 @@ def test_113_of_113(between):
             )
             for secret in event.get("mask", []):
                 assert secret["value"] not in stored
+            # A second look, without the rules of the masking (task 8.6).
+            assert not by_shape(words_of(json.loads(stored)))
     assert not found
     assert met == 113
 

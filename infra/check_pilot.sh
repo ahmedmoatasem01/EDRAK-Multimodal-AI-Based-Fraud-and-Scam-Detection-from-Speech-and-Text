@@ -58,21 +58,40 @@ trap '"${compose[@]}" ps -a; "${compose[@]}" logs --tail 60 caddy livekit' ERR
 docker run --rm -i --network host --user root --cap-add NET_RAW --entrypoint python edrak-server - < infra/check_pilot.py
 "${compose[@]}" exec -T server python -m edrak_server.cli --member Check invites 1 > /dev/null
 
-# --- A backup comes back (task 8.3) ---
-sql() { "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -qAtU edrak -d edrak "$@"; }
-is() { [[ $2 == "$3" ]] && echo "ok    $1" || { echo "WRONG $1: $2"; exit 1; }; }
-stays=11111111-1111-1111-1111-111111111111 goes=22222222-2222-2222-2222-222222222222
-sql -c "INSERT INTO accounts (account_id, email) VALUES ('$stays', 'stays@mail.example'), ('$goes', 'goes@mail.example')" \
-  -c "INSERT INTO delivery_queue (item_id, recipient_account_id, kind, payload, key_id, expires_at)
-      VALUES (gen_random_uuid(), '$stays', 'message', 'closed', 'a key', now() + interval '1 day')" \
-  -c "INSERT INTO email_codes (code_id, email, code_hash, expires_at) VALUES (gen_random_uuid(), 'stays@mail.example', 'x', now())"
-# One from the start is there already. This one has the two accounts.
+# --- Nothing private is kept (task 8.6) ---
+"${compose[@]}" exec -T server sh -c "cat > /tmp/private.py" < infra/check_private.py
+"${compose[@]}" exec -T server sh -c "python /tmp/private.py values > /tmp/known"
+people=$("${compose[@]}" exec -T server python /tmp/private.py people | tail -1)
+docker run --rm -i --network host --entrypoint python edrak-server - talk "$people" < infra/check_private.py
+export EDRAK_COMPOSE="${compose[*]}"
+nothing() {
+  local said
+  said=$("${@:2}" 2>&1) || { echo "WRONG $1"; echo "$said" | grep -v "^\(database\|logs\|voice\)" | tail -5; exit 1; }
+  [[ $said == *"private values: 0 found"* ]] || { echo "WRONG $1: it did not look"; exit 1; }
+  echo "ok    $1"
+}
+nothing "no private value by its shape in the database, the logs and the voice notes" bash infra/scan.sh
+EDRAK_KNOWN=/tmp/known nothing "none of the values that were said" bash infra/scan.sh
+# The whole database as text, with the queue and the tables that the scan leaves out.
+known() { "${compose[@]}" exec -T server python -m edrak_server.scan --known /tmp/known text; }
+dump() { "${compose[@]}" exec -T postgres pg_dump -U edrak "$@" edrak | known; }
+nothing "none of them in all of the tables" dump
+# So that nothing found means nothing there.
+if echo "it is 4111-1111 11111111" | known > /dev/null; then echo "WRONG the scan is blind"; exit 1; fi
 backup now
-file=$(ls $work/backups/edrak-*.dump.gpg)
-is "nobody can read the backup" "$(docker run --rm -i postgres:18 grep -c 'mail.example\|PGDMP' < <(backup raw "$(basename "$file")") || true)" 0
-# After the backup one account is deleted, and the other one gets a name.
-sql -c "UPDATE accounts SET status = 'deleting' WHERE account_id = '$goes'" -c "UPDATE accounts SET display_name = 'New' WHERE account_id = '$stays'"
-"${compose[@]}" exec -T server python - <<'PY'
+opened() {
+  "${compose[@]}" run --rm --no-deps -T -v "$PWD/$work:/from:ro" --entrypoint bash backup -c '
+    export GNUPGHOME=$(mktemp -d); gpg --batch --quiet --pinentry-mode loopback --passphrase "made up" --import /from/private.asc
+    gpg --batch --quiet --pinentry-mode loopback --passphrase "made up" --decrypt /from/backups/edrak-*.dump.gpg | pg_restore -f -' 2> /dev/null
+}
+[[ $(opened | grep -c "COPY public.cards") == 1 ]] || { echo "WRONG the backup was not opened"; exit 1; }
+in_backup() { opened | known; }
+nothing "none of them in a backup that was opened" in_backup
+unset EDRAK_COMPOSE
+sql() { "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -qAtU edrak -d edrak "$@"; }
+for one in Horizon Mona; do sql -c "UPDATE accounts SET status = 'deleting' WHERE display_name = '$one'"; done
+delete_the_closed() {
+  "${compose[@]}" exec -T server python - <<'PY'
 import asyncio
 from edrak_server.api.parts import Services
 from edrak_server.config import load_settings
@@ -86,6 +105,24 @@ async def run() -> None:
 
 asyncio.run(run())
 PY
+}
+delete_the_closed
+sql -c "TRUNCATE deleted_accounts"
+
+# --- A backup comes back (task 8.3) ---
+is() { [[ $2 == "$3" ]] && echo "ok    $1" || { echo "WRONG $1: $2"; exit 1; }; }
+stays=11111111-1111-1111-1111-111111111111 goes=22222222-2222-2222-2222-222222222222
+sql -c "INSERT INTO accounts (account_id, email) VALUES ('$stays', 'stays@mail.example'), ('$goes', 'goes@mail.example')" \
+  -c "INSERT INTO delivery_queue (item_id, recipient_account_id, kind, payload, key_id, expires_at)
+      VALUES (gen_random_uuid(), '$stays', 'message', 'closed', 'a key', now() + interval '1 day')" \
+  -c "INSERT INTO email_codes (code_id, email, code_hash, expires_at) VALUES (gen_random_uuid(), 'stays@mail.example', 'x', now())"
+# One from the start is there already. This one has the two accounts.
+backup now
+file=$(ls $work/backups/edrak-*.dump.gpg)
+is "nobody can read the backup" "$(docker run --rm -i postgres:18 grep -c 'mail.example\|PGDMP' < <(backup raw "$(basename "$file")") || true)" 0
+# After the backup one account is deleted, and the other one gets a name.
+sql -c "UPDATE accounts SET status = 'deleting' WHERE account_id = '$goes'" -c "UPDATE accounts SET display_name = 'New' WHERE account_id = '$stays'"
+delete_the_closed
 is "the account is deleted" "$(sql -c "SELECT count(*) FROM accounts")" 1
 echo "wrong" > $work/passphrase
 if EDRAK_COMPOSE="${compose[*]}" EDRAK_ASK=$work/passphrase bash infra/backup/restore.sh Check "$file" $work/private.asc 2> /dev/null; then exit 1; fi
