@@ -707,6 +707,7 @@ class Store extends Notifier<StoreData> {
   void _onDecision(Decision decision) {
     final before = state.chats[decision.conversationId]?.current;
     final newest = before == null || decision.decisionSeq > before.decisionSeq;
+    final news = before == null || newest && _isNews(before, decision);
     _change(decision.conversationId, (chat) {
       final facts = chat.facts[decision.eventId];
       final aboutMessage =
@@ -717,10 +718,10 @@ class Store extends Notifier<StoreData> {
             ? {...chat.facts, decision.eventId: decision}
             : chat.facts,
         current: newest ? decision : chat.current,
-        hidden: chat.hidden && !(newest && _isNews(before!, decision)),
+        hidden: chat.hidden && !news,
       );
     });
-    if (newest) _warnInCall(decision);
+    if (newest) _warnInCall(decision, news: news);
     if (decision.checked != null) _stop('check ${decision.eventId}');
     if (newest &&
         decision.level != Level.safe &&
@@ -729,7 +730,7 @@ class Store extends Notifier<StoreData> {
     }
   }
 
-  void _warnInCall(Decision decision) {
+  void _warnInCall(Decision decision, {required bool news}) {
     final call = state.call;
     if (call == null ||
         call.over ||
@@ -737,11 +738,10 @@ class Store extends Notifier<StoreData> {
         decision.level.index < Level.warn.index) {
       return;
     }
-    final before = call.warning;
     _changeCall(
       (call) => call.copyWith(
         warning: decision,
-        hidden: call.hidden && before != null && !_isNews(before, decision),
+        hidden: call.hidden && call.warning != null && !news,
       ),
     );
   }
