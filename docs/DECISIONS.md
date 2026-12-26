@@ -251,3 +251,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 5.7 | The Firebase packages are still linked into the iPhone app, but never started there | A Flutter package cannot be left out for one platform. Its automatic parts are turned off in `Info.plist` |
 | 2026-12-25 | 5.7 | Pushes wait in the memory of the server only. A push that fails three times is given up | The message itself is safe in the queue |
 | 2026-12-25 | 5.7 | New text for approval at 5.10: "Messages", the name of this kind of notification in the settings of an Android phone | Android asks for a name |
+| 2026-12-25 | 5.8 | Caddy is built with the extra part `caddy-l4` 0.1.3 | LiveKit always tells the phones that its relay with TLS is on port 443, and the server needs that port too. Caddy looks at the name that is asked for and sends each to its place. Without it, calls fail in networks that let only port 443 through |
+| 2026-12-25 | 5.8 | LiveKit and Caddy use the network of the machine itself, not one of Docker | LiveKit has to know its real address, and Caddy the real address of a phone for the request limits |
+| 2026-12-25 | 5.8 | The server runs as one process | Who is connected is known only in its memory. For 30 to 50 people one is enough; task 10.5 measures it |
+| 2026-12-25 | 5.8 | The server takes the address of a phone from Caddy. It can be reached only from the machine itself | Otherwise all phones would share one request limit |
+| 2026-12-25 | 5.8 | LiveKit writes only warnings | Below that it writes the addresses of the phones |
