@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 /// The phone around the app, as far as calls go, in the memory of the test.
 class TestCallPhone implements CallPhone {
-  final given = StreamController<(CallWish, String)>(sync: true);
+  final given = Wishes();
 
   /// Everything that the app told the phone.
   final did = <String>[];

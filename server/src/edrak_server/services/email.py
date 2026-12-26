@@ -18,6 +18,14 @@ TEXT = """\
 Did you not ask for it? Then ignore this email. Give this code to nobody. EDRAK never asks for it.
 """
 
+# This one goes to the team and not to a user.
+TEAM_SUBJECT = "EDRAK: a new report"
+TEAM_TEXT = """\
+Somebody reported a person or a message in EDRAK. Look at it within a day: the command is "reports" (docs/RUNBOOK.md).
+
+This email comes once an hour at most, so there can be more than one.
+"""
+
 
 class Mailer:
     def __init__(self, settings: Settings) -> None:
@@ -25,11 +33,17 @@ class Mailer:
 
     async def send_code(self, email: str, code: str) -> None:
         """Runs after the answer has gone, so nobody can wait for an error here. It is logged, without the address."""
+        await self._to(email, SUBJECT, TEXT.format(code=code))
+
+    async def tell_the_team(self) -> None:
+        await self._to(self._settings.team_email, TEAM_SUBJECT, TEAM_TEXT)
+
+    async def _to(self, email: str, subject: str, text: str) -> None:
         message = EmailMessage()
         message["From"] = self._settings.mail_from
         message["To"] = email
-        message["Subject"] = SUBJECT
-        message.set_content(TEXT.format(code=code))
+        message["Subject"] = subject
+        message.set_content(text)
         try:
             await asyncio.to_thread(self._send, message)
         except (OSError, smtplib.SMTPException) as error:

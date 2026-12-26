@@ -90,6 +90,14 @@ flutter build apk --debug --target-platform android-x64 -t integration_test/brea
 uv run python tools/break_test.py emulator-5554
 ```
 
+The test of a closed account (tasks 8.2 and 8.5) reports a person, and the program plays the team: it suspends the account, opens it
+again, and looks for it after it was deleted. It needs two new invites, and port 8000 free. It takes about one minute after the build:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/closing_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND
+uv run python tools/closing_test.py emulator-5554
+```
+
 The test of the storage (task 5.2) kills the app, copies its files and installs it again. It needs no server, only an emulator:
 
 ```

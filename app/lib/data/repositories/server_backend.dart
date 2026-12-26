@@ -747,10 +747,11 @@ class ServerBackend implements Backend {
     return info;
   }
 
+  @override
+  Future<void> report(Report report) => _ask('POST', '/reports', report);
+
   // --- Later phases ---
 
-  @override
-  Future<void> report(Report report) => _notYet();
   @override
   Future<void> sandboxAction(SandboxAction action) => _notYet();
 }

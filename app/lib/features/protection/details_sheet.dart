@@ -8,6 +8,7 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
 import 'package:edrak/design/widgets/sheet.dart';
+import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -48,26 +49,36 @@ class DetailsSheet extends ConsumerStatefulWidget {
 class _DetailsSheetState extends ConsumerState<DetailsSheet> {
   bool _waiting = false;
   bool _saved = false;
-  bool _failed = false;
+  String? _problem;
 
   Future<void> _notScam() async {
     if (!ref.read(storeProvider).online) {
-      setState(() => _failed = true);
+      setState(() => _problem = Texts.noConnection);
       return;
     }
     setState(() {
       _waiting = true;
-      _failed = false;
+      _problem = null;
     });
     final decision = widget.decision;
     final done = widget.onNotScam;
-    await ref
-        .read(storeProvider.notifier)
-        .feedback(
-          decision,
-          FeedbackKind.markFalseAlarm,
-          slotId: slotIdOf(decision),
-        );
+    try {
+      await ref
+          .read(storeProvider.notifier)
+          .feedback(
+            decision,
+            FeedbackKind.markFalseAlarm,
+            slotId: slotIdOf(decision),
+          );
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() {
+          _waiting = false;
+          _problem = problemText(error);
+        });
+      }
+      return;
+    }
     done?.call();
     if (mounted) setState(() => _saved = true);
   }
@@ -83,11 +94,11 @@ class _DetailsSheetState extends ConsumerState<DetailsSheet> {
           style: EdrakType.body400.copyWith(color: EdrakColours.ink2),
         ),
         const SizedBox(height: EdrakSpace.s20),
-        if (_failed) ...[
+        if (_problem case final problem?) ...[
           Semantics(
             liveRegion: true,
             child: Text(
-              Texts.noConnection,
+              problem,
               style: EdrakType.note400.copyWith(
                 color: EdrakColours.cautionText,
               ),

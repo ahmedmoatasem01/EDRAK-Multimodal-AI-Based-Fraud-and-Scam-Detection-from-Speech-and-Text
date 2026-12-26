@@ -37,6 +37,7 @@ from edrak_server.services.push import Pushes, Sender
 from edrak_server.services.push_apns import Apple
 from edrak_server.services.push_fcm import Firebase
 from edrak_server.services.queue import Queue
+from edrak_server.services.reports import Reports
 from edrak_server.services.retention import Retention
 from edrak_server.services.sites import Question, Sites
 from edrak_server.services.ticks import Ticks
@@ -57,6 +58,7 @@ class Services:
         self.live = Live(self.tokens.still_in)
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
+        self.reports = Reports(self.sessions)
         self.ticks = Ticks(self.sessions)
         self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
@@ -97,6 +99,8 @@ class Services:
         # Somebody who calls again and again would be a way to wake a person at night.
         self.call_limit = RateLimit(settings.calls_per_hour / 60, settings.calls_at_once)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
+        self.report_limit = RateLimit(settings.reports_per_hour / 60, settings.reports_per_hour)
+        self.team_mail_limit = RateLimit(1 / 60, 1)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
 

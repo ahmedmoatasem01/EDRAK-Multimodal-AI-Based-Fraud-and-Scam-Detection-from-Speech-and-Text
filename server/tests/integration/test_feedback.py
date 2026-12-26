@@ -158,7 +158,8 @@ def test_anything_else_is_refused_and_not_kept(talk, wrong, logs):
         (warning,) = talk.decisions(phone, 1)
         phone.socket.send_json(about(warning, "already_did_it") | wrong)
         answer = phone.next()
-        assert (answer["type"], answer["error"]["code"]) == ("error", "bad_request")
+        # What names a decision that does not exist is refused with its own id, so that the phone stops to send it.
+        assert (answer["error"]["code"] if answer["type"] == "error" else answer["code"]) == "bad_request"
         assert phone.ping() == {"type": "pong"}
     assert talk.rows() == []
     assert "551802" not in logs.getvalue()
@@ -171,7 +172,7 @@ def test_nobody_speaks_for_somebody_else(talk):
     with talk.server.live(talk.sam) as phone:
         talk.decisions(phone, 1)
         phone.send(about(warning, "already_did_it"))
-        assert phone.next()["type"] == "error"
+        assert phone.next()["type"] == "rejected"
 
     async def levels(db):
         return list(await db.scalars(text("SELECT level FROM decisions ORDER BY level")))

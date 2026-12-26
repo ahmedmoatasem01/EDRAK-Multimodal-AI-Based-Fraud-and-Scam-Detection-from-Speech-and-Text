@@ -298,8 +298,12 @@ class _Talk:
                 at=datetime.fromtimestamp(body.at, UTC),
                 now=self._tools.now(),
             )
-        except (ValidationError, UnknownDecision):
+        except ValidationError:
             connection.send(error_message("bad_request"))
+            return
+        except UnknownDecision:
+            # With its id, or the phone would send it again for ever.
+            connection.send({"type": "rejected", "client_id": str(body.client_id), "code": "bad_request"})
             return
         connection.send({"type": "feedback.saved", "client_id": str(body.client_id)})
 

@@ -40,6 +40,7 @@ class Settings:
     sign_ins_at_once: int = 60
     # Searches for a person by email. More would let somebody go through a list of addresses.
     searches_per_hour: int = 30
+    reports_per_hour: int = 20
 
     # For one account.
     calls_per_hour: int = 60
@@ -113,6 +114,8 @@ class Settings:
     mail_user: str = ""
     mail_password: str = field(default="", repr=False)
     mail_from: str = "EDRAK <codes@edrak.example>"
+    # A mailbox of the team. It hears that a report is waiting, once an hour at most, and not about whom. Empty: none.
+    team_email: str = ""
 
 
 def _stays_private(url: str) -> bool:

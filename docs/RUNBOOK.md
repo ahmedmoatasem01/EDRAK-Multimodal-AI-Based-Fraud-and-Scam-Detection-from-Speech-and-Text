@@ -139,9 +139,18 @@ of the account's id, never the email. A command that was refused changed nothing
 | Look at an account | `show` |
 | Mark a verified business with its official sites | `verify --sites bank.com.eg bank.example` |
 | Take the mark away | `unverify` |
-| Close an account and sign its phone out | `suspend` |
+| Read the open reports | `reports` |
+| The reports about an account are done, and it stays open | `close-reports` |
+| Close an account and sign its phone out. Its reports are done too | `suspend` |
 | Open it again. The person signs in as usual | `restore` |
 | Delete an account for ever. It asks you to type DELETE | `delete` |
+
+**Reports.** Look at them every day; Apple asks for an answer within 24 hours. With `EDRAK_TEAM_EMAIL` in `.env` that mailbox hears that
+one is waiting, once an hour at most. `reports` shows for each account how many people reported it, why, and in how many of its chats
+EDRAK warned the other person. Nobody in the team can read a message, and the list does not say who reported. So decide like this:
+several people, or one and warnings in several chats: `suspend`. Only one report and no warnings: `close-reports`, and look again when
+the next one comes. The phone shows "This account is suspended" within 30 seconds, and nobody can sign in to it. A mistake is taken
+back with `restore`.
 
 **Which account?** The command asks for the email. Do not type an email into the command itself: the terminal keeps every
 command. If you know the account id, it may stand right after the command: `suspend 0cb344bc-…`.
