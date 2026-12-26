@@ -12,31 +12,6 @@ from edrak_server.engine.session import Engine, Person
 from edrak_server.engine.state import PersonState
 
 
-def replay(conversation: dict, between=lambda state: state):
-    """Every event with the outcomes of both people. `between` gets each state before each event."""
-    cid = conversation["id"]
-    reader, language = golden.GoldenReader(conversation), golden.GoldenLanguage()
-    current: dict = {}
-    engine = Engine(Slots(text=reader, language=language), golden.BRANDS, lambda link: golden.site_facts(current))
-    states = {"U": PersonState(), "O": PersonState()}
-    revisions: dict[int, int] = {}
-    for event in conversation["events"]:
-        current.clear()
-        current.update(event)
-        reader.event = language.event = event
-        seq = event.get("revision_of") or event["seq"]
-        revisions[seq] = revisions.get(seq, -1) + 1
-        at = golden.time_of(event)
-        states = {who: between(state) for who, state in states.items()}
-        people = {
-            "U": Person("U", states["U"], golden.contact_of(conversation["setup"], at)),
-            "O": Person("O", states["O"], Contact("Mona", first_message_at=at)),
-        }
-        sender, other = people[event["from"]], people["U" if event["from"] == "O" else "O"]
-        ready, outcomes = engine.analyse(golden.said_of(cid, event), sender, other, now=at, revision=revisions[seq])
-        yield event, ready, {one.viewer: one for one in outcomes}
-
-
 def problems_of(event: dict, ready, one) -> list[str]:
     """What the golden set and the contracts have against the decision for U."""
     found, _ = floor.check_expectation(
@@ -65,7 +40,7 @@ def again(state: PersonState) -> PersonState:
 def test_113_of_113(between):
     met, found = 0, []
     for conversation in golden.CONVERSATIONS:
-        for event, ready, outcomes in replay(conversation, between):
+        for event, ready, outcomes in golden.replay(conversation, between):
             problems = problems_of(event, ready, outcomes["U"])
             met += not problems
             found += [f"{conversation['id']}-{event['seq']}: {one}" for one in problems]

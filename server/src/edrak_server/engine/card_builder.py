@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from edrak_ai.interfaces import LanguageDetector, LinkModel, Transcript, Word
 
-from . import links, masking
+from . import links, marks, masking
 from .links import Brand, Link
 from .reference.edrak_floor import base_name
 
@@ -96,6 +96,14 @@ class Prepared:
         """Where the links stand in the original text. Numbers only, counted in UTF-16 units as Dart does."""
         text = self.said.text
         return {"links": [[_utf16(text, link.start), _utf16(text, link.end)] for link in self.links]}
+
+    def place_of(self, object_type: str | None) -> tuple[float, float] | None:
+        """Where the message names this thing: in the text as above, in speech from second to second."""
+        said = self.said
+        if said.channel in WITH_SPEECH:
+            return marks.time_of(said.transcript.words if said.transcript else (), object_type)
+        found = marks.place(said.text, object_type, [(link.start, link.end) for link in self.links])
+        return found and (_utf16(said.text, found[0]), _utf16(said.text, found[1]))
 
 
 class CardBuilder:

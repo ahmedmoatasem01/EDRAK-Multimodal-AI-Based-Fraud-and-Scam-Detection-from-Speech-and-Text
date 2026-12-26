@@ -9,9 +9,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from edrak_ai.interfaces import Json, Language, TextReading, Transcript, Word
+from edrak_ai.registry import Slots
 from edrak_server.engine.card_builder import Contact, Said
 from edrak_server.engine.links import load_brands
 from edrak_server.engine.reference import edrak_floor as floor
+from edrak_server.engine.session import Engine, Person
+from edrak_server.engine.state import PersonState
 
 CONTRACTS = Path(__file__).parents[3] / "contracts"
 GOLDEN = json.loads((CONTRACTS / "golden/EDRAK_golden_v0.json").read_text("utf-8"))
@@ -117,3 +120,28 @@ def site_facts(event: Json) -> Json | None:
         "age_lookup": looked["domain_age"],
         "reputation_lookup": looked["reputation"],
     }
+
+
+def replay(conversation: dict, between=lambda state: state):
+    """Every event with the outcomes of both people. `between` gets each state before each event."""
+    cid = conversation["id"]
+    reader, language = GoldenReader(conversation), GoldenLanguage()
+    current: dict = {}
+    engine = Engine(Slots(text=reader, language=language), BRANDS, lambda link: site_facts(current))
+    states = {"U": PersonState(), "O": PersonState()}
+    revisions: dict[int, int] = {}
+    for event in conversation["events"]:
+        current.clear()
+        current.update(event)
+        reader.event = language.event = event
+        seq = event.get("revision_of") or event["seq"]
+        revisions[seq] = revisions.get(seq, -1) + 1
+        at = time_of(event)
+        states = {who: between(state) for who, state in states.items()}
+        people = {
+            "U": Person("U", states["U"], contact_of(conversation["setup"], at)),
+            "O": Person("O", states["O"], Contact("Mona", first_message_at=at)),
+        }
+        sender, other = people[event["from"]], people["U" if event["from"] == "O" else "O"]
+        ready, outcomes = engine.analyse(said_of(cid, event), sender, other, now=at, revision=revisions[seq])
+        yield event, ready, {one.viewer: one for one in outcomes}
