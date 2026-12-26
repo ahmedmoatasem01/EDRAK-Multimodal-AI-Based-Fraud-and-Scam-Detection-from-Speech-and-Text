@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
-import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/widgets/pills.dart';
 import 'package:edrak/design/widgets/warning_card.dart';
+import 'package:edrak/features/protection/warning_seen.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/texts.dart';
 
@@ -50,7 +50,7 @@ class WarningPlace extends ConsumerWidget {
       );
     } else {
       final texts = cardTexts(decision);
-      child = _Displayed(
+      child = WarningSeen(
         decision,
         key: ValueKey('card ${texts.title}'),
         child: EdrakWarningCard(
@@ -85,35 +85,4 @@ class WarningPlace extends ConsumerWidget {
       child: child,
     );
   }
-}
-
-/// Tells the server once that this card is really on the screen (P18).
-class _Displayed extends ConsumerStatefulWidget {
-  const _Displayed(this.decision, {required this.child, super.key});
-
-  final Decision decision;
-  final Widget child;
-
-  @override
-  ConsumerState<_Displayed> createState() => _DisplayedState();
-}
-
-class _DisplayedState extends ConsumerState<_Displayed> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref
-          .read(storeProvider.notifier)
-          .feedback(
-            widget.decision,
-            FeedbackKind.displayed,
-            slotId: slotIdOf(widget.decision),
-          );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

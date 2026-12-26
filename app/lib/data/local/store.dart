@@ -236,6 +236,10 @@ class Store extends Notifier<StoreData> {
   void switchSpeaker() =>
       _changeCall((call) => call.copyWith(speaker: !call.speaker));
 
+  void hideCallWarning() => _changeCall((call) => call.copyWith(hidden: true));
+
+  void showCallWarning() => _changeCall((call) => call.copyWith(hidden: false));
+
   void switchMute() => _changeCall((call) => call.copyWith(muted: !call.muted));
 
   void _changeCall(CurrentCall Function(CurrentCall call) change) {
@@ -466,12 +470,30 @@ class Store extends Notifier<StoreData> {
         hidden: chat.hidden && !(newest && _isNews(before!, decision)),
       );
     });
+    if (newest) _warnInCall(decision);
     if (decision.checked != null) _stop('check ${decision.eventId}');
     if (newest &&
         decision.level != Level.safe &&
         (before == null || !_sameWarning(before, decision))) {
       state = state.copyWith(alerts: [Alert(decision), ...state.alerts]);
     }
+  }
+
+  void _warnInCall(Decision decision) {
+    final call = state.call;
+    if (call == null ||
+        call.over ||
+        call.conversationId != decision.conversationId ||
+        decision.level.index < Level.warn.index) {
+      return;
+    }
+    final before = call.warning;
+    _changeCall(
+      (call) => call.copyWith(
+        warning: decision,
+        hidden: call.hidden && before != null && !_isNews(before, decision),
+      ),
+    );
   }
 
   /// A closed card opens again when the level rises, when a request at WARN appears that was not there before, and when

@@ -1,3 +1,4 @@
+import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/values.dart';
 
 /// The call that runs on this phone now. There is never more than one.
@@ -14,6 +15,8 @@ class CurrentCall {
     this.speaker = false,
     this.muted = false,
     this.offline = false,
+    this.warning,
+    this.hidden = false,
   });
 
   /// Stays the same from the first moment on. The server gives [callId] a little later.
@@ -33,6 +36,12 @@ class CurrentCall {
   /// It could not start, because there is no connection.
   final bool offline;
 
+  /// The last warning that came during this call. The page keeps its colours until the end.
+  final Decision? warning;
+
+  /// The person closed the card of [warning]. Its bar stays.
+  final bool hidden;
+
   bool get over => state == CallState.ended;
 
   CurrentCall copyWith({
@@ -44,6 +53,8 @@ class CurrentCall {
     bool? speaker,
     bool? muted,
     bool? offline,
+    Decision? warning,
+    bool? hidden,
   }) => CurrentCall(
     number: number,
     conversationId: conversationId,
@@ -56,5 +67,7 @@ class CurrentCall {
     speaker: speaker ?? this.speaker,
     muted: muted ?? this.muted,
     offline: offline ?? this.offline,
+    warning: warning ?? this.warning,
+    hidden: hidden ?? this.hidden,
   );
 }

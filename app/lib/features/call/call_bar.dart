@@ -28,7 +28,11 @@ class CallBar extends ConsumerWidget {
     final since = ref.watch(
       storeProvider.select((data) => data.call?.connectedAt),
     );
-    final style = EdrakType.note500.copyWith(color: EdrakColours.accentInk);
+    final warned = ref.watch(
+      storeProvider.select((data) => data.call?.warning != null),
+    );
+    final ink = warned ? EdrakColours.wcardInk : EdrakColours.accentInk;
+    final style = EdrakType.note500.copyWith(color: ink);
     return Padding(
       padding: margin,
       child: EdrakPress(
@@ -40,16 +44,12 @@ class CallBar extends ConsumerWidget {
             vertical: EdrakSpace.s8,
           ),
           decoration: BoxDecoration(
-            color: EdrakColours.accent,
+            color: warned ? EdrakColours.wcard : EdrakColours.accent,
             borderRadius: BorderRadius.circular(EdrakRadius.tile),
           ),
           child: Row(
             children: [
-              const EdrakIcon(
-                EdrakIcons.phone,
-                size: 18,
-                color: EdrakColours.accentInk,
-              ),
+              EdrakIcon(EdrakIcons.phone, size: 18, color: ink),
               const SizedBox(width: EdrakSpace.s10),
               Expanded(child: Text(Texts.backToCall, style: style)),
               if (since != null) CallTime(since, style: style),

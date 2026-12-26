@@ -83,10 +83,16 @@ class EdrakCodeHint extends StatelessWidget {
 
 /// What stays of a warning after it was hidden. A tap shows it again.
 class EdrakWarningPill extends StatelessWidget {
-  const EdrakWarningPill(this.text, {required this.onShow, super.key});
+  const EdrakWarningPill(
+    this.text, {
+    required this.onShow,
+    this.inCall = false,
+    super.key,
+  });
 
   final String text;
   final VoidCallback onShow;
+  final bool inCall;
 
   @override
   Widget build(BuildContext context) => EdrakPress(
@@ -94,20 +100,22 @@ class EdrakWarningPill extends StatelessWidget {
     child: _Pill(
       minHeight: EdrakTouch.minTarget,
       padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-      ground: EdrakColours.wpill,
-      line: EdrakColours.wpillLine,
+      ground: inCall ? EdrakColours.cwPill : EdrakColours.wpill,
+      line: inCall ? EdrakColours.cwPillLine : EdrakColours.wpillLine,
       child: Row(
         children: [
-          const EdrakIcon(
+          EdrakIcon(
             EdrakIcons.mark,
             size: 18,
-            color: EdrakColours.wpillIcon,
+            color: inCall ? EdrakColours.cwPillIcon : EdrakColours.wpillIcon,
           ),
           const SizedBox(width: EdrakSpace.s10),
           Expanded(
             child: Text(
               text,
-              style: EdrakType.note500.copyWith(color: EdrakColours.wpillInk),
+              style: EdrakType.note500.copyWith(
+                color: inCall ? EdrakColours.cwPillInk : EdrakColours.wpillInk,
+              ),
             ),
           ),
           const SizedBox(width: EdrakSpace.s10),
@@ -115,7 +123,7 @@ class EdrakWarningPill extends StatelessWidget {
             Texts.show,
             style: EdrakType.note500.copyWith(
               fontWeight: FontWeight.w600,
-              color: EdrakColours.wpillShow,
+              color: inCall ? EdrakColours.cwPillShow : EdrakColours.wpillShow,
             ),
           ),
         ],

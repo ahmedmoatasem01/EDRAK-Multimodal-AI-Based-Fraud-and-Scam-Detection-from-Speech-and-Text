@@ -18,6 +18,7 @@ import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/design/widgets/status_chip.dart';
 import 'package:edrak/features/call/call_time.dart';
 import 'package:edrak/features/chat/standing.dart';
+import 'package:edrak/features/protection/call_warning.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -25,7 +26,9 @@ import 'package:edrak/texts.dart';
 /// "Protected" only while the server checks this call with a real speech model, and says so now (rule R10).
 EdrakCallStatus callStatusOf(StoreData data, CurrentCall call) =>
     call.checked && data.checking.calls == PartState.on
-    ? EdrakCallStatus.protected
+    ? call.warning == null
+          ? EdrakCallStatus.protected
+          : EdrakCallStatus.flagged
     : EdrakCallStatus.notChecked;
 
 /// What happens while nobody can talk yet, or no longer. Null while they talk.
@@ -103,7 +106,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
           bottomEdge(context, 28),
         ),
         child: CustomMultiChildLayout(
-          delegate: _CallLayout(),
+          delegate: _CallLayout(MediaQuery.textScalerOf(context)),
           // The circles are far larger than their place, so everything else is painted after them.
           children: [
             LayoutId(
@@ -117,6 +120,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
             LayoutId(
               id: _Part.dock,
               child: EdrakCallDock(
+                warned: call.warning != null,
                 speaker: call.speaker,
                 muted: call.muted,
                 onSpeaker: store.switchSpeaker,
@@ -124,6 +128,20 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                 onEnd: store.endCall,
               ),
             ),
+            if (call.warning case final warning?)
+              LayoutId(
+                id: _Part.warning,
+                child: SingleChildScrollView(
+                  // The shadow of the card is larger than the card.
+                  clipBehavior: Clip.none,
+                  child: CallWarning(
+                    warning,
+                    hidden: call.hidden,
+                    onHelp: () => context.push(Routes.help(chat.id)),
+                    onDetails: () => context.push(Routes.details),
+                  ),
+                ),
+              ),
             LayoutId(
               id: _Part.top,
               child: Row(
@@ -153,24 +171,40 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   }
 }
 
-enum _Part { person, dock, top }
+enum _Part { person, dock, warning, top }
 
-/// The top line, the buttons at the bottom, and the person in the middle of the rest.
+/// The top line, the warning under it, the buttons at the bottom, and the person in the middle of the rest.
 class _CallLayout extends MultiChildLayoutDelegate {
+  _CallLayout(TextScaler text) : _name = text.scale(74) + 24;
+
+  /// What the name and the line under it need. With large text that line breaks into two.
+  final double _name;
+
   @override
   void performLayout(Size size) {
     final wide = BoxConstraints.tightFor(width: size.width);
     final dock = layoutChild(_Part.dock, wide).height;
     positionChild(_Part.dock, Offset(0, size.height - dock));
-    final top = layoutChild(_Part.top, wide).height;
+    var top = layoutChild(_Part.top, wide).height;
     positionChild(_Part.top, Offset.zero);
+    if (hasChild(_Part.warning)) {
+      // On a small phone with large text the card scrolls. The name of the person always stays.
+      const gap = 12.0;
+      final most = max(0.0, size.height - dock - top - gap - _name);
+      final warning = layoutChild(
+        _Part.warning,
+        wide.copyWith(maxHeight: most),
+      );
+      positionChild(_Part.warning, Offset(0, top + gap));
+      top += gap + warning.height;
+    }
     final rest = Size(size.width, max(0, size.height - dock - top));
     layoutChild(_Part.person, BoxConstraints.tight(rest));
     positionChild(_Part.person, Offset(0, top));
   }
 
   @override
-  bool shouldRelayout(_CallLayout old) => false;
+  bool shouldRelayout(_CallLayout old) => old._name != _name;
 }
 
 class _Person extends StatelessWidget {
@@ -189,9 +223,10 @@ class _Person extends StatelessWidget {
     final standing = this.standing;
     final since = call.connectedAt;
     final line = callLineOf(call);
+    final warned = call.warning != null;
     final quiet = EdrakType.buttonSmall500.copyWith(
       fontWeight: FontWeight.w400,
-      color: EdrakColours.ink2,
+      color: warned ? EdrakColours.cwInk2 : EdrakColours.ink2,
     );
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -203,11 +238,11 @@ class _Person extends StatelessWidget {
             child: EdrakCallCircles(
               person?.name ?? '',
               saved: person?.saved ?? true,
-              warned: false,
+              warned: warned,
             ),
           ),
         ),
-        const SizedBox(height: EdrakSpace.s20),
+        SizedBox(height: warned ? EdrakSpace.s16 : EdrakSpace.s20),
         Text(
           person?.name ?? '',
           maxLines: 1,
@@ -226,7 +261,7 @@ class _Person extends StatelessWidget {
                 style: quiet.copyWith(
                   color: standing.careful
                       ? EdrakColours.cautionText
-                      : EdrakColours.ink2,
+                      : quiet.color,
                 ),
               ),
             if (line != null)

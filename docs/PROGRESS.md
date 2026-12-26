@@ -31,6 +31,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 2.6 | Done | Beside `03b_chat_hold_to_send.png` and `03c_chat_blocked.png` it looks the same. A code goes out only after 1.5 seconds; a tap or an early release sends nothing. Block, Undo and Unblock are pressed at 390 and 360 wide, with 100 % and 200 % text | 2026-12-25 |
 | 2.7 | Done | Beside `02c_calls.png` it looks the same, apart from the approved call button at the bottom. Search, the three filters and the tap that calls are tested, at 390 and 360 wide, with 100 % and 200 % text. The tap opens the call screen with 2.8 | 2026-12-25 |
 | 2.8 | Done | Beside `04_call.png` it looks the same, without the keypad. Calling, talking, speaker, mute, the arrow, the bar back and the end are pressed at 390 and 360 wide, with 100 % and 200 % text; the call scripts open and leave the page by themselves. Speaker and mute only change their look until the real sound comes in phase 3. The notice and the ringing pages are 2.17; until then the test person answers | 2026-12-25 |
+| 2.9 | Done | Beside `05_call_warning.png` it looks the same, without the keypad. The card, its cross, both buttons, the bar after hiding and "Show" are pressed at 390 and 360 wide, with 100 % and 200 % text. The page keeps its embers and the bar until the call ends. Sound and vibration come with 3.8 and 6.12 | 2026-12-25 |
 
 ## Waiting for the team
 

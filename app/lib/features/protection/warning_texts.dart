@@ -181,6 +181,14 @@ enum Ask {
   };
 }
 
+/// What the reason of [decision] is about. For things that were handed over it is the most urgent one.
+Ask askOf(Decision decision) {
+  final facts = decision.reason?.facts ?? const <String, dynamic>{};
+  return facts['object_type'] == null && decision.level == Level.helpNow
+      ? doneThings(decision).first
+      : Ask.ofFacts(facts);
+}
+
 /// The two lines of the orange card.
 ({String title, String line, String done}) cardTexts(Decision decision) {
   final facts = decision.reason?.facts ?? const <String, dynamic>{};
