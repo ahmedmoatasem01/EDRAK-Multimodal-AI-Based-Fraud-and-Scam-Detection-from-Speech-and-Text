@@ -36,6 +36,7 @@ Decision warning({
   Help? help,
   List<Slot> slots = const [],
   List<String> badges = const [],
+  bool? checked = true,
 }) => Decision(
   conversationId: chat,
   eventId: event,
@@ -56,10 +57,13 @@ Decision warning({
   ),
   slots: slots,
   text: '',
-  checked: true,
+  checked: checked,
   marks: marks,
   links: links,
 );
+
+Decision notCheckedFact(String event) =>
+    warning(level: Level.safe, event: event, checked: false);
 
 ChatLine line(
   int seq,
@@ -136,3 +140,48 @@ final StoreData chatsOfThePicture = () {
     alerts: [Alert(warning())],
   );
 }();
+
+/// The chat of `03_chat_warning.png`. [current] and [facts] bring the warnings.
+StoreData chatOfThePicture({
+  Decision? current,
+  Map<String, Decision> facts = const {},
+  bool hidden = false,
+  bool blocked = false,
+  bool online = true,
+  List<ChatLine> more = const [],
+}) {
+  final chat = Chat(
+    'chat-bank',
+    accountId: 'bank',
+    lines: [
+      line(
+        1,
+        ago(minute: 38),
+        'Hello, this is the fraud team at Horizon Bank. '
+        'Your card will be frozen today.',
+      ),
+      line(2, ago(minute: 39), 'Frozen? Why?', mine: true),
+      line(3, ago(minute: 40), null, note: 14),
+      line(
+        4,
+        ago(minute: 41),
+        'Send me the 6 digit code we just sent you, quickly.',
+      ),
+      ...more,
+    ],
+    readUpTo: 2,
+    seenUpTo: 9,
+    current: current,
+    facts: facts,
+    hidden: hidden,
+  );
+  return StoreData(
+    loaded: true,
+    online: online,
+    me: me,
+    people: {
+      'bank': person('bank', 'Horizon Bank', saved: false, blocked: blocked),
+    },
+    chats: {chat.id: chat},
+  );
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../texts.dart';
@@ -70,6 +71,7 @@ class EdrakTextInput extends StatelessWidget {
     this.onChanged,
     this.action,
     this.maxLines = 1,
+    this.maxLength,
     super.key,
   });
 
@@ -81,6 +83,9 @@ class EdrakTextInput extends StatelessWidget {
   final TextInputAction? action;
   final int maxLines;
 
+  /// Counted like the server does. What is longer is cut off.
+  final int? maxLength;
+
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
@@ -91,6 +96,7 @@ class EdrakTextInput extends StatelessWidget {
       textInputAction: action,
       minLines: 1,
       maxLines: maxLines,
+      inputFormatters: [if (maxLength case final most?) _Cut(most)],
       style: style.copyWith(color: EdrakColours.ink),
       cursorWidth: 2,
       decoration: InputDecoration(
@@ -102,4 +108,25 @@ class EdrakTextInput extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _Cut extends TextInputFormatter {
+  _Cut(this.most);
+
+  final int most;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue old,
+    TextEditingValue now,
+  ) {
+    if (now.text.length <= most) return now;
+    // Not through the middle of an emoji.
+    final half = now.text.codeUnitAt(most - 1) & 0xFC00 == 0xD800;
+    final text = now.text.substring(0, half ? most - 1 : most);
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
 }

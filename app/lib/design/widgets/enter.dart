@@ -9,6 +9,7 @@ class EdrakEnter extends StatefulWidget {
     required this.motion,
     required this.child,
     this.from = 14,
+    this.play = true,
     super.key,
   });
 
@@ -16,6 +17,9 @@ class EdrakEnter extends StatefulWidget {
 
   /// Where it starts, below its place. Negative is above.
   final double from;
+
+  /// False: it is simply there. Only read at the first build.
+  final bool play;
   final Widget child;
 
   @override
@@ -32,6 +36,10 @@ class _EdrakEnterState extends State<EdrakEnter>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    if (!widget.play) {
+      _controller.value = 1;
+      return;
+    }
     _controller
       ..duration = widget.motion.of(context).duration
       ..forward();

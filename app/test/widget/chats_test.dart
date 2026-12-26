@@ -6,7 +6,7 @@ import 'package:edrak/design/widgets/avatar.dart';
 import 'package:edrak/design/widgets/typing_dots.dart';
 import 'package:edrak/features/chats/chat_row.dart';
 import 'package:edrak/features/chats/chats_page.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/shell/times.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,7 +130,7 @@ void main() {
         await app.tap(find.text(filter));
       }
       await app.tap(find.byType(ChatRow).first);
-      expect(find.byType(LaterScreen), findsOneWidget);
+      expect(find.byType(ChatScreen), findsOneWidget);
       await app.close();
     });
   }

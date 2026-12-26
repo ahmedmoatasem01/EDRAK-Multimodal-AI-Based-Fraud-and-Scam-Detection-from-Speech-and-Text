@@ -20,6 +20,9 @@ abstract final class Texts {
   static const unread = 'Unread';
   static const yesterday = 'Yesterday';
   static const notChecked = 'Not checked';
+  static const notVerified = 'Not verified';
+  static String usesName(String name) => "Uses $name's name";
+  static const notInContacts = 'Not in your contacts';
   static const chats = 'Chats';
   static const calls = 'Calls';
   static const shield = 'Shield';
@@ -31,6 +34,8 @@ abstract final class Texts {
   static const notSent = 'Not sent. Try again';
   static const noConnection = 'No connection. Try again.';
   static const offline = 'No connection. Messages wait here.';
+  static const ok = 'OK';
+  static const accountDeleted = 'This account was deleted.';
   static const noChats = 'No chats yet. Start one.';
   static const nothingFound = 'Nothing found.';
   static const today = 'Today';
@@ -53,6 +58,8 @@ abstract final class Texts {
   static const recordVoiceNote = 'Record a voice note';
   static const send = 'Send';
   static const holdToSend = 'Send. Hold for 1.5 seconds to send a code';
+  static const back = 'Back';
+  static const more = 'More';
   static const yourProfile = 'Your profile';
   static String unreadCount(int count) => '$count unread';
   static const newChat = 'New chat';

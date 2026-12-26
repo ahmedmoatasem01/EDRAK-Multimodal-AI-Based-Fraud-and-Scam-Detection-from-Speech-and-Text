@@ -16,9 +16,13 @@ const _phone = Size(390, 844);
 void main() {
   Widget still(Widget child) => Builder(
     builder: (context) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(size: _phone, reduceMotion: true, alwaysUse24HourFormat: true),
+      data: MediaQuery.of(context).copyWith(
+        size: _phone,
+        // The iPhone the pictures were drawn for.
+        viewPadding: const EdgeInsets.only(top: 47, bottom: 34),
+        reduceMotion: true,
+        alwaysUse24HourFormat: true,
+      ),
       child: SizedBox.fromSize(size: _phone, child: child),
     ),
   );

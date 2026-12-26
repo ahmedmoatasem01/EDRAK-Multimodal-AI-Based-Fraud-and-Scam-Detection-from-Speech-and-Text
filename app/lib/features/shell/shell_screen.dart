@@ -7,6 +7,7 @@ import 'package:edrak/data/local/store.dart';
 import 'package:edrak/design/motion.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/widgets/footer.dart';
+import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/router.dart';
 
 /// The frame of Chats, Calls and Shield: the page, the fade under it, and the footer.
@@ -57,13 +58,8 @@ class ShellFrame extends StatelessWidget {
   final Widget child;
 
   /// How much of the page the footer covers. Lists keep this much free at their end.
-  static double covered(BuildContext context) => _bottom(context) + 60 + 20;
-
-  static double _bottom(BuildContext context) {
-    final edge = MediaQuery.viewPaddingOf(context).bottom;
-    // The three system buttons of Android are higher than the line of the gestures.
-    return edge > 40 ? edge + EdrakSpace.s8 : 24;
-  }
+  static double covered(BuildContext context) =>
+      bottomEdge(context, 24) + 60 + 20;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -94,7 +90,7 @@ class ShellFrame extends StatelessWidget {
         Positioned(
           left: EdrakSpace.screenSide,
           right: EdrakSpace.screenSide,
-          bottom: _bottom(context),
+          bottom: bottomEdge(context, 24),
           child: EdrakFooter(
             tab: tab,
             onTab: onTab,
