@@ -195,6 +195,19 @@ class Ringing(Phone):
         found = found.split("Notification List:")[-1].split("mArchive")[0]
         return " ".join(re.findall(rf"NotificationRecord\([^)]*pkg={APP}[^\n]*?channel=(\w+)", found))
 
+    def message_lines(self) -> list[tuple[str, str, str]]:
+        """The lines about messages: the tag, the title and the text of each."""
+        found = self.adb("shell", "dumpsys", "notification", "--noredact")
+        found = found.split("Notification List:")[-1].split("mArchive")[0]
+        lines = []
+        for one in found.split("NotificationRecord(")[1:]:
+            if f"pkg={APP}" not in one.split(")")[0] or "channel=messages" not in one.split("\n")[0]:
+                continue
+            tag = re.search(r"tag=(\S+)", one)
+            title, text = (re.search(rf"android\.{key}=\w+ \((.*)\)", one) for key in ("title", "text"))
+            lines.append((tag[1] if tag else "", title[1] if title else "", text[1] if text else ""))
+        return lines
+
     def rings(self) -> bool:
         """Whether a ringtone plays now, whoever plays it."""
         found = self.adb("shell", "dumpsys", "audio")
@@ -255,6 +268,16 @@ def soon(what: Callable[[], object], seconds: float = 12) -> bool:
             return True
         time.sleep(0.3)
     return False
+
+
+def write(person: Person, chat: str, *texts: str) -> None:
+    with connect(f"ws://{SERVER}/v1/ws") as line:
+        line.send(json.dumps(person.hello))
+        for text in texts:
+            message = {"client_id": str(uuid.uuid4()), "conversation_id": chat, "text": text}
+            line.send(json.dumps({"type": "message.send"} | message))
+            while json.loads(line.recv(10))["type"] != "accepted":
+                pass
 
 
 class Test:
@@ -529,6 +552,50 @@ class Test:
 
         self._warned(lambda: phone.adb("shell", "input", "keyevent", "HOME"), after)
 
+    def message_elsewhere(self) -> None:
+        """An ordinary message while they talk and another app is open. The app is connected, so no push comes."""
+        phone = self.phone
+
+        def meanwhile(call_id: str) -> None:
+            phone.adb("shell", "input", "keyevent", "HOME")
+            time.sleep(2)
+            write(self.omar, self.chat, "Are you there?", "I am in the car.")
+            self.check("a line stands there", soon(phone.message_lines, 5))
+            time.sleep(0.7)
+            phone.picture("message_elsewhere")
+            lines = phone.message_lines()
+            print("      ", lines)
+            self.check("one line for both, with no name and no words", lines == [(self.chat, "New message", "")])
+            self.check("the other app stays", not phone.page_is_seen())
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", phone.adb("shell", "wm", "size"))[-1])
+            phone.adb("shell", "input", "tap", str(width * 2 // 5), str(height // 9))
+            self.check("a tap opens EDRAK", soon(phone.page_is_seen, 8))
+            self.check("with the chat", soon(lambda: "chat: true" in last(phone), 8))
+            time.sleep(1.5)
+            phone.picture("message_opened")
+            self.check("the line is gone", soon(lambda: phone.lines() == "running_calls", 5))
+            self.check("they still talk", self.state(call_id)[0] == "connected")
+            self.omar.ask("POST", f"/calls/{call_id}/end")
+
+        self._talking(meanwhile)
+
+    def message_locked(self) -> None:
+        phone = self.phone
+
+        def meanwhile(call_id: str) -> None:
+            phone.lock()
+            write(self.omar, self.chat, "Call me later.")
+            self.check("a line stands there", soon(phone.message_lines, 5))
+            self.check("with no name and no words", phone.message_lines() == [(self.chat, "New message", "")])
+            time.sleep(1)
+            phone.picture("message_locked")
+            self.check("still locked, with nothing of EDRAK but the page of the call", phone.is_locked())
+            self.check("no chat lies over the lock", "page: true" in last(phone) and "chat: false" in last(phone))
+            self.check("they still talk", self.state(call_id)[0] == "connected")
+            self.omar.ask("POST", f"/calls/{call_id}/end")
+
+        self._talking(meanwhile)
+
     def _over_the_lock(self, name: str) -> None:
         phone = self.phone
         self.check("the page of the call lies over the lock", soon(phone.page_is_seen, 10))
@@ -763,6 +830,8 @@ CASES += [
     "warned_locked",
     "warned_locked_in_a_chat",
     "warned_without_the_right",
+    "message_elsewhere",
+    "message_locked",
 ]
 
 
@@ -789,12 +858,7 @@ def main() -> int:
         nour = omar.ask("POST", "/contacts/find", {"email": email}).json()["account_id"]
         server.knows_the_phone_of(nour)
         # Without a message Nour's app knows nothing of Omar.
-        with connect(f"ws://{SERVER}/v1/ws") as line:
-            line.send(json.dumps(omar.hello))
-            message = {"client_id": str(uuid.uuid4()), "conversation_id": chat, "text": "Call me when you can."}
-            line.send(json.dumps({"type": "message.send"} | message))
-            while json.loads(line.recv(10))["type"] != "accepted":
-                pass
+        write(omar, chat, "Call me when you can.")
         # The next start of the app reads the chat and the name, and leaves them for the ringing.
         phone.close_app()
         phone.start()

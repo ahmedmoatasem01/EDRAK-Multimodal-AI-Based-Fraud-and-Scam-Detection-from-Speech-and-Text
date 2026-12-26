@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart' as handler;
 
+import 'package:edrak/platform/phone_lines.dart';
 import 'package:edrak/texts.dart';
 
 /// What EDRAK needs from the phone.
@@ -34,8 +35,7 @@ final phoneAccessProvider = Provider<PhoneAccess>((_) => _ThisPhone());
 class _ThisPhone implements PhoneAccess {
   static const _channel = MethodChannel('edrak/phone');
   static const _ringId = 1;
-  static final _notifications = FlutterLocalNotificationsPlugin();
-  static bool _ready = false;
+  static bool _rang = false;
 
   bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
@@ -92,21 +92,9 @@ class _ThisPhone implements PhoneAccess {
   Future<bool> ring(Duration time) async {
     if (await state(Access.notifications) != AccessState.on) return false;
     try {
-      if (!_ready) {
-        await _notifications.initialize(
-          settings: const InitializationSettings(
-            android: AndroidInitializationSettings('ic_notification'),
-            // The page asks for the permission, not the start of this part.
-            iOS: DarwinInitializationSettings(
-              requestAlertPermission: false,
-              requestBadgePermission: false,
-              requestSoundPermission: false,
-            ),
-          ),
-        );
-        _ready = true;
-      }
-      await _notifications.show(
+      await PhoneLines.open();
+      _rang = true;
+      await PhoneLines.package.show(
         id: _ringId,
         title: Texts.pushCall,
         body: Texts.testRing,
@@ -136,6 +124,6 @@ class _ThisPhone implements PhoneAccess {
 
   @override
   Future<void> stopRing() async {
-    if (_ready) await _notifications.cancel(id: _ringId);
+    if (_rang) await PhoneLines.package.cancel(id: _ringId);
   }
 }

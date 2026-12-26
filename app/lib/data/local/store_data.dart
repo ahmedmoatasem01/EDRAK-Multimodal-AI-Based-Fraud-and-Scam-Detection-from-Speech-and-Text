@@ -108,8 +108,16 @@ class Chat {
   bool get warned => level.index >= Level.warn.index;
   ChatLine? get last => lines.isEmpty ? null : lines.last;
 
-  int get unread =>
-      lines.where((line) => !line.mine && (line.seq ?? 0) > seenUpTo).length;
+  Iterable<ChatLine> get _unseen =>
+      lines.where((line) => !line.mine && (line.seq ?? 0) > seenUpTo);
+
+  int get unread => _unseen.length;
+
+  /// There is a warning about a message that I have not read yet.
+  bool get warnsUnseen => _unseen.any(
+    (line) =>
+        (facts[line.eventId]?.level ?? Level.safe).index >= Level.warn.index,
+  );
 
   /// The words or the seconds of [line] that EDRAK marked. A later decision can mark an earlier message.
   List<Mark> marksOf(ChatLine line) => [

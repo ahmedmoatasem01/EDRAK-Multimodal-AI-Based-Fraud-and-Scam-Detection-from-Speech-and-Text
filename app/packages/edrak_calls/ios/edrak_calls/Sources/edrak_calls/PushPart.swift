@@ -41,16 +41,33 @@ public final class PushPart: NSObject, FlutterPlugin {
     case "clear":
       UNUserNotificationCenter.current().removeAllDeliveredNotifications()
       result(nil)
+    case "show":
+      if let what = call.arguments as? [String: String], let chat = what["conversation_id"], let line = what["line"] {
+        show(line, about: chat)
+      }
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
   }
 
+  /// The app is not on the screen, but it runs, as during a call. Then no push comes.
+  private func show(_ line: String, about chat: String) {
+    let content = UNMutableNotificationContent()
+    content.title = line
+    content.sound = .default
+    content.userInfo = ["conversation_id": chat]
+    // The name that the server gives the push about this chat, so there is one line for each chat.
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: chat, content: content, trigger: nil))
+  }
+
   /// Also called by the scene of the app, which gets the tap that started it.
   public func tapped(_ response: UNNotificationResponse) {
     let request = response.notification.request
-    guard request.identifier != lastTap, let chat = Self.chat(of: request) else { return }
-    lastTap = request.identifier
+    // All lines about one chat have the same name, so the time belongs to it.
+    let tap = "\(request.identifier) \(response.notification.date.timeIntervalSince1970)"
+    guard tap != lastTap, let chat = Self.chat(of: request) else { return }
+    lastTap = tap
     if asked {
       channel?.invokeMethod("tapped", arguments: chat)
     } else {
@@ -60,7 +77,8 @@ public final class PushPart: NSObject, FlutterPlugin {
 
   /// Nil when the notification is not one of ours.
   private static func chat(of request: UNNotificationRequest) -> String? {
-    guard request.trigger is UNPushNotificationTrigger else { return nil }
+    // Without a trigger: the app itself showed it.
+    guard request.trigger == nil || request.trigger is UNPushNotificationTrigger else { return nil }
     return request.content.userInfo["conversation_id"] as? String
   }
 

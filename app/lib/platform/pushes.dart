@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:edrak/config.dart';
+import 'package:edrak/platform/phone_lines.dart';
 import 'package:edrak/texts.dart';
 
 /// The pushes of this phone. A push holds one fixed line and ids (rule R5), so all that comes from here is the id of a
@@ -30,7 +31,31 @@ abstract interface class Pushes {
 
   /// The person looks at the app, so its lines leave the screen of the phone.
   Future<void> clear();
+
+  /// A message came to the app itself while nobody looks at it, as during a call. The server sends no push then, so the
+  /// app shows the same line. [warned]: the chat has a warning that nobody saw yet, and its line must stay.
+  Future<void> show(String conversationId, {required bool warned});
 }
+
+/// Many messages of one chat are one sound, as with the pushes of the server (`push.py`).
+class OneSound {
+  static const quiet = Duration(seconds: 10);
+
+  final _last = <String, DateTime>{};
+
+  bool mayShow(String conversationId, DateTime now) {
+    _last.removeWhere((_, at) => now.difference(at) >= quiet);
+    if (_last.containsKey(conversationId)) return false;
+    _last[conversationId] = now;
+    return true;
+  }
+
+  /// The person looked at the app.
+  void clear() => _last.clear();
+}
+
+String _lineOf({required bool warned}) =>
+    warned ? Texts.warningElsewhere : Texts.pushMessage;
 
 final pushesProvider = Provider<Pushes>(
   (_) => Config.fakeBackend
@@ -61,9 +86,19 @@ class NoPushes implements Pushes {
 
   @override
   Future<void> clear() async {}
+
+  @override
+  Future<void> show(String conversationId, {required bool warned}) async {}
 }
 
 class _GooglePushes implements Pushes {
+  _GooglePushes() {
+    FirebaseMessaging.onMessageOpenedApp.map(_chat).listen((id) {
+      if (id != null) _taps.add(id);
+    });
+    PhoneLines.taps.listen(_taps.add);
+  }
+
   /// The server names it in every push (`push_fcm.py`).
   static const _channel = AndroidNotificationChannel(
     'messages',
@@ -71,7 +106,11 @@ class _GooglePushes implements Pushes {
     importance: Importance.high,
   );
 
-  static final _notifications = FlutterLocalNotificationsPlugin();
+  static final _notifications = PhoneLines.package;
+
+  // It lives as long as the app.
+  final _taps = StreamController<String>.broadcast();
+  final _oneSound = OneSound();
 
   /// Null in a build without the file of the team's Firebase project. Then there are no pushes.
   late final Future<FirebaseMessaging?> _firebase = _open();
@@ -94,14 +133,21 @@ class _GooglePushes implements Pushes {
   @override
   Future<String?> first() async {
     final firebase = await _firebase;
-    return _chat(await firebase?.getInitialMessage());
+    final chat = _chat(await firebase?.getInitialMessage());
+    if (chat != null) return chat;
+    // A line of the app itself can stay longer than the app.
+    try {
+      final start = await _notifications.getNotificationAppLaunchDetails();
+      return start?.didNotificationLaunchApp ?? false
+          ? start?.notificationResponse?.payload
+          : null;
+    } on Exception {
+      return null;
+    }
   }
 
   @override
-  Stream<String> get later => FirebaseMessaging.onMessageOpenedApp
-      .map(_chat)
-      .where((id) => id != null)
-      .cast<String>();
+  Stream<String> get later => _taps.stream;
 
   @override
   Stream<String> get addresses async* {
@@ -137,6 +183,7 @@ class _GooglePushes implements Pushes {
 
   @override
   Future<void> clear() async {
+    _oneSound.clear();
     // Only the messages. A call can ring on a line of its own while the app opens.
     for (final line in await _notifications.getActiveNotifications()) {
       if (line
@@ -150,6 +197,32 @@ class _GooglePushes implements Pushes {
       }
     }
   }
+
+  @override
+  Future<void> show(String conversationId, {required bool warned}) async {
+    if (!_oneSound.mayShow(conversationId, DateTime.now())) return;
+    try {
+      await PhoneLines.open();
+      await _notifications.show(
+        // The number and the tag that Firebase gives the push about this chat, so there is one line for each chat.
+        id: 0,
+        title: _lineOf(warned: warned),
+        payload: conversationId,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channel.id,
+            _channel.name,
+            importance: _channel.importance,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.message,
+            tag: conversationId,
+          ),
+        ),
+      );
+    } on Exception {
+      // The message waits in its chat.
+    }
+  }
 }
 
 class _ApplePushes implements Pushes {
@@ -160,6 +233,7 @@ class _ApplePushes implements Pushes {
   // They live as long as the app.
   final _addresses = StreamController<String>.broadcast();
   final _taps = StreamController<String>.broadcast();
+  final _oneSound = OneSound();
 
   @override
   Future<String?> first() => ApplePush.first();
@@ -183,5 +257,18 @@ class _ApplePushes implements Pushes {
   }
 
   @override
-  Future<void> clear() => ApplePush.clear();
+  Future<void> clear() {
+    _oneSound.clear();
+    return ApplePush.clear();
+  }
+
+  @override
+  Future<void> show(String conversationId, {required bool warned}) async {
+    if (!_oneSound.mayShow(conversationId, DateTime.now())) return;
+    try {
+      await ApplePush.show(conversationId, _lineOf(warned: warned));
+    } on Exception {
+      // The message waits in its chat.
+    }
+  }
 }
