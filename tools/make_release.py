@@ -37,7 +37,7 @@ def main(arguments: list[str] | None = None) -> int:
     asked.add_argument("releases", type=Path, nargs="?", default=ROOT / "releases")
     given = asked.parse_args(arguments)
     try:
-        about = json.loads((given.draft / "release.json").read_text("utf-8"))
+        about = json.loads((given.draft / "release.json").read_text("utf-8-sig"))
         cutoffs_of(about.get("cutoffs", {}))
         rules.pack(about.get("rule_pack", rules.DEFAULT))
         given.releases.mkdir(parents=True, exist_ok=True)

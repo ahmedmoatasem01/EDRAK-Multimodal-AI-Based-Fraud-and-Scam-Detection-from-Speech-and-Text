@@ -33,7 +33,7 @@ _TACTICS = {
 
 class OnnxTextModel:
     def __init__(self, folder: Path, threads: int = 2) -> None:
-        about = json.loads((folder / "model.json").read_text("utf-8"))
+        about = json.loads((folder / "model.json").read_text("utf-8-sig"))
         self.name: str = about["name"]
         self.version: str = about["version"]
         self.tokenizer: str = about["tokenizer"]
