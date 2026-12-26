@@ -8,7 +8,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
-import 'package:edrak/features/join/form_page.dart';
+import 'package:edrak/features/shell/form_page.dart';
 import 'package:edrak/features/onboarding/phone_makers.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/router.dart';

@@ -12,7 +12,7 @@ import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/check_row.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
 import 'package:edrak/design/widgets/search_field.dart';
-import 'package:edrak/features/join/form_page.dart';
+import 'package:edrak/features/shell/form_page.dart';
 import 'package:edrak/features/join/privacy_text.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/router.dart';
