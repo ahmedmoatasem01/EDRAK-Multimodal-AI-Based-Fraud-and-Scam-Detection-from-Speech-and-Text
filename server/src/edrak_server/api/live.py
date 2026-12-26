@@ -1,0 +1,171 @@
+"""The live connection, `/v1/ws` (Appendix C).
+
+The first message of the phone holds its access token. The token never stands in the address, because addresses end up
+in the logs of the machines on the way. After that the phone sends a `ping` when it has nothing else to say, and the
+server closes a connection on which nothing came for a while.
+"""
+
+import asyncio
+import json
+import time
+from contextlib import suppress
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, StringConstraints, ValidationError
+
+from edrak_server.api.config import PROTOCOL
+from edrak_server.api.parts import AppVersion, Services, Token
+from edrak_server.errors import ApiError
+from edrak_server.guard import RateLimit
+from edrak_server.logging import log
+from edrak_server.services.live import SILENT, TOO_LARGE, WRONG, Connection, error_message, refusal
+from edrak_server.services.tokens import Who
+
+router = APIRouter()
+
+# So long the last message may take on a bad network.
+_LAST_WORDS_S = 10
+
+
+class Hello(BaseModel):
+    type: Literal["hello"]
+    token: Token
+    device_id: Annotated[str, StringConstraints(max_length=36)]
+    app_version: AppVersion
+    protocol: int
+
+
+class _Gone(Exception):
+    """The phone closed the connection, or the network did."""
+
+
+class _TooLarge(Exception):
+    pass
+
+
+class _NotJson(Exception):
+    pass
+
+
+@router.websocket("/ws")
+async def live(socket: WebSocket) -> None:
+    await socket.accept()
+    await _Talk(socket).run()
+
+
+class _Talk:
+    def __init__(self, socket: WebSocket) -> None:
+        self._socket = socket
+        self._tools: Services = socket.app.state.services
+        settings = self._tools.settings
+        self._limit = RateLimit(settings.live_messages_per_minute, settings.live_messages_at_once)
+
+    async def run(self) -> None:
+        try:
+            who = await self._hello()
+        except _Gone:
+            return
+        except ApiError as error:
+            log("live_refused", code=error.code)
+            code, last = refusal(error)
+            with suppress(WebSocketDisconnect):
+                await self._socket.send_json(last)
+                await self._socket.close(code)
+            return
+        await self._go_on(Connection(who))
+
+    async def _hello(self) -> Who:
+        """Who this is. Raises an [ApiError] when the phone may not come in."""
+        try:
+            async with asyncio.timeout(self._tools.settings.hello_timeout_s):
+                hello = Hello.model_validate(await self._next())
+        except (TimeoutError, _NotJson, _TooLarge, ValidationError) as error:
+            raise ApiError(400, "bad_request") from error
+        if hello.protocol != PROTOCOL:
+            raise ApiError(400, "update_needed")
+        who = await self._tools.tokens.who(hello.token, self._tools.now())
+        if str(who.device_id) != hello.device_id.lower():
+            raise ApiError(401, "signed_out")
+        return who
+
+    async def _go_on(self, connection: Connection) -> None:
+        started = time.monotonic()
+        who, here = connection.who, self._tools.live
+        ready = {"type": "ready", "account_id": str(who.account_id), "server_time": self._tools.now().timestamp()}
+        connection.send(ready)
+        log("live_open", account_id=who.account_id)
+        jobs: list[asyncio.Task] = []
+        try:
+            await here.enter(connection)
+            jobs = [asyncio.create_task(self._read(connection)), asyncio.create_task(self._write(connection))]
+            done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
+            for one in done:
+                one.result()
+        finally:
+            here.leave(connection)
+            for one in jobs:
+                one.cancel()
+            # Before the wait: when the server itself stops, nothing after it runs.
+            log(
+                "live_closed",
+                account_id=who.account_id,
+                status=connection.code or 0,
+                ms=round((time.monotonic() - started) * 1000),
+            )
+            if jobs:
+                # Not `gather`: when it is cancelled too, it forgets by whom. Then that looks like an error.
+                ended, _ = await asyncio.wait(jobs)
+                for one in ended:
+                    if not one.cancelled():
+                        one.exception()
+
+    async def _write(self, connection: Connection) -> None:
+        # The network can end it at any moment. The phone comes again.
+        with suppress(WebSocketDisconnect):
+            code = await connection.write(self._socket.send_text)
+            await self._socket.close(code)
+
+    async def _read(self, connection: Connection) -> None:
+        """Until the phone is gone. When the server ends it, this waits until the last words went out."""
+        settings = self._tools.settings
+        while connection.code is None:
+            try:
+                async with asyncio.timeout(settings.silence_timeout_s):
+                    message = await self._next()
+            except _Gone:
+                return
+            except TimeoutError:
+                connection.end(SILENT)
+            except _TooLarge:
+                connection.end(TOO_LARGE)
+            except _NotJson:
+                connection.end(WRONG, error_message("bad_request"))
+            else:
+                # Too many: they wait here, and with them the phone. Nothing is thrown away.
+                await asyncio.sleep(self._limit.wait_for(""))
+                await self._take(connection, message)
+        await asyncio.sleep(_LAST_WORDS_S)
+
+    async def _next(self) -> Any:
+        event = await self._socket.receive()
+        if event["type"] == "websocket.disconnect":
+            raise _Gone
+        content = event.get("text") or event.get("bytes") or b""
+        size = len(content.encode()) if isinstance(content, str) else len(content)
+        if size > self._tools.settings.max_body_bytes:
+            raise _TooLarge
+        try:
+            return json.loads(content)
+        except (ValueError, RecursionError) as error:
+            raise _NotJson from error
+
+    async def _take(self, connection: Connection, message: Any) -> None:
+        match message:
+            case {"type": "ping"}:
+                # A suspension by the team comes from another program, so the server asks the database here.
+                await self._tools.live.check(connection.who.account_id)
+                connection.send({"type": "pong"})
+            case _:
+                # The other types come with tasks 5.3 to 5.5 and 6.10.
+                connection.send(error_message("bad_request"))

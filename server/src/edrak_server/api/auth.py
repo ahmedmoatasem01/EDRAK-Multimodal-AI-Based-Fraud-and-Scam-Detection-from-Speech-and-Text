@@ -6,7 +6,7 @@ from pydantic import BaseModel, StringConstraints
 
 from edrak_server.api.parts import Code, DeviceIn, Email, Token, Tools, plain_email, sign_in_limit
 from edrak_server.errors import ApiError
-from edrak_server.services.accounts import Phone
+from edrak_server.services.accounts import Phone, SignedIn
 
 router = APIRouter(prefix="/auth", dependencies=[Depends(sign_in_limit)])
 
@@ -45,7 +45,7 @@ async def start(body: Start, tools: Tools, later: BackgroundTasks) -> None:
 @router.post("/email/verify")
 async def verify(body: Verify, tools: Tools) -> dict:
     phone = Phone(**body.device.model_dump())
-    return asdict(await tools.accounts.verify(body.email, body.code, body.invite, phone, tools.now()))
+    return await _signed_in(tools, await tools.accounts.verify(body.email, body.code, body.invite, phone, tools.now()))
 
 
 @router.post("/google")
@@ -56,7 +56,14 @@ async def google(body: FromGoogle, tools: Tools) -> dict:
     except ValueError as error:
         raise ApiError(403, "google_wrong") from error
     phone = Phone(**body.device.model_dump())
-    return asdict(await tools.accounts.from_google(email, person.subject, body.invite, phone, tools.now()))
+    given = await tools.accounts.from_google(email, person.subject, body.invite, phone, tools.now())
+    return await _signed_in(tools, given)
+
+
+async def _signed_in(tools: Tools, given: SignedIn) -> dict:
+    # The phone before this one hears it at once.
+    await tools.live.check(given.account_id)
+    return asdict(given)
 
 
 @router.post("/refresh")

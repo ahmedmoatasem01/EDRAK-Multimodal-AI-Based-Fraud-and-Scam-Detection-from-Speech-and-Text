@@ -17,6 +17,7 @@ from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
 from edrak_server.services.google import Google
+from edrak_server.services.live import Live
 from edrak_server.services.names import plain_name
 from edrak_server.services.people import People
 from edrak_server.services.profiles import Profiles
@@ -33,6 +34,7 @@ class Services:
         self.accounts = Accounts(self.sessions, settings)
         self.tokens = Tokens(self.sessions, settings)
         self.google = Google(settings)
+        self.live = Live(self.tokens.still_in)
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
@@ -89,9 +91,10 @@ Email = Annotated[str, AfterValidator(plain_email)]
 Name = Annotated[str, AfterValidator(plain_name)]
 Code = Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 Token = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
+AppVersion = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z.+-]{1,40}$")]
 
 
 class DeviceIn(BaseModel):
     device_id: uuid.UUID
     platform: Literal["android", "ios"]
-    app_version: Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z.+-]{1,40}$")]
+    app_version: AppVersion

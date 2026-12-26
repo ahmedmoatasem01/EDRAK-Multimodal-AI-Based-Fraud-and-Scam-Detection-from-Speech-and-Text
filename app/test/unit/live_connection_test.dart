@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import 'package:edrak/data/models/server_message.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/data/repositories/live_connection.dart';
+import 'package:edrak/data/repositories/server_backend.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../memory_server.dart';
+import '../still_store.dart';
+
+/// Task 5.1, with a clock that the test moves. The same against the running server: `integration_test/break_test.dart`.
+void main() {
+  late MemoryServer server;
+  late MemoryPhone phone;
+  late ServerBackend backend;
+  late List<ServerMessage> messages;
+  late List<bool> online;
+
+  setUp(() {
+    server = MemoryServer();
+    phone = MemoryPhone();
+    messages = [];
+    online = [];
+    backend = ServerBackend(
+      url: 'https://edrak.example',
+      phone: phone,
+      version: () async => '0.1.0',
+      adapter: server,
+      socket: server.connect,
+    );
+    backend.messages.listen(messages.add);
+    backend.online.addListener(() => online.add(backend.online.value));
+  });
+
+  /// Lets everything happen that needs no time. The requests go through timers of no length.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(Duration.zero);
+    }
+  }
+
+  Future<void> done(WidgetTester tester, Future<void> work) async {
+    var over = false;
+    final end = work.whenComplete(() => over = true);
+    await settle(tester);
+    expect(over, isTrue);
+    await end;
+  }
+
+  Future<void> signIn() =>
+      backend.verifyEmail(email: 'nour@mail.example', code: '135790');
+
+  /// Somebody who signed in and is connected.
+  Future<MemorySocket> connected(WidgetTester tester) async {
+    addTearDown(() => unawaited(backend.close()));
+    backend.start();
+    await done(tester, signIn());
+    await settle(tester);
+    expect(online, [true]);
+    return server.sockets.single;
+  }
+
+  testWidgets('says hello with the token in the message only', (tester) async {
+    addTearDown(() => unawaited(backend.close()));
+    backend.start();
+    await tester.pump(const Duration(minutes: 1));
+    expect(server.sockets, isEmpty, reason: 'nobody has signed in');
+    expect(server.requests, isEmpty);
+
+    await done(tester, signIn());
+    await settle(tester);
+    final socket = server.sockets.single;
+    expect('${socket.address}', 'wss://edrak.example/v1/ws');
+    expect(socket.heard.single, {
+      'type': 'hello',
+      'token': 'access-1',
+      'device_id': phone.values['device_id'],
+      'app_version': '0.1.0',
+      'protocol': 1,
+    });
+    expect(online, [true]);
+    expect(messages.single, isA<Ready>());
+  });
+
+  testWidgets('asks every 25 seconds whether the server is there', (
+    tester,
+  ) async {
+    final socket = await connected(tester);
+    await tester.pump(LiveConnection.pingEvery * 3);
+    expect(socket.types, ['hello', 'ping', 'ping', 'ping']);
+    expect(online, [true]);
+    expect(messages.length, 1, reason: 'a pong is nobody else’s business');
+  });
+
+  testWidgets('a network that is gone without a word', (tester) async {
+    final socket = await connected(tester);
+    server.silent = true;
+    await tester.pump(LiveConnection.pingEvery);
+    expect(online, [true]);
+    await tester.pump(LiveConnection.patience);
+    expect(online, [true, false]);
+    expect(socket.closedByPhone, isTrue);
+    server.silent = false;
+    await tester.pump(const Duration(seconds: 1));
+    expect(online, [true, false, true]);
+    expect(server.sockets.length, 2);
+  });
+
+  testWidgets('waits a little longer after each failure', (tester) async {
+    final socket = await connected(tester);
+    server.gone = true;
+    socket.end();
+    await settle(tester);
+    expect(online, [true, false]);
+    for (final wait in [...ServerBackend.retryWaits, 30, 30]) {
+      final before = server.sockets.length;
+      await tester.pump(Duration(milliseconds: wait * 1000 - 10));
+      expect(server.sockets.length, before, reason: 'too early at $wait');
+      await tester.pump(const Duration(milliseconds: 10));
+      await settle(tester);
+      expect(server.sockets.length, before + 1, reason: 'too late at $wait');
+    }
+    server.gone = false;
+    await tester.pump(const Duration(seconds: 30));
+    expect(online, [true, false, true]);
+
+    // The next break starts with the short wait again.
+    server.sockets.last.end();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(online, [true, false, true, false, true]);
+  });
+
+  testWidgets('does not wait when the app comes back, or a request works', (
+    tester,
+  ) async {
+    final socket = await connected(tester);
+    server.gone = true;
+    socket.end();
+    // Now it waits 16 seconds.
+    await tester.pump(const Duration(seconds: 16));
+    server.gone = false;
+    backend.wake();
+    await settle(tester);
+    expect(backend.online.value, isTrue);
+
+    server.gone = true;
+    server.sockets.last.end();
+    await tester.pump(const Duration(seconds: 16));
+    server.gone = false;
+    await done(tester, backend.contacts());
+    await settle(tester);
+    expect(backend.online.value, isTrue);
+  });
+
+  testWidgets('asks at once when a request fails or the app comes back', (
+    tester,
+  ) async {
+    final socket = await connected(tester);
+    server.gone = true;
+    await done(
+      tester,
+      expectLater(backend.contacts(), throwsA(isA<OfflineException>())),
+    );
+    expect(socket.types, ['hello', 'ping']);
+    await tester.pump(LiveConnection.patience);
+    expect(online, [true, false]);
+    server.gone = false;
+    await tester.pump(const Duration(seconds: 1));
+    backend.wake();
+    expect(server.sockets.last.types, ['hello', 'ping']);
+  });
+
+  testWidgets('a token that is too old is renewed at once', (tester) async {
+    final socket = await connected(tester);
+    server.access = 'something newer';
+    socket.end();
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(online, [true, false, true]);
+    expect(server.sockets.map((one) => one.heard.first['token']), [
+      'access-1',
+      'access-1',
+      'access-2',
+    ]);
+    expect(phone.values['refresh_token'], 'refresh-2');
+  });
+
+  testWidgets('a server that refuses every token is not asked without end', (
+    tester,
+  ) async {
+    await connected(tester);
+    // The renewal works, but the live connection does not take the new one.
+    server.sockets.last.end();
+    server.refuses = true;
+    await tester.pump(const Duration(minutes: 5));
+    expect(server.sockets.length, lessThan(30));
+    server.refuses = false;
+    await tester.pump(const Duration(seconds: 30));
+    await settle(tester);
+    expect(backend.online.value, isTrue);
+  });
+
+  for (final why in SignedOutWhy.values) {
+    testWidgets('signed out while connected: ${why.name}', (tester) async {
+      final socket = await connected(tester);
+      final word = why == SignedOutWhy.otherPhone ? 'other_phone' : why.name;
+      server.closed = word;
+      socket
+        ..say({'type': 'signed_out', 'why': word})
+        ..end();
+      await settle(tester);
+      expect(messages.whereType<SignedOut>().single.why, why);
+      expect(await ServerBackend.signedIn(phone), isFalse);
+      expect(online, [true, false]);
+      await tester.pump(const Duration(minutes: 2));
+      expect(server.sockets.length, 1);
+    });
+  }
+
+  testWidgets('signed out while the phone was away', (tester) async {
+    final socket = await connected(tester);
+    server.closed = 'other_phone';
+    socket.end();
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(messages.whereType<SignedOut>().single.why, SignedOutWhy.otherPhone);
+    expect(await ServerBackend.signedIn(phone), isFalse);
+  });
+
+  testWidgets(
+    'signing out ends the connection, the next person gets a new one',
+    (tester) async {
+      final socket = await connected(tester);
+      await done(tester, backend.signOut());
+      expect(socket.closedByPhone, isTrue);
+      expect(online, [true, false]);
+      socket.say({
+        'type': 'typing',
+        'conversation_id': 'c9dd6507-6b53-5ae5-ac19-c20d66804e6a',
+        'on': true,
+      });
+      await tester.pump(const Duration(minutes: 1));
+      expect(messages.length, 1, reason: 'nothing of the account before');
+      expect(server.sockets.length, 1);
+      await done(tester, signIn());
+      await settle(tester);
+      expect(online, [true, false, true]);
+    },
+  );
+
+  testWidgets('somebody signs in while an older sign-in still connects', (
+    tester,
+  ) async {
+    addTearDown(() => unawaited(backend.close()));
+    // The server does not know it any more, and says so late.
+    phone.values['refresh_token'] = 'refresh-0';
+    server.waits['/v1/auth/refresh'] = Completer<void>();
+    backend.start();
+    await settle(tester);
+    expect(server.paths, ['/v1/auth/refresh']);
+    await done(tester, signIn());
+    server.waits.remove('/v1/auth/refresh')!.complete();
+    await settle(tester);
+    await settle(tester);
+    expect(online, [true]);
+    expect(server.sockets.single.heard.first['token'], 'access-1');
+    expect(messages.whereType<SignedOut>(), isEmpty);
+    expect(phone.values['refresh_token'], 'refresh-1');
+  });
+
+  testWidgets('what this app cannot read changes nothing', (tester) async {
+    final socket = await connected(tester);
+    for (final text in [
+      '{',
+      '[]',
+      'null',
+      '{"type": "something.new"}',
+      '{"type": "typing"}',
+      [1, 2, 3],
+    ]) {
+      socket.sayText(text);
+    }
+    await settle(tester);
+    expect(messages.length, 1);
+    expect(online, [true]);
+  });
+
+  testWidgets('after closing nothing goes on', (tester) async {
+    final socket = await connected(tester);
+    await done(tester, backend.close());
+    await tester.pump(const Duration(minutes: 2));
+    expect(socket.closedByPhone, isTrue);
+    expect(server.sockets.length, 1);
+  });
+}

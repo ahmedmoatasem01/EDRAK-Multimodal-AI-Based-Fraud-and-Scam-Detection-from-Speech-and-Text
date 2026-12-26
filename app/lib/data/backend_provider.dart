@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -33,7 +34,10 @@ final backendProvider = Provider<Backend>((ref) {
       phone: ref.watch(onPhoneProvider),
       version: () async => (await PackageInfo.fromPlatform()).version,
     );
-    ref.onDispose(() => unawaited(backend.close()));
+    final life = AppLifecycleListener(onResume: backend.wake);
+    ref
+      ..onDispose(life.dispose)
+      ..onDispose(() => unawaited(backend.close()));
     return backend;
   }
   final backend = FakeBackend(

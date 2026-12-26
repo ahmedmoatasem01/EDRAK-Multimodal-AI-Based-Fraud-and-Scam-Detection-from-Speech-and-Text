@@ -36,6 +36,13 @@ class Settings:
     # Searches for a person by email. More would let somebody go through a list of addresses.
     searches_per_hour: int = 30
 
+    # The live connection. The phone says hello at once and sends a ping every 25 seconds. The number of messages is
+    # high, because a phone that was offline sends everything it kept.
+    hello_timeout_s: int = 5
+    silence_timeout_s: int = 60
+    live_messages_per_minute: int = 600
+    live_messages_at_once: int = 200
+
     # A setting that holds a secret gets `repr=False`, so that no log and no error can show it.
     database_url: str = field(default="postgresql+asyncpg://edrak:edrak_dev@127.0.0.1:5433/edrak", repr=False)
 

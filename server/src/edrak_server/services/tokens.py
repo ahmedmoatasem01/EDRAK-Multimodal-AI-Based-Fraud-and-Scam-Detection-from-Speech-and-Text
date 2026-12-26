@@ -130,6 +130,13 @@ class Tokens:
             raise ApiError(401, "signed_out") from error
         if use != "access" or ends <= now.timestamp():
             raise ApiError(401, "signed_out")
+        return await self._open_session(session_id)
+
+    async def still_in(self, who: Who) -> None:
+        """For a live connection, which outlives its access token. Raises the reason when the sign-in has ended."""
+        await self._open_session(who.session_id)
+
+    async def _open_session(self, session_id: uuid.UUID) -> Who:
         async with self._sessions() as db:
             found = (
                 await db.execute(

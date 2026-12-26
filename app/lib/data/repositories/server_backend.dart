@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/models/decision.dart';
@@ -12,17 +13,20 @@ import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/data/repositories/live_connection.dart';
 
-/// The real server (Appendix C). Signing in, the profile and people work since task 4.9. The live connection and the
-/// messages come with phase 5, calls with phase 7.
+/// The real server (Appendix C). Signing in, the profile and people work since task 4.9, the live connection since 5.1.
+/// Messages come with tasks 5.3 to 5.6, calls with phase 7.
 class ServerBackend implements Backend {
-  /// [adapter] is for tests.
+  /// [adapter] and [socket] are for tests.
   ServerBackend({
     required String url,
     required this._phone,
     required this._version,
     HttpClientAdapter? adapter,
-  }) : _http = Dio(
+    this._socket = WebSocketChannel.connect,
+  }) : _live = _liveAddress(url),
+       _http = Dio(
          BaseOptions(
            baseUrl: '$url/v1',
            connectTimeout: const Duration(seconds: 10),
@@ -36,15 +40,25 @@ class ServerBackend implements Backend {
     if (adapter != null) _http.httpClientAdapter = adapter;
   }
 
-  /// How long to wait before each new try without a connection.
+  /// How many seconds to wait before each new try without a connection.
   static const retryWaits = [1, 2, 4, 8, 16, 30];
 
   static const _refreshKey = 'refresh_token';
   static const _deviceKey = 'device_id';
 
+  /// The version of the live connection that this app speaks.
+  static const _protocol = 1;
+
+  static Uri _liveAddress(String url) {
+    final server = Uri.parse('$url/v1/ws');
+    return server.replace(scheme: server.isScheme('https') ? 'wss' : 'ws');
+  }
+
   final OnPhone _phone;
   final Future<String> Function() _version;
   final Dio _http;
+  final Uri _live;
+  final WebSocketChannel Function(Uri address) _socket;
   final _online = ValueNotifier(false);
   final _messages = StreamController<ServerMessage>.broadcast();
 
@@ -54,8 +68,16 @@ class ServerBackend implements Backend {
 
   /// Grows with every sign-in and sign-out. An answer that belongs to an older one is thrown away.
   int _turn = 0;
+
+  /// Signed out. The token may still lie on the phone for a moment, but nobody uses it any more.
+  bool _out = false;
   bool _started = false;
   bool _closed = false;
+
+  /// From the hello on. Only one that is ready takes messages.
+  LiveConnection? _connection;
+  bool _connecting = false;
+  bool _wanted = false;
   Timer? _retry;
   int _tries = 0;
 
@@ -78,45 +100,120 @@ class ServerBackend implements Backend {
     unawaited(_connect());
   }
 
-  /// Until the live connection exists (task 5.1), "online" means that the server answers this account.
-  Future<void> _connect() async {
-    _retry?.cancel();
-    if (!_started || _closed || _online.value) return;
-    if (await _phone.read(_refreshKey) == null) return;
-    try {
-      await _ask('GET', '/me');
-    } on OfflineException {
-      // The next try is planned already.
-    } on BackendException {
-      // Signed out: the message is on its way. Anything else comes again with the next request.
+  /// The app is in front again, or the network may be back: does not wait for the next try.
+  void wake() {
+    _tries = 0;
+    if (_connection case final here?) {
+      here.ping();
+    } else {
+      unawaited(_connect());
     }
   }
 
-  void _reached({required bool yes}) {
-    if (_closed || !_started) return;
-    if (yes) {
-      _retry?.cancel();
-      _tries = 0;
-      _online.value = true;
-      return;
+  Future<void> _connect() async {
+    _wanted = true;
+    if (_connecting) return;
+    _connecting = true;
+    // Somebody can sign in while it connects. Then it looks again.
+    while (_wanted) {
+      _wanted = false;
+      await _open(_turn);
     }
-    _online.value = false;
-    if (_retry?.isActive ?? false) return;
+    _connecting = false;
+  }
+
+  Future<void> _open(int turn) async {
+    _retry?.cancel();
+    if (!_started || _closed || _out || _connection != null) return;
+    if (await _phone.read(_refreshKey) == null) return;
+    final known = _access;
+    final Hello hello;
+    try {
+      final token = known ?? await _renew();
+      final device = await _device();
+      hello = Hello(
+        token: token,
+        deviceId: device.deviceId,
+        appVersion: device.appVersion,
+        protocol: _protocol,
+      );
+    } on OfflineException {
+      return _planNext(turn);
+    } on BackendException {
+      // Signed out: then the turn is another one. Anything else is trouble of the server.
+      return _planNext(turn);
+    }
+    if (turn != _turn || _closed) return;
+    var refused = false;
+    _connection = LiveConnection(
+      _socket(_live),
+      hello: hello,
+      onMessage: (message) {
+        switch (message) {
+          case Ready():
+            _tries = 0;
+            _online.value = true;
+          case SignedOut():
+            unawaited(_signedOut(turn, message));
+            return;
+          case ServerError(:final error) when error.code == 'signed_out':
+            // The access token is too old. The next hello gets a new one.
+            refused = true;
+            if (identical(_access, hello.token)) _access = null;
+          default:
+            break;
+        }
+        if (!_closed) _messages.add(message);
+      },
+      onEnd: () {
+        _connection = null;
+        _online.value = false;
+        // Once at once: a token that was made just now and is refused too is no reason to hurry.
+        if (refused && known != null) {
+          unawaited(_connect());
+        } else {
+          _planNext(turn);
+        }
+      },
+    );
+  }
+
+  /// Waits a little longer after each failure.
+  void _planNext(int turn) {
+    if (turn != _turn || _closed) return;
     final wait = retryWaits[_tries.clamp(0, retryWaits.length - 1)];
     _tries++;
+    _retry?.cancel();
     _retry = Timer(Duration(seconds: wait), () => unawaited(_connect()));
+  }
+
+  void _drop() {
+    _connection?.close();
+    _connection = null;
+    _retry?.cancel();
+    _tries = 0;
+    if (!_closed) _online.value = false;
+  }
+
+  /// The end of a request says something about the connection too.
+  void _reached({required bool yes}) {
+    if (!yes) {
+      _connection?.ping();
+    } else if (_connection == null) {
+      unawaited(_connect());
+    }
   }
 
   @override
   Future<void> close() async {
     _closed = true;
     _turn++;
-    _retry?.cancel();
+    _drop();
     _http.close(force: true);
     await _messages.close();
   }
 
-  /// Nothing goes out before task 5.1, so the store keeps every message and says "Not sent".
+  /// The messages of a chat go out from tasks 5.3 to 5.5 on. Until then the store keeps them and says "Not sent".
   @override
   bool send(PhoneMessage message) => false;
 
@@ -200,21 +297,15 @@ class ServerBackend implements Backend {
   Future<String> _renewNow() async {
     final turn = _turn;
     final refresh = await _phone.read(_refreshKey);
-    if (refresh == null) throw const BackendException('signed_out');
+    if (refresh == null || _out) throw const BackendException('signed_out');
     final Tokens tokens;
     try {
       tokens = Tokens.fromJson(
         _map(await _send('POST', _refreshPath, body: {'refresh': refresh})),
       );
     } on _SignedOutByServer catch (answer) {
-      if (turn == _turn) {
-        await _forget();
-        if (!_closed) _messages.add(SignedOut(why: _why(answer.why)));
-      }
+      await _signedOut(turn, SignedOut(why: _why(answer.why)));
       throw const BackendException('signed_out');
-    } on OfflineException {
-      _reached(yes: false);
-      rethrow;
     }
     if (turn != _turn) throw const BackendException('signed_out');
     // First kept, then used: the old one works only for a minute more (rule R1).
@@ -229,11 +320,18 @@ class ServerBackend implements Backend {
     _ => SignedOutWhy.expired,
   };
 
+  /// The server ended this sign-in. It can say so twice, on the connection and in an answer.
+  Future<void> _signedOut(int turn, SignedOut message) async {
+    if (turn != _turn) return;
+    await _forget();
+    if (!_closed) _messages.add(message);
+  }
+
   Future<void> _forget() async {
     _turn++;
+    _out = true;
     _access = null;
-    _retry?.cancel();
-    _online.value = false;
+    _drop();
     await _phone.write(_refreshKey, null);
   }
 
@@ -272,8 +370,10 @@ class ServerBackend implements Backend {
       _map(await _send('POST', path, body: body)),
     );
     _turn++;
+    _drop();
     _access = answer.access;
     await _phone.write(_refreshKey, answer.refresh);
+    _out = false;
     unawaited(_connect());
     return answer.isNew;
   }

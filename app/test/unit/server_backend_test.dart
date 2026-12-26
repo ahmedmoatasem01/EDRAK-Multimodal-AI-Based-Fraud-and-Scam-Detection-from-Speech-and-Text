@@ -1,9 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -12,105 +8,11 @@ import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../memory_server.dart';
 import '../still_store.dart';
 
-typedef _Request = ({String method, String path, Object? body, String? token});
-
-/// A server in memory. It knows which tokens are good now.
-class _Server implements HttpClientAdapter {
-  final requests = <_Request>[];
-  String access = 'access-1';
-  String refresh = 'refresh-1';
-  int number = 1;
-
-  /// Why every refresh token is refused.
-  String? closed;
-  bool gone = false;
-
-  /// The next answers for a path, before the usual one.
-  final special = <String, (int, String)>{};
-
-  /// Paths that answer only when the test says so.
-  final waits = <String, Completer<void>>{};
-
-  List<String> get paths => [for (final one in requests) one.path];
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? stream,
-    Future<void>? cancelled,
-  ) async {
-    final token = options.headers['Authorization'] as String?;
-    final request = (
-      method: options.method,
-      path: options.uri.path,
-      body: options.data == null ? null : jsonDecode(options.data as String),
-      token: token?.replaceFirst('Bearer ', ''),
-    );
-    requests.add(request);
-    await waits[request.path]?.future;
-    if (gone) throw const SocketException('no route');
-    final (status, text) = special.remove(request.path) ?? _answer(request);
-    return ResponseBody.fromString(text, status);
-  }
-
-  static (int, String) _error(int status, String code, [int wait = 0]) => (
-    status,
-    jsonEncode({
-      'error': {'code': code, 'retry_after_s': wait},
-    }),
-  );
-
-  (int, String) _answer(_Request request) {
-    switch (request.path) {
-      case '/v1/auth/email/start' || '/v1/auth/logout':
-        return (204, '');
-      case '/v1/auth/email/verify':
-        return (
-          200,
-          jsonEncode({
-            'access': access,
-            'refresh': refresh,
-            'account_id': 'c9dd6507-6b53-5ae5-ac19-c20d66804e6a',
-            'is_new': true,
-          }),
-        );
-      case '/v1/auth/refresh':
-        if (closed case final why?) return _error(401, why);
-        if ((request.body! as Map)['refresh'] != refresh) {
-          return _error(401, 'expired');
-        }
-        number++;
-        access = 'access-$number';
-        refresh = 'refresh-$number';
-        return (200, jsonEncode({'access': access, 'refresh': refresh}));
-    }
-    if (request.token != access || closed != null) {
-      return _error(401, closed ?? 'signed_out');
-    }
-    return switch (request.path) {
-      '/v1/contacts' || '/v1/conversations' => (200, '[]'),
-      '/v1/me' => (
-        200,
-        jsonEncode({
-          'account_id': 'c9dd6507-6b53-5ae5-ac19-c20d66804e6a',
-          'display_name': 'Nour',
-          'verified_business': false,
-          'status': 'active',
-          'consent_version': null,
-        }),
-      ),
-      _ => _error(404, 'not_found'),
-    };
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
 void main() {
-  late _Server server;
+  late MemoryServer server;
   late MemoryPhone phone;
   late ServerBackend backend;
   late List<ServerMessage> messages;
@@ -128,7 +30,7 @@ void main() {
   }
 
   setUp(() {
-    server = _Server();
+    server = MemoryServer();
     phone = MemoryPhone();
     messages = [];
     backend = open();
@@ -247,7 +149,7 @@ void main() {
   );
 
   test('the reason and the time to wait', () async {
-    server.special['/v1/auth/email/start'] = _Server._error(
+    server.special['/v1/auth/email/start'] = MemoryServer.error(
       429,
       'too_many_tries',
       480,
@@ -264,24 +166,6 @@ void main() {
             ),
       ),
     );
-  });
-
-  test('is online after the sign-in, and comes back by itself', () async {
-    final seen = <bool>[];
-    backend.online.addListener(() => seen.add(backend.online.value));
-    backend.start();
-    await Future<void>.delayed(Duration.zero);
-    // Nobody has signed in, so nothing goes out.
-    expect(server.requests, isEmpty);
-    await signIn();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(seen, [true]);
-    server.gone = true;
-    await expectLater(backend.contacts(), throwsA(isA<OfflineException>()));
-    expect(seen, [true, false]);
-    server.gone = false;
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    expect(seen, [true, false, true]);
   });
 
   test('an email never stands in an address', () async {

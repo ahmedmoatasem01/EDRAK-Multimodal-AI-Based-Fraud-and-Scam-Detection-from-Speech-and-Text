@@ -202,3 +202,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 4.9 | `/config` says "off" for chats, links, voice notes and calls | Rule R10: nothing checks yet. Phases 6 and 7 switch the parts on |
 | 2026-12-25 | 4.9 | On the phone only the refresh token is kept, in its encrypted store. The access token stays in the memory | A copy of the phone's data holds nothing that works |
 | 2026-12-25 | 4.9 | Somebody whose account is suspended or deleted sees that page also when they sign in | The pages and texts exist since 2.22. "Something went wrong" would be wrong here |
+| 2026-12-25 | 5.1 | The server asks the database at every ping whether the sign-in still holds | The commands of the team are another program. So a suspended phone hears it within 25 seconds without a channel between the two |
+| 2026-12-25 | 5.1 | More than 600 messages a minute wait instead of being refused | A phone that was offline sends everything it kept. Nothing may get lost |
+| 2026-12-25 | 5.1 | On the public server (5.8) uvicorn gets `--ws-max-size 65536` | The server closes a connection after a message of more than 64 KB, but uvicorn alone would first take in 16 MB |
+| 2026-12-25 | 5.1 | "Online" now means that the live connection is ready, not that a request worked | Messages and warnings come only over it |
