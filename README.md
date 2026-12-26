@@ -134,6 +134,17 @@ flutter build apk --debug --target-platform android-x64 -t integration_test/ring
 uv run python tools/ring_test.py emulator-5554 FIRST SECOND closed_and_locked nobody_answers
 ```
 
+`at_the_ear`, `normal_call` and `other_network` belong to task 7.7. No emulator has an earpiece or a headset, so this list stays for two real
+phones, on each of them, during one call:
+
+1. The sound comes out at the ear. "Speaker" changes to the loudspeaker and back.
+2. The screen goes dark at the ear and bright away from it, and stays bright with the loudspeaker.
+3. A Bluetooth headset that is switched on during the call takes the sound, and gives it back when it is switched off. "Speaker" wins over it.
+4. "Mute": the other person hears nothing. On an iPhone the same with the button on Apple's call page.
+5. A normal phone call comes in. Declined, the call goes on. Answered, the call of EDRAK ends on both phones.
+6. Switch the Wi-Fi off, and on again. The page may show "Reconnecting", and the voices come back.
+7. Lock the phone, wait a minute, unlock it. The voices never stop.
+
 ### Voice notes with typed words
 
 There is no speech model yet, so a voice note shows "Not checked". This program takes the place of the listener: it asks for the words of each

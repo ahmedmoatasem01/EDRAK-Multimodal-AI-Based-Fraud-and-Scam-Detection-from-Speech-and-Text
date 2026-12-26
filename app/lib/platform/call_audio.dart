@@ -161,7 +161,7 @@ class LiveKitCall implements CallAudio {
     try {
       if (_turn case final turn?) await _waitForTurn(turn);
       // First the ear, so that nothing private comes out of the loudspeaker for a moment.
-      await AudioManager.instance.setSpeakerOutputPreferred(speaker);
+      await _speaker(on: speaker);
       await room.connect(access.livekitUrl, access.livekitToken);
       if (!muted) await room.localParticipant!.setMicrophoneEnabled(true);
       _room = room;
@@ -178,9 +178,7 @@ class LiveKitCall implements CallAudio {
 
   @override
   Future<void> speaker({required bool on}) => _next(() async {
-    if (_room != null) {
-      await AudioManager.instance.setSpeakerOutputPreferred(on);
-    }
+    if (_room != null) await _speaker(on: on);
   });
 
   @override
@@ -191,6 +189,10 @@ class LiveKitCall implements CallAudio {
     _room = null;
     if (room != null) await _leave(room);
   }
+
+  /// Pressed, it wins over a headset. Otherwise a headset comes first, and then the one at the ear.
+  static Future<void> _speaker({required bool on}) =>
+      AudioManager.instance.setSpeakerOutputPreferred(on, force: on);
 
   static Future<void> _leave(Room room) async {
     try {

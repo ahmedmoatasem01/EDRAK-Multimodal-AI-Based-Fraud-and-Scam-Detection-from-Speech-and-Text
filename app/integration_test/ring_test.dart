@@ -75,6 +75,13 @@ void main() {
         said = now;
         // ignore: avoid_print
         print(now);
+        final speaker = find.bySemanticsLabel(Texts.speaker);
+        if (call?.state == CallState.connected && page) {
+          final at =
+              tester.getCenter(speaker.first) * tester.view.devicePixelRatio;
+          // ignore: avoid_print
+          print('RING speaker at ${at.dx.round()} ${at.dy.round()}');
+        }
       }
       if (call != null && call.incoming && call.noticeOpen && page) {
         final yes = find.text(Texts.continueOn);
