@@ -33,6 +33,8 @@ class Settings:
     requests_at_once: int = 100
     sign_ins_per_minute: int = 20
     sign_ins_at_once: int = 60
+    # Searches for a person by email. More would let somebody go through a list of addresses.
+    searches_per_hour: int = 30
 
     # A setting that holds a secret gets `repr=False`, so that no log and no error can show it.
     database_url: str = field(default="postgresql+asyncpg://edrak:edrak_dev@127.0.0.1:5433/edrak", repr=False)

@@ -173,6 +173,14 @@ class Server:
         assert answer.status_code == 200, answer.text
         return answer.json()
 
+    def person(self, name: str) -> dict:
+        """Somebody who has joined completely. The address is made from the name."""
+        me = self.join(f"{name.lower()}@mail.example")
+        yes = {"version": "2026-12", "age_ok": True, "accepted": True}
+        assert self.ask(me, "POST", "/v1/me/consent", yes).status_code == 200
+        assert self.ask(me, "PATCH", "/v1/me", {"display_name": name}).status_code == 200
+        return me
+
     def sign_in(self, email: str, device: uuid.UUID | None = None) -> dict:
         answer = self.verify(email, self.code(email), device=device)
         assert answer.status_code == 200, answer.text
