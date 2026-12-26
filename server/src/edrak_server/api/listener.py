@@ -94,12 +94,13 @@ async def listener(socket: WebSocket) -> None:
             recogniser=hello.recogniser,
             live=hello.live,
             notes=hello.notes,
+            host=socket.url.hostname or "",
         )
         await socket.send_json({"type": "ready", "server_time": tools.now().timestamp()})
         tools.listeners.enter(one)
         log("listener_open")
         try:
-            await socket.close(await _listen(socket, one))
+            await socket.close(await _listen(socket, tools, one))
         finally:
             tools.listeners.leave(one)
             log("listener_closed")
@@ -115,7 +116,7 @@ async def _hello(socket: WebSocket, tools: Services) -> _Hello | None:
     return hello if hmac.compare_digest(hello.service_token.encode(errors="replace"), right) else None
 
 
-async def _listen(socket: WebSocket, one: Listener) -> int:
+async def _listen(socket: WebSocket, tools: Services, one: Listener) -> int:
     """Until it is silent, says something wrong, or another one takes its place. Gives back the reason."""
     replaced = asyncio.create_task(one.replaced.wait())
     try:
@@ -126,7 +127,7 @@ async def _listen(socket: WebSocket, one: Listener) -> int:
                 message.cancel()
                 return REPLACED if replaced.done() else SILENT
             try:
-                _take(one, _FROM_IT.validate_python(await message))
+                _take(tools, one, _FROM_IT.validate_python(await message))
             except (ValidationError, ValueError):
                 # Without the text of the error: it repeats the words.
                 log("listener_wrong")
@@ -135,9 +136,11 @@ async def _listen(socket: WebSocket, one: Listener) -> int:
         replaced.cancel()
 
 
-def _take(one: Listener, message: _Segment | _Done | _Heartbeat) -> None:
-    if isinstance(message, _Segment) and message.note_id is not None and message.part is not None:
-        # The parts of a note are only sent when they are final. The segments of calls come with phase 7.
+def _take(tools: Services, one: Listener, message: _Segment | _Done | _Heartbeat) -> None:
+    if isinstance(message, _Heartbeat):
+        tools.listeners.beat(one, message.calls)
+    elif isinstance(message, _Segment) and message.note_id is not None and message.part is not None:
+        # The parts of a note are only sent when they are final. The engine reads calls from task 7.9 on.
         if message.final:
             one.part(message.note_id, message.part, message.transcript())
     elif isinstance(message, _Done):

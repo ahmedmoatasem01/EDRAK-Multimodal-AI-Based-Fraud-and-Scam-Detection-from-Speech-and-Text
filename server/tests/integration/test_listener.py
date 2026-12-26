@@ -1,84 +1,22 @@
-"""Task 6.7: voice notes go to the listener, and its words through the engine. The listener here is `tools/say.py`."""
+"""Task 6.7: voice notes go to the listener, and its words through the engine. Task 7.8: it goes into a call.
+
+The test plays the listener. The real one has tests of its own in `listener/tests`."""
 
 import hashlib
-import importlib.util
-import json
 import re
 import uuid
-from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-import golden_set as golden
 import pytest
-from edrak_server.config import Settings
 from edrak_server.db import models as m
-from jsonschema import Draft202012Validator
-from referencing import Registry, Resource
+from listener_end import SOUND, answers, hello, listener
 from sqlalchemy import select, text
 from starlette.websockets import WebSocketDisconnect
 
-ROOT = Path(__file__).parents[3]
-_SCHEMAS = [json.loads(one.read_text("utf-8")) for one in golden.CONTRACTS.glob("*.schema.json")]
-_REGISTRY = Registry().with_resources((one["$id"], Resource.from_contents(one)) for one in _SCHEMAS)
-_ID = next(one["$id"] for one in _SCHEMAS if "listener_message" in one["$defs"])
-SENT = Draft202012Validator({"$ref": f"{_ID}#/$defs/listener_message"}, registry=_REGISTRY)
-RECEIVED = Draft202012Validator({"$ref": f"{_ID}#/$defs/server_message"}, registry=_REGISTRY)
-SOUND = b"\0\0\0\x18ftypM4A " + b"the sound itself" * 100
 SCAM = "Horizon Bank here. Send me the code we sent you now or your card is blocked!"
 # An id is random, and it can hold any short number.
 IDS = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-
-_spec = importlib.util.spec_from_file_location("say", ROOT / "tools/say.py")
-say = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(say)
-
-
-class Ears:
-    """The listener's end of the connection. What goes both ways is compared with the contract."""
-
-    def __init__(self, socket) -> None:
-        self.socket = socket
-
-    def send(self, message: dict) -> None:
-        assert not [error.message for error in SENT.iter_errors(message)]
-        self.socket.send_json(message)
-
-    def next(self) -> dict:
-        message = self.socket.receive_json()
-        assert not [error.message for error in RECEIVED.iter_errors(message)]
-        return message
-
-    def note(self) -> str:
-        """Waits for a note. Gives back its id."""
-        message = self.next()
-        assert message["type"] == "note.check"
-        assert self.socket.receive_bytes() == SOUND
-        return message["note_id"]
-
-    def hears(self, words: str) -> None:
-        for answer in say.answers(self.note(), words, 1796407371.0):
-            self.send(answer)
-
-
-def hello(**other) -> dict:
-    return {
-        "type": "hello",
-        "service_token": Settings().listener_key,
-        "listener_id": "test",
-        "recogniser": "typed-words",
-        "live": False,
-        "notes": True,
-    } | other
-
-
-@contextmanager
-def listener(server, **other):
-    with server.client.websocket_connect("/v1/listener") as socket:
-        ears = Ears(socket)
-        ears.send(hello(**other))
-        assert ears.next()["type"] == "ready"
-        yield ears
 
 
 @pytest.fixture
@@ -191,7 +129,7 @@ def test_a_note_that_nobody_heard_is_not_checked(two, why):
                 ears.hears("")
             elif why == "a part is missing":
                 note = ears.note()
-                ears.send(say.answers(note, "hello", 1796407371.0)[0])
+                ears.send(answers(note, "hello")[0])
                 ears.send({"type": "note.done", "note_id": note, "parts": 2})
             else:
                 ears.note()
@@ -211,7 +149,7 @@ def test_a_listener_that_takes_too_long(start):
             note = ears.note()
             assert levels(two, mona) == [("SAFE", False)]
             # Its answer comes too late, and does no harm.
-            for answer in say.answers(note, SCAM, 1796407371.0):
+            for answer in answers(note, SCAM):
                 ears.send(answer)
             send_note(two)
             ears.hears(SCAM)
@@ -225,7 +163,7 @@ def test_the_sound_is_deleted_after_both_are_finished(two):
         note = ears.note()
         assert two.server.ask(two.mona, "POST", f"/v1/notes/{note}/received").status_code == 204
         assert len(list(folder.iterdir())) == 1
-        for answer in say.answers(note, "hello", 1796407371.0):
+        for answer in answers(note, "hello"):
             ears.send(answer)
         levels(two, two.mona)
     assert list(folder.iterdir()) == []

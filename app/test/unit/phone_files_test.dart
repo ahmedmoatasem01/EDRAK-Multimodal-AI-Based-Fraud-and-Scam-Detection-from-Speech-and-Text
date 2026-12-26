@@ -284,7 +284,8 @@ void main() {
       ],
     );
     container.listen(storeProvider, (_, _) {});
-    for (var i = 0; i < 200 && backend.starts == 0; i++) {
+    // Ten seconds: a computer that runs all checks at once is slow.
+    for (var i = 0; i < 1000 && backend.starts == 0; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     expect(backend.starts, 1);

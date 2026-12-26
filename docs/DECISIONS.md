@@ -325,3 +325,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 7.6 | Until the team has recorded the two spoken notices, a voice of the iPhone reads the approved texts | It needs no file and no network, and says exactly what `docs/COPY.md` says |
 | 2026-12-26 | 7.7 | Answering a normal phone call ends the call of EDRAK, on both kinds of phone | Android gives the microphone to the phone call. The other person would hear nothing and not know why. Apple's call page offers the same: "End and accept" |
 | 2026-12-26 | 7.7 | The loudspeaker button wins over a headset. Without it a headset comes first, then the earpiece | Whoever presses it wants the loudspeaker |
+| 2026-12-26 | 7.8 | The listener gets one more package: `av` 19.1.0 (81 MB) | A voice note is AAC, and a speech model needs plain sound. This one unpacks it in memory. The usual program for it works with files |
+| 2026-12-26 | 7.8 | A call counts as checked only while the listener is in the room, hears both people and keeps up with them. More than 10 seconds of sound waiting is "not checked" | Rule R10. A warning that comes much too late is none |
+| 2026-12-26 | 7.8 | The listener leaves every call when the server is away, and the server asks it in again every 5 seconds while it does not hear a call | Nobody is heard without the server, and a lost message heals by itself |
+| 2026-12-26 | 7.8 | The listener refuses an address without TLS, except on its own computer | It sends what people said |
+| 2026-12-26 | 7.8 | `calls.unchecked_s` counts the seconds of a call in which nobody checked. The time while the server itself was restarted is missing in it | Nobody was there to count |
