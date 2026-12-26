@@ -132,6 +132,8 @@ abstract final class Texts {
 
   /// Read aloud only.
   static const loading = 'Loading';
+  static const you = 'You';
+  static const markedWords = 'EDRAK marked words in this message.';
   static const wentWrong = 'Something went wrong. Try again.';
   static const enterInvite = 'Enter your invite code';
   static const wrongInvite = 'This invite does not work.';

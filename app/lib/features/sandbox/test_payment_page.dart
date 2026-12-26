@@ -106,7 +106,7 @@ class _TestPaymentPageState extends ConsumerState<TestPaymentPage> {
     String label,
     String button,
   ) => [
-    Text(label, style: EdrakType.note400.copyWith(color: EdrakColours.ink2)),
+    EdrakFieldName(label),
     const SizedBox(height: EdrakSpace.s6),
     EdrakFieldBox(
       child: Semantics(

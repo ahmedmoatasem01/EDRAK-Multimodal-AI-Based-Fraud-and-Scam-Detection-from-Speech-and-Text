@@ -98,7 +98,7 @@ void main() {
       await app.wait(const Duration(seconds: 3));
       final line = app.data.chats[idOf(Script.normalChat)]!.last!;
       expect(line.state, LineState.sent);
-      expect(find.bySemanticsLabel(Texts.read), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('${Texts.read}\$')), findsWidgets);
 
       await app.tap(find.bySemanticsLabel(Texts.back));
       expect(find.byType(ChatsPage), findsOneWidget);

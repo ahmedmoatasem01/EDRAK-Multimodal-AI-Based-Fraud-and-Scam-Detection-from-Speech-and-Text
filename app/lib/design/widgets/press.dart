@@ -15,6 +15,7 @@ class EdrakPress extends StatefulWidget {
     this.radius = EdrakRadius.pill,
     this.scale = EdrakMotions.pressScale,
     this.pressedGround,
+    this.partsSpeak = false,
     super.key,
   });
 
@@ -34,6 +35,9 @@ class EdrakPress extends StatefulWidget {
   /// A row of a list gets this colour behind it while pressed.
   final Color? pressedGround;
 
+  /// The parts inside are buttons of their own for a screen reader.
+  final bool partsSpeak;
+
   @override
   State<EdrakPress> createState() => _EdrakPressState();
 }
@@ -51,6 +55,8 @@ class _EdrakPressState extends State<EdrakPress> {
     final onTap = widget.onTap;
     final small = _pressed && !reduceMotionOf(context);
     final motion = EdrakMotions.press.of(context);
+    final press = _touch(onTap, small: small, motion: motion);
+    if (widget.partsSpeak) return press;
     return Semantics(
       container: true,
       button: true,
@@ -60,48 +66,55 @@ class _EdrakPressState extends State<EdrakPress> {
       toggled: widget.toggled,
       excludeSemantics: widget.label != null,
       onTap: onTap,
-      child: FocusableActionDetector(
-        enabled: onTap != null,
-        mouseCursor: SystemMouseCursors.click,
-        onShowFocusHighlight: (value) => setState(() => _focused = value),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => onTap?.call(),
-          ),
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: onTap,
-          onTapDown: onTap == null ? null : (_) => _press(true),
-          onTapUp: (_) => _press(false),
-          onTapCancel: () => _press(false),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: EdrakTouch.minTarget,
-              minHeight: EdrakTouch.minTarget,
-            ),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: AnimatedScale(
-                scale: small ? widget.scale : 1,
-                duration: motion.duration,
-                curve: motion.curve,
-                child: CustomPaint(
-                  painter: _pressed && widget.pressedGround != null
-                      ? _Ground(widget.pressedGround!)
-                      : null,
-                  foregroundPainter: _focused ? _Focus(widget.radius) : null,
-                  child: widget.child,
-                ),
-              ),
+      child: press,
+    );
+  }
+
+  Widget _touch(
+    VoidCallback? onTap, {
+    required bool small,
+    required EdrakMotion motion,
+  }) => FocusableActionDetector(
+    enabled: onTap != null,
+    includeFocusSemantics: !widget.partsSpeak,
+    mouseCursor: SystemMouseCursors.click,
+    onShowFocusHighlight: (value) => setState(() => _focused = value),
+    actions: {
+      ActivateIntent: CallbackAction<ActivateIntent>(
+        onInvoke: (_) => onTap?.call(),
+      ),
+    },
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onTap,
+      onTapDown: onTap == null ? null : (_) => _press(true),
+      onTapUp: (_) => _press(false),
+      onTapCancel: () => _press(false),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EdrakTouch.minTarget,
+          minHeight: EdrakTouch.minTarget,
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: AnimatedScale(
+            scale: small ? widget.scale : 1,
+            duration: motion.duration,
+            curve: motion.curve,
+            child: CustomPaint(
+              painter: _pressed && widget.pressedGround != null
+                  ? _Ground(widget.pressedGround!)
+                  : null,
+              foregroundPainter: _focused ? _Focus(widget.radius) : null,
+              child: widget.child,
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Ground extends CustomPainter {

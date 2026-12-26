@@ -245,7 +245,7 @@ class _Field extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: EdrakType.note400.copyWith(color: EdrakColours.ink2)),
+      EdrakFieldName(label),
       const SizedBox(height: EdrakSpace.s6),
       EdrakFieldBox(
         child: Semantics(

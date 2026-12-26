@@ -50,7 +50,9 @@ class EdrakStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final motion = EdrakMotions.callToWarning.of(context);
     return Semantics(
-      liveRegion: true,
+      // The warning comes at the same moment, and nothing may be read before it.
+      container: true,
+      liveRegion: status != EdrakCallStatus.flagged,
       child: AnimatedContainer(
         duration: motion.duration,
         curve: motion.curve,

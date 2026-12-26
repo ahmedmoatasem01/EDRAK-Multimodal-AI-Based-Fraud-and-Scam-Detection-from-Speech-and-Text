@@ -60,7 +60,7 @@ class EdrakBubbleFrame extends StatelessWidget {
                     ? EdrakRadius.bubbleMine
                     : EdrakRadius.bubbleTheirs,
               ),
-              child: child,
+              child: Semantics(label: mine ? Texts.you : null, child: child),
             ),
             if (failed)
               EdrakPress(
@@ -122,12 +122,15 @@ class EdrakBubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          EdrakMarkedText(
-            text,
-            marks: marks,
-            links: links,
-            style: EdrakType.body400.copyWith(
-              color: mine ? EdrakColours.ownInk : EdrakColours.inInk,
+          Semantics(
+            label: marks.isEmpty ? null : Texts.markedWords,
+            child: EdrakMarkedText(
+              text,
+              marks: marks,
+              links: links,
+              style: EdrakType.body400.copyWith(
+                color: mine ? EdrakColours.ownInk : EdrakColours.inInk,
+              ),
             ),
           ),
           Row(

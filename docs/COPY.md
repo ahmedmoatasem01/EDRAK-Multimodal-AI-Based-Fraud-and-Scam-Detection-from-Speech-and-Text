@@ -212,6 +212,8 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | Warning card, the cross | Hide warning |
 | Help now, the cross | Close |
 | Ticks | Sent / Read |
+| My own message, before its text | You |
+| A message with marked words, before its text | EDRAK marked words in this message. |
 | Voice note | Voice note / Voice note. EDRAK marked the part with the request. / Play voice note / Pause voice note |
 | A list or a button that waits for the server | Loading |
 | Recorder of a voice note | Recording / Cancel / Stop / Play voice note / Pause voice note / Send |

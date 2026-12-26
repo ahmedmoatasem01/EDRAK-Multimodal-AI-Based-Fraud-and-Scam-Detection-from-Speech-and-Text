@@ -13,6 +13,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/one_line.dart';
+import 'package:edrak/design/widgets/settle.dart';
 import 'package:edrak/design/widgets/call_circles.dart';
 import 'package:edrak/design/widgets/call_dock.dart';
 import 'package:edrak/design/widgets/press.dart';
@@ -88,10 +89,13 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     final store = ref.read(storeProvider.notifier);
     final checks = data.checking.calls == PartState.on;
     if (call.noticeOpen) {
-      return CallNoticePanel(
-        checks: checks,
-        onAccept: store.acceptNotice,
-        onDecline: store.declineNotice,
+      return EdrakSettle(
+        key: const ValueKey('notice'),
+        child: CallNoticePanel(
+          checks: checks,
+          onAccept: store.acceptNotice,
+          onDecline: store.declineNotice,
+        ),
       );
     }
     final rings = call.incoming && call.state == CallState.ringing;
@@ -103,17 +107,22 @@ class _CallScreenState extends ConsumerState<CallScreen> {
           CallNoticeText(checks: checks),
           const SizedBox(height: EdrakSpace.s12),
         ],
-        if (rings)
-          EdrakRingDock(onDecline: store.endCall, onAnswer: store.answerCall)
-        else
-          EdrakCallDock(
-            warned: call.warning != null,
-            speaker: call.speaker,
-            muted: call.muted,
-            onSpeaker: store.switchSpeaker,
-            onMute: store.switchMute,
-            onEnd: store.endCall,
-          ),
+        EdrakSettle(
+          key: ValueKey(rings ? 'rings' : 'call'),
+          child: rings
+              ? EdrakRingDock(
+                  onDecline: store.endCall,
+                  onAnswer: store.answerCall,
+                )
+              : EdrakCallDock(
+                  warned: call.warning != null,
+                  speaker: call.speaker,
+                  muted: call.muted,
+                  onSpeaker: store.switchSpeaker,
+                  onMute: store.switchMute,
+                  onEnd: store.endCall,
+                ),
+        ),
       ],
     );
   }
@@ -227,10 +236,13 @@ class _CallLayout extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
     final wide = BoxConstraints.tightFor(width: size.width);
-    final dock = layoutChild(_Part.dock, wide).height;
-    positionChild(_Part.dock, Offset(0, size.height - dock));
     var top = layoutChild(_Part.top, wide).height;
     positionChild(_Part.top, Offset.zero);
+    final dock = layoutChild(
+      _Part.dock,
+      wide.copyWith(maxHeight: max(0, size.height - top - _name)),
+    ).height;
+    positionChild(_Part.dock, Offset(0, size.height - dock));
     if (hasChild(_Part.warning)) {
       // On a small phone with large text the card scrolls. The name of the person always stays.
       const gap = 12.0;
@@ -251,6 +263,9 @@ class _CallLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_CallLayout old) => old._name != _name;
 }
 
+Widget _together(bool rings, Widget child) =>
+    rings ? Semantics(container: true, liveRegion: true, child: child) : child;
+
 class _Person extends StatelessWidget {
   const _Person({
     required this.person,
@@ -268,6 +283,7 @@ class _Person extends StatelessWidget {
     final since = call.connectedAt;
     final line = callLineOf(call);
     final warned = call.warning != null;
+    final rings = call.incoming && call.state == CallState.ringing;
     final quiet = EdrakType.buttonSmall500.copyWith(
       fontWeight: FontWeight.w400,
       color: warned ? EdrakColours.cwInk2 : EdrakColours.ink2,
@@ -287,30 +303,44 @@ class _Person extends StatelessWidget {
           ),
         ),
         SizedBox(height: warned ? EdrakSpace.s16 : EdrakSpace.s20),
-        EdrakOneLine(
-          person?.name ?? '',
-          textAlign: TextAlign.center,
-          style: EdrakType.titleScreen600,
-        ),
-        const SizedBox(height: EdrakSpace.s6),
-        Wrap(
-          spacing: EdrakSpace.s10,
-          alignment: WrapAlignment.center,
-          children: [
-            if (standing != null)
-              Text(
-                standing.text,
-                style: quiet.copyWith(
-                  color: standing.careful
-                      ? EdrakColours.cautionText
-                      : quiet.color,
-                ),
+        // Who calls is read at once, not only that it rings.
+        _together(
+          rings,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              EdrakOneLine(
+                person?.name ?? '',
+                textAlign: TextAlign.center,
+                style: EdrakType.titleScreen600,
               ),
-            if (line != null)
-              Semantics(liveRegion: true, child: Text(line, style: quiet))
-            else if (since != null)
-              CallTime(since, style: quiet),
-          ],
+              const SizedBox(height: EdrakSpace.s6),
+              Wrap(
+                spacing: EdrakSpace.s10,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (standing != null)
+                    Text(
+                      standing.text,
+                      style: quiet.copyWith(
+                        color: standing.careful
+                            ? EdrakColours.cautionText
+                            : quiet.color,
+                      ),
+                    ),
+                  if (line != null)
+                    rings
+                        ? Text(line, style: quiet)
+                        : Semantics(
+                            liveRegion: true,
+                            child: Text(line, style: quiet),
+                          )
+                  else if (since != null)
+                    CallTime(since, style: quiet),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );

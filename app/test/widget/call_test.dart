@@ -17,6 +17,27 @@ import 'chat_test.dart' show idOf, openChat;
 import 'open_app.dart';
 
 void main() {
+  testWidgets('nervous taps on "Answer" do not skip the notice or hang up', (
+    tester,
+  ) async {
+    final app = await OpenApp.start(tester, script: Script.bankScamCall);
+    await app.until(
+      () => find.bySemanticsLabel(Texts.answer).evaluate().isNotEmpty,
+    );
+    await app.wait();
+    final place = tester.getCenter(find.bySemanticsLabel(Texts.answer));
+    for (var i = 0; i < 4; i++) {
+      await tester.tapAt(place);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await app.wait();
+    expect(find.text(Texts.accept), findsOneWidget);
+    expect(app.data.call!.noticeOpen, isTrue);
+    await app.acceptNotice();
+    await app.until(() => app.data.call!.state == CallState.connected);
+    await app.close();
+  });
+
   for (final (size, text) in sizes) {
     testWidgets('I call, and every button works at $size, text $text', (
       tester,
