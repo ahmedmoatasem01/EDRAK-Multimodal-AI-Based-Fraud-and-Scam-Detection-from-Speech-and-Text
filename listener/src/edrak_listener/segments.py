@@ -4,12 +4,10 @@ import uuid
 
 from edrak_ai.interfaces import LiveSegment, Transcript
 
-from edrak_listener.audio import PART_S
 
-
-def of_note(note_id: uuid.UUID, part: int, heard: Transcript, begin: float) -> dict:
-    """[begin]: when the note started, for a clock that counts through all of its parts."""
-    offset = (part - 1) * PART_S
+def of_note(note_id: uuid.UUID, part: int, heard: Transcript, begin: float, offset: float) -> dict:
+    """[begin]: when the note started, for a clock that counts through all of its parts. This one starts [offset]
+    seconds later."""
     return _segment(heard, begin, offset) | {
         "note_id": str(note_id),
         "part": part,

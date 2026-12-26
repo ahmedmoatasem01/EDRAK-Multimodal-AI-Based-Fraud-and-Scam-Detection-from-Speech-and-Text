@@ -2,10 +2,8 @@
 
 import asyncio
 import contextlib
-import io
 import json
 import logging
-import math
 import os
 import sys
 import time
@@ -14,7 +12,6 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
-import av
 import numpy as np
 import pytest
 from edrak_ai.interfaces import LiveSegment
@@ -26,6 +23,7 @@ from edrak_server.services.livekit import Rooms
 from jsonschema import Draft202012Validator
 from livekit import rtc
 from referencing import Registry, Resource
+from sounds import note, person
 from websockets.asyncio.server import serve
 
 URL = os.environ.get("EDRAK_TEST_LIVEKIT_URL")
@@ -129,21 +127,6 @@ def run(work: Callable[[], Awaitable[None]]) -> None:
 # --- Voice notes ---
 
 
-def note(seconds: float, tone: int = 440, codec: str = "aac") -> bytes:
-    """As the app records it: AAC in .m4a, one channel, 16 kHz."""
-    out = io.BytesIO()
-    with av.open(out, "w", format="ipod") as file:
-        stream = file.add_stream(codec, rate=audio.RATE, layout="mono", bit_rate=32_000)
-        wave = 0.4 * np.sin(2 * np.pi * tone * np.arange(int(seconds * audio.RATE)) / audio.RATE)
-        for begin in range(0, len(wave), 1024):
-            piece = wave[begin : begin + 1024].astype("f4").reshape(1, -1)
-            frame = av.AudioFrame.from_ndarray(piece, format="fltp", layout="mono")
-            frame.sample_rate, frame.pts = audio.RATE, begin
-            file.mux(stream.encode(frame))
-        file.mux(stream.encode(None))
-    return out.getvalue()
-
-
 def pitch(sound: bytes) -> float:
     wave = np.frombuffer(sound, "<i2").astype(float)
     return float(np.argmax(np.abs(np.fft.rfft(wave))) * audio.RATE / len(wave))
@@ -154,7 +137,20 @@ def test_the_sound_of_a_note():
     assert abs(len(sound) / audio.BYTES_PER_S - 65) < 0.2
     assert abs(pitch(sound) - 440) < 2
     parts = list(audio.parts_of(sound))
-    assert [round(len(one) / audio.BYTES_PER_S) for one in parts] == [30, 30, 5]
+    assert b"".join(one for _, one in parts) == sound
+    assert all(20 <= len(one) / audio.BYTES_PER_S <= 30 for _, one in parts[:-1])
+
+
+def test_a_long_note_is_cut_in_a_pause():
+    loud = (8000 * np.sin(np.arange(65 * audio.RATE) / 8)).astype("<i2")
+    for begin, end in ((3, 9), (24, 24.5), (52, 53)):
+        loud[int(begin * audio.RATE) : int(end * audio.RATE)] = 0
+    sound = loud.tobytes()
+    parts = list(audio.parts_of(sound))
+    assert b"".join(one for _, one in parts) == sound
+    begins = [begin for begin, _ in parts]
+    assert begins[0] == 0 and 24 < begins[1] < 24.5 and 52 < begins[2] < 53 and len(begins) == 3
+    assert all(len(one) <= audio.PART_S * audio.BYTES_PER_S and len(one) % 2 == 0 for _, one in parts)
 
 
 @pytest.mark.parametrize("bad", [b"", b"no sound at all", b"\0\0\0\x18ftypM4A " + b"x" * 500])
@@ -229,31 +225,6 @@ class Ears:
                 return []
 
         return Stream()
-
-
-@contextlib.asynccontextmanager
-async def person(url: str, token: str, tone: int) -> AsyncIterator[rtc.Room]:
-    """Somebody in a room, whose voice is one tone."""
-    phone, source = rtc.Room(), rtc.AudioSource(48_000, 1)
-    await phone.connect(url, token)
-    track = rtc.LocalAudioTrack.create_audio_track("microphone", source)
-    await phone.local_participant.publish_track(
-        track, rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
-    )
-
-    async def speak() -> None:
-        at = 0
-        while True:
-            wave = [int(12_000 * math.sin(2 * math.pi * tone * (at + i) / 48_000)) for i in range(480)]
-            at += 480
-            await source.capture_frame(rtc.AudioFrame(np.array(wave, "<i2").tobytes(), 48_000, 1, 480))
-
-    voice = asyncio.create_task(speak())
-    try:
-        yield phone
-    finally:
-        voice.cancel()
-        await phone.disconnect()
 
 
 def test_a_call(livekit, capfd, caplog):

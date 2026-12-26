@@ -4,12 +4,14 @@ import io
 from collections.abc import Iterator
 
 import av
+import numpy as np
 
 # 16 kHz, one channel, 16 bit.
 RATE = 16_000
 BYTES_PER_S = RATE * 2
 # A part of a note is this long at most, and gets its own decision (plan, task 6.7).
 PART_S = 30
+_LOOK_BACK_S = 10
 # The app stops recording after 5 minutes. A small file could unpack to hours of sound.
 _LONGEST_S = 5 * 60 + 10
 
@@ -41,6 +43,20 @@ def sound_of(note: bytes) -> bytes:
     return bytes(out)
 
 
-def parts_of(sound: bytes) -> Iterator[bytes]:
-    for begin in range(0, len(sound), PART_S * BYTES_PER_S):
-        yield sound[begin : begin + PART_S * BYTES_PER_S]
+def parts_of(sound: bytes) -> Iterator[tuple[float, bytes]]:
+    """Each part with the second in which it begins. It is cut where it is quietest, so that no word is cut."""
+    begin, longest = 0, PART_S * BYTES_PER_S
+    while begin < len(sound):
+        end = begin + longest
+        if end < len(sound):
+            end = _quietest(sound, end - _LOOK_BACK_S * BYTES_PER_S, end)
+        yield begin / BYTES_PER_S, sound[begin:end]
+        begin = end
+
+
+def _quietest(sound: bytes, begin: int, end: int) -> int:
+    """The middle of the quietest 0.3 seconds. The last one, when there are more."""
+    piece = BYTES_PER_S // 20
+    loud = np.abs(np.frombuffer(sound[begin:end], "<i2").astype(np.int32)).reshape(-1, piece // 2).sum(axis=1)
+    around = np.convolve(loud, np.ones(6, np.int64), "valid")
+    return begin + (len(around) - 1 - int(np.argmin(around[::-1])) + 3) * piece

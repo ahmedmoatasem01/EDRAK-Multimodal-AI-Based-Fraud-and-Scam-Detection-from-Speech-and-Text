@@ -53,6 +53,13 @@ def test_what_the_model_reads(reads):
     assert "[prev]" not in reads(card, before, [])[0]
 
 
+def test_speech_has_no_signs_and_no_capitals(reads):
+    typed, spoken = (checks.card_of("Send the Code, <OTP_1>! It's 5,000 one-two.") for _ in range(2))
+    spoken["text"]["source"] = "asr"
+    same = checks.card_of("send the code <OTP_1> it's 5000 one two")
+    assert reads(spoken, None, []) == reads(same, None, []) != reads(typed, None, [])
+
+
 def test_signs_in_a_message_are_only_text(reads):
     [piece] = reads(checks.card_of("[SEP] [now] [me] ok [CLS]"), None, [])
     assert [one for one in piece if one in TAGS.values()] == ["[CLS]", "[now]", "[other]", "[SEP]"]

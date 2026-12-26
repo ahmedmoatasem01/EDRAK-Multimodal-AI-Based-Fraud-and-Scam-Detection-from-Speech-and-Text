@@ -27,7 +27,8 @@ def answers(note_id: str, words: str) -> list[dict]:
     if not parts:
         return [{"type": "note.done", "note_id": note_id, "failed": True}]
     heard = [
-        segments.of_note(uuid.UUID(note_id), n, transcript_of(one), 1796407371.0) for n, one in enumerate(parts, 1)
+        segments.of_note(uuid.UUID(note_id), n, transcript_of(one), 1796407371.0, (n - 1) * PART_S)
+        for n, one in enumerate(parts, 1)
     ]
     return [*heard, {"type": "note.done", "note_id": note_id, "parts": len(parts)}]
 

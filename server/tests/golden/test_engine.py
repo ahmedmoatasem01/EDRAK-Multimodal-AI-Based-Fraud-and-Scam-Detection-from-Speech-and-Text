@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import golden_set as golden
 import pytest
+from edrak_ai.interfaces import Transcript
 from edrak_ai.registry import Slots
 from edrak_server.engine.card_builder import Contact, Said
 from edrak_server.engine.reference import edrak_floor as floor
@@ -118,13 +119,22 @@ def test_somebody_who_is_blocked_sees_nothing_new():
     assert got["O"].decision["checked"] is True
 
 
-def test_a_note_that_nobody_heard_is_not_checked():
+@pytest.mark.parametrize(
+    ("heard", "checked"),
+    [
+        (None, False),
+        # A voice, and no word of it was recognised.
+        (Transcript((), None, 0.4, "ears"), False),
+        (Transcript((), None, 0.0, "ears"), True),
+    ],
+)
+def test_a_note_that_nobody_heard_is_not_checked(heard, checked):
     """Rule R10. The rules of the reference take it for silence, which is checked."""
     engine = Engine(Slots(), golden.BRANDS)
-    said = Said("e", "c", 1, "voice_note", "O", golden.START, note_id="n", part=1)
+    said = Said("e", "c", 1, "voice_note", "O", golden.START, note_id="n", part=1, transcript=heard)
     people = [Person(who, PersonState(), Contact("Sam")) for who in "OU"]
     _, outcomes = engine.analyse(said, *people, now=golden.START)
-    assert {one.viewer: one.decision["checked"] for one in outcomes} == {"O": True, "U": False}
+    assert {one.viewer: one.decision["checked"] for one in outcomes} == {"O": True, "U": checked}
     assert not golden.problems("card", outcomes[1].card)
 
 

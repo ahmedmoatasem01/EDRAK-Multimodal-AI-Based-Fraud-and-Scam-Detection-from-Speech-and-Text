@@ -370,3 +370,9 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 9.2 | A message that is longer than the 128 tokens is read in several pieces that overlap by 16 tokens. The highest probability counts | Otherwise the end of a long message would stay unread and look checked (rule R10) |
 | 2026-12-26 | 9.2 | Probabilities below 0.05 are not stored | Every message would write about 70 numbers that say nothing |
 | 2026-12-26 | 9.2 | `onnx` 1.24.0 joins the packages for development. The server does not get it | It writes the random model |
+| 2026-12-26 | 9.3 | The adapter cuts the sound as design 9.1 says: a stretch ends at a pause of 0.5 s or after 30 s, is read again every 2 s, and only words on which two readings agree are provisional | D-095. Every speech model gets the same way, so they can be compared |
+| 2026-12-26 | 9.3 | **Mended:** a voice note with a voice, but without a recognised word, is now "Not checked" | Before it counted as silence and looked checked, for example a note in another language (rule R10) |
+| 2026-12-26 | 9.3 | The share of voice in a stretch counts without the pause at its end | With the pause a short "yes" would be under 30 % and get lost |
+| 2026-12-26 | 9.3 | A long voice note is cut at its quietest moment between second 20 and 30, not always at second 30 | A cut through a word can hide it |
+| 2026-12-26 | 9.3 | The text model gets speech in small letters and without signs, as design 9.3 (A4.7) says | Each recogniser sets them in another way |
+| 2026-12-26 | 9.3 | Known limit: in a call, a stretch with a voice and no recognised word is passed over, and the call still shows that it is checked | One cough would otherwise switch the sign. The team decides when the real model is there: how often it happens is not known yet |
