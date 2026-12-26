@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/data/local/store.dart';
+import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
 import 'package:edrak/features/gallery/gallery_screen.dart';
+import 'package:edrak/features/system/system_page.dart';
 import 'package:edrak/router.dart';
 
 /// Only in the dev build: the gallery, and the scripts of the fake back end. Its texts are for the team, so they are
@@ -33,6 +35,20 @@ class DevMenuScreen extends ConsumerWidget {
               'Gallery',
               onTap: () => open(const GalleryScreen()),
             ),
+            const SizedBox(height: EdrakSpace.s20),
+            const Text('System pages', style: EdrakType.titleSection600),
+            for (final (label, page) in [
+              ('Update needed', const UpdatePage()),
+              for (final why in SignedOutWhy.values)
+                ('Signed out: ${why.name}', SignedOutPage(why)),
+            ]) ...[
+              const SizedBox(height: EdrakSpace.s8),
+              EdrakPillButton(
+                label,
+                kind: EdrakPillKind.secondary,
+                onTap: () => open(page),
+              ),
+            ],
             const SizedBox(height: EdrakSpace.s20),
             const Text('Play a script', style: EdrakType.titleSection600),
             for (final script in Script.values) ...[

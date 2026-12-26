@@ -54,6 +54,8 @@ class FormPage extends StatelessWidget {
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // A short title stays at the side.
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

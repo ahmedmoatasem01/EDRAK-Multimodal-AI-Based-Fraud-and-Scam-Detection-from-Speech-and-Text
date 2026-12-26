@@ -244,6 +244,12 @@ class FakeBackend implements Backend {
     _after(time, _connect);
   }
 
+  /// Tests raise it. The app asks for it with every new connection.
+  String minAppVersion = '0.1.0';
+
+  /// The server ends the session of this phone.
+  void endSession(SignedOutWhy why) => _emit(SignedOut(why: why));
+
   void _setChats(PartState state) {
     _parts = Parts(
       chats: state,
@@ -634,7 +640,8 @@ class FakeBackend implements Backend {
 
   @override
   Future<ServerConfig> config() => _answer(
-    () => ServerConfig(minAppVersion: '0.1.0', protocol: 1, parts: _parts),
+    () =>
+        ServerConfig(minAppVersion: minAppVersion, protocol: 1, parts: _parts),
   );
 
   // --- Calls (rule R2) ---

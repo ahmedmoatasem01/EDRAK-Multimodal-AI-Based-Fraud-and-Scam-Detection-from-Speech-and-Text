@@ -12,6 +12,8 @@ String initialsOf(String name) {
   final letters = name
       .trim()
       .split(RegExp(r'\s+'))
+      // "Nour (sister)" is NS.
+      .map((word) => word.replaceFirst(RegExp(r'^\p{P}+', unicode: true), ''))
       .where((word) => word.isNotEmpty)
       .take(2)
       .map((word) => word.characters.first.toUpperCase());

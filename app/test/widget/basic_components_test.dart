@@ -22,6 +22,8 @@ void main() {
     expect(initialsOf('  mama '), 'M');
     expect(initialsOf('Ahmed Ali Hassan'), 'AA');
     expect(initialsOf(''), '');
+    expect(initialsOf('Nour (sister)'), 'NS');
+    expect(initialsOf('- Omar'), 'O');
     expect(initialsOf('محمد علي'), 'م\u200Cع');
   });
 

@@ -850,7 +850,8 @@ class Store extends Notifier<StoreData> {
       unawaited(
         _ask(
           _backend.config,
-          (config) => state = state.copyWith(parts: config.parts),
+          (config) =>
+              state = state.copyWith(parts: config.parts, config: config),
         ),
       );
     }

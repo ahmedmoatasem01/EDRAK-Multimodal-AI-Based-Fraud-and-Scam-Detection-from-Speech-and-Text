@@ -121,6 +121,10 @@ void main() {
       await open(app, Routes.me);
       await app.tap(find.text(title));
       await app.tap(find.text(yes).last);
+      if (yes == Texts.delete) {
+        expect(find.text(Texts.yourAccountDeleted), findsOneWidget);
+        await app.tap(find.text(Texts.ok));
+      }
       expect(find.byType(WelcomeScreen), findsOneWidget);
       expect(phone.values, {'permissions_seen': '1'});
       await app.wait(const Duration(seconds: 5));
