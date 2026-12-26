@@ -15,12 +15,13 @@ abstract final class Config {
   );
 
   /// Empty in the pilot settings until the public server exists (task 5.8). Then the app says "No connection", and it
-  /// does the same with an address without TLS, unless a developer tries it out on a laptop.
+  /// does the same with an address without TLS, unless a developer tries it out with a laptop.
   static final serverUrl = needsTls && !hasTls(_serverUrl) ? '' : _serverUrl;
   static const _serverUrl = String.fromEnvironment('EDRAK_SERVER_URL');
 
   /// What the testers get never speaks without TLS. Android's own rule against it does not count for Dart.
-  static const needsTls = !kDebugMode || flavour != 'dev';
+  /// A profile build of the team may, because an iPhone opens a debug build only on the cable.
+  static const needsTls = kReleaseMode || flavour != 'dev';
 
   /// Whether nobody on the way can read what goes to this address.
   static bool hasTls(String address) =>

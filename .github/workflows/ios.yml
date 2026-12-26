@@ -78,3 +78,18 @@ jobs:
       - run: flutter build ios --release --no-codesign --dart-define-from-file=config/pilot.json
       - run: python3 ../tools/check_pilot_build.py build/ios/iphoneos/Runner.app
       - run: du -sh build/ios/iphoneos/Runner.app
+      - name: It has the id and the rights of the team
+        run: |
+          test "$(plutil -extract CFBundleIdentifier raw build/ios/iphoneos/Runner.app/Info.plist)" = com.edrakteam.edrak
+          xcodebuild -showBuildSettings -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release > "$RUNNER_TEMP/team.txt"
+          grep "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements" "$RUNNER_TEMP/team.txt"
+      # docs/IPHONE_TEST.md. Only the signature is missing here.
+      - name: The build for a free Apple ID
+        run: |
+          printf 'EDRAK_APP_ID = com.example.edrak.free\nEDRAK_RIGHTS =\n' > ios/Flutter/Own.xcconfig
+          flutter build ios --profile --no-codesign --dart-define-from-file=config/server.json
+          test "$(plutil -extract CFBundleIdentifier raw build/ios/iphoneos/Runner.app/Info.plist)" = com.example.edrak.free
+          plutil -extract NSLocalNetworkUsageDescription raw build/ios/iphoneos/Runner.app/Info.plist
+          xcodebuild -showBuildSettings -workspace ios/Runner.xcworkspace -scheme Runner -configuration Profile > "$RUNNER_TEMP/free.txt"
+          grep "PRODUCT_BUNDLE_IDENTIFIER = com.example.edrak.free" "$RUNNER_TEMP/free.txt"
+          ! grep "Runner.entitlements" "$RUNNER_TEMP/free.txt"
