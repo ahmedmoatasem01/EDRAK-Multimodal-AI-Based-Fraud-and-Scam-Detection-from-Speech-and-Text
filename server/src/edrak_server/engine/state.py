@@ -2,12 +2,14 @@
 this person. Everything in it is masked. It is stored after every message and read back before the next one.
 """
 
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from types import ModuleType
 from typing import Any
 
 from .masking import NOTHING_ASKED, Asked
-from .reference.edrak_floor import EPISODE_S, RECENT_LINK_S, SLOT_IDLE_DROP_S, Policy, Tracker
+from .reference.edrak_floor import Policy, Tracker
 
 Json = dict[str, Any]
 
@@ -32,6 +34,19 @@ class PersonState:
     decision_seq: int = 0
     # The time of the last decision. What ended before it is in that decision already.
     decided_at: float = 0.0
+
+    @property
+    def _rules(self) -> ModuleType:
+        """The rule pack that this state is with."""
+        return sys.modules[type(self.policy).__module__]
+
+    def follow(self, rules: ModuleType) -> None:
+        """Another release can have another rule pack. What is remembered goes over to it, and open requests with it."""
+        if type(self.policy) is not rules.Policy:
+            tracker, policy = rules.Tracker(), rules.Policy()
+            _fill(tracker, vars(self.tracker))
+            _fill(policy, vars(self.policy))
+            self.tracker, self.policy = tracker, policy
 
     # --- Saving ---
     def to_json(self) -> Json:
@@ -71,7 +86,7 @@ class PersonState:
         still = {s["slot_id"] for s in tracker.slots if s["status"] == "pending"}
         needed = {card for slot in still for card in policy.slot_info.get(slot, {}).get("link_cards", ())}
         for card in list(policy.card_links):
-            recent = now - policy.card_time[card] <= RECENT_LINK_S
+            recent = now - policy.card_time[card] <= self._rules.RECENT_LINK_S
             if not policy.card_links[card] or not (recent or card in needed):
                 del policy.card_links[card], policy.card_time[card], policy.card_from[card]
         for info in policy.slot_info.values():
@@ -97,16 +112,17 @@ class PersonState:
         return [
             s["slot_id"]
             for s in self.tracker.slots
-            if s["status"] == "pending" and now - s["last_ask_at"] > SLOT_IDLE_DROP_S
+            if s["status"] == "pending" and now - s["last_ask_at"] > self._rules.SLOT_IDLE_DROP_S
         ]
 
     def next_end(self) -> float | None:
         """When something ends by itself, if nobody writes before."""
-        ends = [s["last_ask_at"] + SLOT_IDLE_DROP_S for s in self.tracker.slots if s["status"] == "pending"]
+        idle_s, episode_s = self._rules.SLOT_IDLE_DROP_S, self._rules.EPISODE_S
+        ends = [s["last_ask_at"] + idle_s for s in self.tracker.slots if s["status"] == "pending"]
         ends += [
-            s["status_at"] + EPISODE_S for s in self.tracker.slots if s["status"] != "pending" and s["level"] != "SAFE"
+            s["status_at"] + episode_s for s in self.tracker.slots if s["status"] != "pending" and s["level"] != "SAFE"
         ]
-        ends += [at + EPISODE_S for at in (*(at for _, at in self.policy.flags.values()), *self.policy.handed.values())]
+        ends += [at + episode_s for at in (*(at for _, at in self.policy.flags.values()), *self.policy.handed.values())]
         return min((end + _A_MOMENT_S for end in ends if end >= self.decided_at), default=None)
 
 

@@ -38,6 +38,7 @@ class Ears:
 
     def __init__(self, socket) -> None:
         self.socket = socket
+        self.ready: dict = {}
 
     def send(self, message: dict) -> None:
         assert not [error.message for error in SENT.iter_errors(message)]
@@ -76,5 +77,6 @@ def listener(server, **other):
     with server.client.websocket_connect("/v1/listener") as socket:
         ears = Ears(socket)
         ears.send(hello(**other))
-        assert ears.next()["type"] == "ready"
+        ears.ready = ears.next()
+        assert ears.ready["type"] == "ready"
         yield ears

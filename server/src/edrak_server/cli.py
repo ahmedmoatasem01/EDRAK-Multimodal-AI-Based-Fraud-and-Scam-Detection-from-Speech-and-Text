@@ -10,12 +10,16 @@ import sys
 import uuid
 from datetime import UTC, datetime
 
+from edrak_ai.releases import BadRelease
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.api.parts import Services
 from edrak_server.config import Settings, SettingsError, load_settings
-from edrak_server.db.models import AccountRow
+from edrak_server.db.models import AccountRow, Release
 from edrak_server.db.session import make_engine, make_sessions
+from edrak_server.engine.releases import Releases, active_id, put_into_use
 from edrak_server.services.restored import after_restore, read_list
 from edrak_server.services.team import Refused, Reported, Team
 
@@ -62,6 +66,9 @@ def _parser() -> argparse.ArgumentParser:
     invites.add_argument("--days", type=_number(90), default=14, help="how long they work (14)")
     commands.add_parser("reports", help="the open reports, for each account together")
     commands.add_parser("after-restore", help="only for infra/backup/restore.sh")
+    commands.add_parser("releases", help="the releases that are there, and which one is in use")
+    release = commands.add_parser("release", help="use another release. The server takes it while it runs")
+    release.add_argument("release_id", help="its id, `back` for the one before, or `own` for the stand-ins")
     for name, text in _WITH_ACCOUNT.items():
         one = commands.add_parser(name, help=text)
         one.add_argument("account", type=_account_id, nargs="?", help="its id. Without it the email is asked for")
@@ -102,6 +109,11 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
             return "\n".join(await team.make_invites(given.count, given.days, now))
         if given.command == "reports":
             return "\n\n".join(_report(one) for one in await team.reports(now)) or "No open reports."
+        if given.command == "releases":
+            await team.write_down("releases", now)
+            return await _releases(settings, make_sessions(engine))
+        if given.command == "release":
+            return await _release(settings, make_sessions(engine), team, given.release_id, now)
         if given.command == "after-restore":
             return await _after_restore(settings, team, now)
         who = given.account or ask("Email of the account: ")
@@ -114,6 +126,42 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
         return _describe(await getattr(team, given.command.replace("-", "_"))(who, now))
     finally:
         await engine.dispose()
+
+
+async def _releases(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> str:
+    there, active = Releases(settings.releases_dir), await active_id(sessions)
+    names = [there.own.release_id, *there.folders()]
+    if active is not None and active not in names:
+        names.append(active)
+    async with sessions() as db:
+        used = {row.release_id: row for row in await db.scalars(select(Release))}
+    lines = []
+    for name in names:
+        what = [text for text, yes in (("in use", name == active), ("own", name == there.own.release_id)) if yes]
+        if name in used:
+            what.append(f"first used {used[name].created_at:%Y-%m-%d %H:%M} UTC")
+        lines.append(f"{name}  {', '.join(what)}".rstrip())
+    return "\n".join(lines)
+
+
+async def _release(
+    settings: Settings, sessions: async_sessionmaker[AsyncSession], team: Team, wanted: str, now: datetime
+) -> str:
+    """Loads it here first, so that something wrong with it is seen here and not in the running server."""
+    there, active = Releases(settings.releases_dir), await active_id(sessions)
+    if wanted == "own":
+        wanted = there.own.release_id
+    elif wanted == "back":
+        async with sessions() as db:
+            before = await db.scalar(select(Release.parent_release_id).where(Release.active))
+        if before is None:
+            raise Refused("There is no release before this one.")
+        wanted = before
+    await put_into_use(sessions, there.find(wanted), now)
+    await team.write_down("release", now)
+    if wanted == active:
+        return f"{wanted} is in use already."
+    return f"{wanted} is chosen. A running server takes it in a few seconds: /v1/health shows its id."
 
 
 async def _after_restore(settings: Settings, team: Team, now: datetime) -> str:
@@ -136,7 +184,7 @@ def main(arguments: list[str] | None = None, *, settings: Settings | None = None
     sys.stdout.reconfigure(errors="backslashreplace")
     try:
         print(asyncio.run(_run(settings or load_settings(), given, ask)))
-    except (Refused, SettingsError) as problem:
+    except (Refused, SettingsError, BadRelease) as problem:
         print(problem, file=sys.stderr)
         return 1
     except (DBAPIError, OSError) as error:

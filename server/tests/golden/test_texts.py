@@ -62,7 +62,15 @@ def item_of(one: Outcome) -> dict:
     """The decision as the phone gets it."""
     now = golden.START
     return phone_view.item(
-        one.card, one.places, one.decision, one.decision_seq, "e", now, by_itself=False, with_rules=False
+        one.card,
+        one.places,
+        one.decision,
+        one.decision_seq,
+        "e",
+        now,
+        text=one.text,
+        by_itself=False,
+        with_rules=False,
     )
 
 

@@ -26,7 +26,7 @@ from edrak_ai.interfaces import LiveStream, SlotKind, Transcript
 from edrak_ai.standins.speech import NAME, TypedLiveRecogniser, transcript_of
 from edrak_listener.audio import BYTES_PER_S
 from edrak_listener.logs import set_up_logs
-from edrak_listener.main import key_and_url, listen
+from edrak_listener.main import Ears, key_and_url, listen
 from edrak_server.config import Settings
 
 
@@ -90,7 +90,7 @@ def main() -> None:
     threading.Thread(target=read, args=(notes, calls), daemon=True).start()
     show("Send a voice note, or call somebody.")
     try:
-        asyncio.run(listen(url, key or Settings().listener_key, "say.py", calls, notes))
+        asyncio.run(listen(url, key or Settings().listener_key, "say.py", Ears(calls, notes)))
     except KeyboardInterrupt:
         # Python would wait for a question that nobody answers any more.
         os._exit(0)

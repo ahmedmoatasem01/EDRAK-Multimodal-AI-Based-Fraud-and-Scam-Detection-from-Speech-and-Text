@@ -170,8 +170,8 @@ it from the main folder, next to the server:
 uv run python tools/say.py
 ```
 
-The listener by itself is `uv run python -m edrak_listener.main`, with `EDRAK_LISTENER_KEY` and `EDRAK_LISTENER_URL`. Without a real speech model
-it says so and gets nothing to hear.
+The listener by itself is `uv run python -m edrak_listener.main`, with `EDRAK_LISTENER_KEY` and `EDRAK_LISTENER_URL`. With
+`EDRAK_RELEASES_DIR` it hears with the speech model of the release that the server uses. Without a real speech model it says so and gets nothing to hear.
 
 This tries the server, LiveKit and the listener together, with two people without an app. It needs port 8000 and two invites:
 

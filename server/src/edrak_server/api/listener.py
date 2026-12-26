@@ -113,7 +113,9 @@ async def listener(socket: WebSocket) -> None:
             notes=hello.notes,
             host=socket.url.hostname or "",
         )
-        await socket.send_json({"type": "ready", "server_time": tools.now().timestamp()})
+        await socket.send_json(
+            {"type": "ready", "server_time": tools.now().timestamp(), "release_id": tools.listeners.release_id}
+        )
         tools.listeners.enter(one)
         log("listener_open")
         try:

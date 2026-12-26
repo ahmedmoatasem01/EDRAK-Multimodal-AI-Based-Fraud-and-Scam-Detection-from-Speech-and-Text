@@ -2611,6 +2611,7 @@
               "additionalProperties": false,
               "required": [
                 "status",
+                "release_id",
                 "slots"
               ],
               "properties": {
@@ -2619,11 +2620,17 @@
                     "ok"
                   ]
                 },
+                "release_id": {
+                  "type": "string"
+                },
                 "slots": {
                   "type": "object",
                   "minProperties": 1,
                   "additionalProperties": {
-                    "type": "string"
+                    "enum": [
+                      "real",
+                      "stand-in"
+                    ]
                   }
                 }
               }

@@ -99,6 +99,9 @@ class Listeners:
         self._rooms = rooms
         self._changed, self._came, self._heard = changed, came, heard
         self._here: Listener | None = None
+        # The folder of the release in use, and its speech model.
+        self.release_id: str | None = None
+        self._speech: dict | None = None
 
     @property
     def hears_notes(self) -> bool:
@@ -116,6 +119,15 @@ class Listeners:
     def hears_call(self, call_id: uuid.UUID) -> bool:
         """Both people of this call, now."""
         return self._here is not None and call_id in self._here.calls
+
+    def use(self, release_id: str | None, speech: dict | None) -> None:
+        """Another speech model: the listener comes again and gets to know its release. Calls go on, and show "Not
+        checked" until it hears again. With the same one it goes on listening."""
+        self.release_id = release_id
+        if speech != self._speech:
+            self._speech = speech
+            if self._here is not None:
+                self._here.replaced.set()
 
     def enter(self, one: Listener) -> None:
         before, self._here = self._here, one

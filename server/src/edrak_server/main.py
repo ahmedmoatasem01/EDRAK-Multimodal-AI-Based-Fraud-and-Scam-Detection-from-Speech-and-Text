@@ -33,7 +33,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)
     app.state.services = services
-    app.state.slots = services.slots
     for part in (auth, calls, config, health, listener, live, me, notes, people, reports):
         app.include_router(part.router, prefix="/v1")
     add_errors(app)

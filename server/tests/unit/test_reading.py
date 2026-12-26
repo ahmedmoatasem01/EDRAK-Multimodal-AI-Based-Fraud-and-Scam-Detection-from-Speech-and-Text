@@ -11,7 +11,7 @@ from edrak_server.engine import masking
 from edrak_server.engine.card_builder import CardBuilder, Contact, Said
 from edrak_server.engine.reading import Reader
 from edrak_server.engine.reference import edrak_floor as floor
-from edrak_server.engine.releases import Cutoffs, components, release_id_of
+from edrak_server.engine.releases import Cutoffs, built_in
 
 
 def card(text: str = "Send me the code", **changed) -> dict:
@@ -220,8 +220,7 @@ def test_the_stand_in_reads_the_scripts(name):
 
 # --- The release ------------------------------------------------------------------------------------------------------
 def test_the_parts_of_the_release():
-    parts = components(Slots())
-    assert parts["s1_model"] == "stub-s1-keyword-rules@poc-0.1"
-    assert parts["masking_rules"] == masking.VERSION
-    assert release_id_of(parts) == release_id_of(dict(reversed(parts.items())))
-    assert release_id_of(parts) != release_id_of(parts | {"thresholds": "other"})
+    one = built_in(Slots())
+    assert one.components["s1_model"] == "stub-s1-keyword-rules@poc-0.1"
+    assert one.components["masking_rules"] == masking.VERSION
+    assert one.release_id == built_in().release_id
