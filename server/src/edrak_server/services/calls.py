@@ -25,12 +25,13 @@ from edrak_server.logging import log
 from edrak_server.services.live import Live
 from edrak_server.services.livekit import NoRooms, Rooms
 from edrak_server.services.messages import know
-from edrak_server.services.push import Pushes
+from edrak_server.services.push import RING_S, Push, Pushes
 from edrak_server.services.queue import Queue
+from edrak_server.services.tokens import Tokens
 
 Reason = Literal["hung_up", "declined", "notice_declined", "missed", "busy", "cancelled", "failed"]
 
-_RING_TIME = timedelta(seconds=45)
+_RING_TIME = timedelta(seconds=RING_S)
 # To read the notice after answering.
 _NOTICE_TIME = timedelta(seconds=60)
 # Until both phones are in the room.
@@ -66,6 +67,7 @@ class Calls:
         queue: Queue,
         live: Live,
         pushes: Pushes,
+        tokens: Tokens,
         now: Callable[[], datetime],
     ) -> None:
         self._sessions = sessions
@@ -73,6 +75,7 @@ class Calls:
         self._queue = queue
         self._live = live
         self._pushes = pushes
+        self._tokens = tokens
         self._now = now
         self._running: dict[uuid.UUID, _Running] = {}
         # What waits for the phone of somebody who missed a call, until the end of the call is saved.
@@ -135,6 +138,8 @@ class Calls:
         if call.state == "ringing":
             self._running[call.call_id] = _Running("ringing", now, now + _RING_TIME, hidden)
             self._tell(call)
+            if not hidden:
+                self._ring(call)
         return call
 
     async def answer(self, me: uuid.UUID, call_id: uuid.UUID) -> str:
@@ -350,6 +355,17 @@ class Calls:
         self._live.send(call.caller_id, _message(call))
         if not self._is_hidden(call):
             self._live.send(call.callee_id, _message(call))
+
+    def _ring(self, call: m.Call) -> None:
+        """Also a phone that is closed."""
+        token = self._tokens.ring_token(call.callee_id, call.call_id, self._now())
+        push = Push("EDRAK call", "call", call.conversation_id, call.call_id, token)
+
+        def rings() -> bool:
+            running = self._running.get(call.call_id)
+            return running is not None and running.state == "ringing"
+
+        self._pushes.ring(call.callee_id, push, rings)
 
     def _is_hidden(self, call: m.Call) -> bool:
         running = self._running.get(call.call_id)

@@ -312,3 +312,9 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 7.3 | The earpiece comes first in every call, also when the last one used the loudspeaker | Nothing private may come out of the loudspeaker for a moment |
 | 2026-12-25 | 7.3 | The connection to the server stays open during a call, also when the app is not on the screen | The end of the call and, later, its warnings come that way |
 | 2026-12-25 | 7.3 | An app that was closed in the middle of a call does not go back into it. The server ends the call after 20 seconds | The person closed it, and a microphone that opens by itself after a start would be a fright |
+| 2026-12-26 | 7.4 | The call notification is Android's own (`CallStyle`), with Android's own words for "Answer", "Decline" and "Hang up" | The phone draws and translates them. Our page shows the texts of `docs/COPY.md` |
+| 2026-12-26 | 7.4 | The phone keeps the names of the chats and the address of the server encrypted, outside of every backup, only for the ringing. They go with the sign-out | The push holds no name (rule R5), and a closed app has no time to open its database |
+| 2026-12-26 | 7.4 | While it rings, the phone asks the server every 2 seconds, with the ring token, whether the call still rings | A push that says "it is over" can come late or never. So the ringing ends by itself, at the latest after 45 seconds |
+| 2026-12-26 | 7.4 | Over the lock only the page of the call shows. A cover lies over the app until that page is there, and going on into the app asks for the PIN | Whoever holds the locked phone must not get to the chats |
+| 2026-12-26 | 7.4 | If Android refuses the call service, the notification rings alone | A push that came late gives an app no time for a service. It must ring all the same |
+| 2026-12-26 | 7.4 | Opening the app takes only the lines of messages away, not every line | The emulator showed that the app silenced its own ringing when it opened |

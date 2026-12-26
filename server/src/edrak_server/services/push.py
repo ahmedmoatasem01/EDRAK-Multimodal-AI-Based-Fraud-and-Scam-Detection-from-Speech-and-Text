@@ -11,9 +11,9 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Literal, Protocol
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol
 from weakref import WeakValueDictionary
 
 from sqlalchemy import exists, select, update
@@ -28,16 +28,24 @@ from edrak_server.services.live import Live
 _QUIET_S = 10
 # When the service of Google or Apple is busy.
 _AGAIN_AFTER_S = (2, 8)
+# So long a phone rings (rule R2).
+RING_S = 45
 
 
 @dataclass(frozen=True)
 class Push:
-    line: Literal["New message", "Check this chat before you reply", "Missed call"]
-    kind: Literal["message", "warning", "missed_call"]
+    line: Literal["New message", "Check this chat before you reply", "Missed call", "EDRAK call"]
+    kind: Literal["message", "warning", "missed_call", "call"]
     conversation_id: uuid.UUID
+    # Only for a call that rings. The token can read this call and decline it, nothing else.
+    call_id: uuid.UUID | None = None
+    ring_token: str | None = field(default=None, repr=False)
 
     def ids(self) -> dict[str, str]:
-        return {"type": self.kind, "conversation_id": str(self.conversation_id)}
+        ids = {"type": self.kind, "conversation_id": str(self.conversation_id)}
+        if self.call_id is None or self.ring_token is None:
+            return ids
+        return ids | {"call_id": str(self.call_id), "ring_token": self.ring_token}
 
     def place(self) -> str:
         """One line on the screen for the messages of a chat, and one for its calls: a missed call never takes the place
@@ -93,12 +101,27 @@ class Pushes:
     def missed_call(self, account_id: uuid.UUID, conversation_id: uuid.UUID, item_id: uuid.UUID) -> None:
         self._start(account_id, conversation_id, item_id, "call")
 
+    def ring(self, account_id: uuid.UUID, push: Push, rings: Callable[[], bool]) -> None:
+        """Lets a phone ring, also one that is connected: nobody knows whether that connection still lives, and it
+        knows a call that it rings for already. [rings]: whether it is still worth it."""
+        self._run(self._ring(account_id, push, rings))
+
     def _start(self, account_id: uuid.UUID, conversation_id: uuid.UUID, event_id: uuid.UUID, kind: str) -> None:
+        self._run(self._push(account_id, conversation_id, event_id, kind))
+
+    def _run(self, work: Coroutine[Any, Any, None]) -> None:
         if not self.senders:
+            work.close()
             return
-        task = asyncio.create_task(self._push(account_id, conversation_id, event_id, kind))
+        task = asyncio.create_task(work)
         self._running.add(task)
         task.add_done_callback(self._running.discard)
+
+    async def _ring(self, account_id: uuid.UUID, push: Push, rings: Callable[[], bool]) -> None:
+        try:
+            await self._send(account_id, push, rings)
+        except Exception as error:
+            log("push_failed", level=logging.ERROR, error=error, account_id=account_id)
 
     def is_back(self, account_id: uuid.UUID) -> None:
         """The person looked at the app. The next message makes a sound again."""
@@ -156,16 +179,15 @@ class Pushes:
         self._last[key] = now
         return False
 
-    async def _send(self, account_id: uuid.UUID, push: Push) -> None:
+    async def _send(self, account_id: uuid.UUID, push: Push, wanted: Callable[[], bool] = lambda: True) -> None:
         async with self._sessions() as db:
             phone = (
                 await db.execute(
-                    select(m.Device.platform, m.Device.push_token)
+                    select(m.Device.platform, m.Device.push_token, m.Device.voip_token)
                     .join(m.AccountRow, m.AccountRow.account_id == m.Device.account_id)
                     .where(
                         m.Device.account_id == account_id,
                         m.Device.active,
-                        m.Device.push_token.is_not(None),
                         m.AccountRow.status == "active",
                     )
                 )
@@ -173,14 +195,20 @@ class Pushes:
         sender = self.senders.get(phone.platform) if phone else None
         if phone is None or sender is None:
             return
+        # An iPhone has a second address, only for calls.
+        column = m.Device.voip_token if push.kind == "call" and phone.platform == "ios" else m.Device.push_token
+        address = getattr(phone, column.key)
+        if address is None:
+            return
         for wait in (*_AGAIN_AFTER_S, None):
+            if not wanted():
+                return
             try:
-                await sender.send(phone.push_token, push)
+                await sender.send(address, push)
                 return
             except AddressGone:
                 async with self._sessions.begin() as db:
-                    old = m.Device.push_token == phone.push_token
-                    await db.execute(update(m.Device).where(old).values(push_token=None))
+                    await db.execute(update(m.Device).where(column == address).values({column: None}))
                 return
             except Busy:
                 if wait is None:

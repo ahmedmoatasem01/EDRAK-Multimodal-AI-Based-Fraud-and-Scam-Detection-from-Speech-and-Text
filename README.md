@@ -125,6 +125,15 @@ flutter build apk --debug --target-platform android-x64 -t integration_test/call
 uv run python tools/call_test.py emulator-5554 FIRST SECOND 20
 ```
 
+The test of the ringing (task 7.4) runs the server itself, so stop yours first. It plays Google: what the server sends to Firebase goes to
+the emulator as the broadcast that Google's service sends on a phone. It closes the app, locks the emulator with a PIN (and takes the PIN away
+again), and lets it ring. One name or more at the end runs only those cases:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/ring_test.dart --dart-define-from-file=config/server.json
+uv run python tools/ring_test.py emulator-5554 FIRST SECOND closed_and_locked nobody_answers
+```
+
 ### Voice notes with typed words
 
 There is no speech model yet, so a voice note shows "Not checked". This program takes the place of the listener: it asks for the words of each

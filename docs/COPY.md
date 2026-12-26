@@ -184,7 +184,7 @@ They are approved together with their screens at the stop after task 2.22.
 | A list that takes long to come | This takes longer than usual. |
 | System pages | Update EDRAK to go on / You signed in on another phone / Not you? Sign in here again. That signs the other phone out. / This account is suspended / Your account was deleted / Please sign in again / OK |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |
-| Settings of an Android phone, the kinds of notifications | Messages |
+| Settings of an Android phone, the kinds of notifications | Messages / Calls / Call in progress |
 | My profile | Your profile / Your name / People see this name in chats and calls. / Your bank's number / It stays on this phone. Help now calls it. / Save / Calls and notifications / Blocked people / Privacy / About / Sign out / Delete my account |
 | Blocked people | Nobody is blocked. / Unblock |
 | About | EDRAK {version} / Licences |

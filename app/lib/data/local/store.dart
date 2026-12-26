@@ -621,6 +621,9 @@ class Store extends Notifier<StoreData> {
     _callOver(call.copyWith(endReason: EndReason.hungUp, deaf: deaf));
   }
 
+  /// It was declined while the app knew nothing of it. News about it can still come.
+  void forgetCall(String callId) => _endedCalls.add(callId);
+
   void switchSpeaker() {
     _changeCall((call) => call.copyWith(speaker: !call.speaker));
     if (state.call case final call?) {

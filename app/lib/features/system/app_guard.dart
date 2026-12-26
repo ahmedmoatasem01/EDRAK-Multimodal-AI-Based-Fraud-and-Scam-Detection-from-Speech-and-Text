@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:edrak/data/call_keeper.dart';
 import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
@@ -12,6 +13,8 @@ import 'package:edrak/data/push_address.dart';
 import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/profile/leave_account.dart';
 import 'package:edrak/features/system/versions.dart';
+import 'package:edrak/design/motion.dart';
+import 'package:edrak/platform/call_phone.dart';
 import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/router.dart';
 
@@ -36,6 +39,9 @@ class _AppGuardState extends ConsumerState<AppGuard> {
   StreamSubscription<String>? _taps;
   bool _planned = false;
 
+  /// The page of a call is open, so it may lie over the lock of the phone.
+  Timer? _callShows;
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +55,7 @@ class _AppGuardState extends ConsumerState<AppGuard> {
   void dispose() {
     widget.router.routerDelegate.removeListener(_plan);
     unawaited(_taps?.cancel());
+    _callShows?.cancel();
     super.dispose();
   }
 
@@ -74,6 +81,7 @@ class _AppGuardState extends ConsumerState<AppGuard> {
     final router = widget.router;
     if (router.routerDelegate.currentConfiguration.isEmpty) return;
     final here = router.state.matchedLocation;
+    _overTheLock(data, here);
 
     if (data.signedOut case final why?) {
       _data = null;
@@ -102,6 +110,22 @@ class _AppGuardState extends ConsumerState<AppGuard> {
       return;
     }
     _openWanted(data, here);
+  }
+
+  /// Only the page of a call may lie there. Whoever holds the phone must not get to the chats that way.
+  void _overTheLock(StoreData data, String here) {
+    final call = data.call;
+    if (here == Routes.call && call != null) {
+      // Not while the page under it can still be seen.
+      _callShows ??= Timer(EdrakMotions.settle, () {
+        unawaited(ref.read(callPhoneProvider).showCall());
+      });
+    } else if (_callShows case final timer?) {
+      timer.cancel();
+      _callShows = null;
+      final goesOn = call != null && !call.over;
+      unawaited(ref.read(callPhoneProvider).leaveCall(ask: goesOn));
+    }
   }
 
   void _openWanted(StoreData data, String here) {
@@ -147,7 +171,8 @@ class _AppGuardState extends ConsumerState<AppGuard> {
         _plan();
       }, weak: true)
       ..listen(versionProvider, (_, _) => _plan())
-      ..listen(pushAddressProvider, (_, _) {});
+      ..listen(pushAddressProvider, (_, _) {})
+      ..listen(callKeeperProvider, (_, _) {});
     return widget.child;
   }
 }

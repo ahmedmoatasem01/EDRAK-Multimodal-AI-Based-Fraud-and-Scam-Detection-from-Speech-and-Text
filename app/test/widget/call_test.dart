@@ -8,9 +8,12 @@ import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/call/call_time.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
+import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/texts.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../call_phone.dart';
 import '../picture_data.dart';
 import '../still_store.dart';
 import 'chat_test.dart' show idOf, openChat;
@@ -303,6 +306,75 @@ void main() {
     await app.wait();
     expect(find.byType(CallScreen), findsOneWidget);
     expect(find.bySemanticsLabel(Texts.answer), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets('only the page of the call lies over the lock of the phone', (
+    tester,
+  ) async {
+    final phone = TestCallPhone();
+    final app = await OpenApp.start(
+      tester,
+      script: Script.bankScamCall,
+      calls: phone,
+    );
+    await app.until(() => app.data.call != null);
+    // The chats can still be seen under the page that comes in.
+    expect(phone.did.where((one) => one == 'show'), isEmpty);
+    await app.wait();
+    expect(phone.did.last, 'show');
+    await app.tap(find.bySemanticsLabel(Texts.answer));
+    await app.tap(find.text(Texts.accept));
+    await app.until(() => app.data.call!.state == CallState.connected);
+    expect(phone.did, isNot(contains('leave true')));
+    // Into the app in the middle of the call: the phone asks for its PIN.
+    await app.tap(find.bySemanticsLabel(Texts.backToChat));
+    expect(phone.did.last, 'leave true');
+    await app.tap(find.byType(CallBar));
+    await app.wait();
+    expect(phone.did.last, 'show');
+    await app.tap(find.bySemanticsLabel(Texts.endCall));
+    await app.until(() => app.data.call == null);
+    await tester.pump();
+    expect(phone.did.last, 'leave false');
+    await app.toTheEnd();
+    await app.close();
+  });
+
+  testWidgets('"Back" puts the app away in a call, and closes it otherwise', (
+    tester,
+  ) async {
+    final phone = TestCallPhone();
+    final app = await OpenApp.start(
+      tester,
+      script: Script.bankScamCall,
+      calls: phone,
+    );
+    PopScope back() => tester.widget<PopScope>(
+      find
+          .descendant(
+            of: find.byType(ShellScreen),
+            matching: find.byWidgetPredicate((one) => one is PopScope),
+          )
+          .first,
+    );
+    expect(back().canPop, isTrue);
+    await app.until(() => app.data.call != null);
+    await app.wait();
+    final shell = find.byType(ShellScreen, skipOffstage: false);
+    expect(shell, findsOneWidget);
+    await app.tap(find.bySemanticsLabel(Texts.answer));
+    await app.tap(find.text(Texts.accept));
+    await app.tap(find.bySemanticsLabel(Texts.backToChat));
+    await app.tap(find.bySemanticsLabel(Texts.back));
+    expect(find.byType(ChatsPage), findsOneWidget);
+    expect(back().canPop, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(phone.did.last, 'hide');
+    await app.toTheEnd();
+    await app.callIsOver();
+    expect(back().canPop, isTrue);
     await app.close();
   });
 
