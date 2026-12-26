@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:edrak/data/backend_provider.dart';
@@ -7,7 +8,7 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/pill_button.dart';
 import 'package:edrak/features/gallery/gallery_screen.dart';
-import 'package:edrak/features/gallery/script_screen.dart';
+import 'package:edrak/router.dart';
 
 /// Only in the dev build: the gallery, and the scripts of the fake back end. Its texts are for the team, so they are
 /// not in `docs/COPY.md`.
@@ -43,7 +44,7 @@ class DevMenuScreen extends ConsumerWidget {
                   ref.invalidate(
                     backendProvider,
                   ); // the same script again starts at its beginning
-                  open(const ScriptScreen());
+                  context.go(Routes.chats);
                 },
               ),
             ],

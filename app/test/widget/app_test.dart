@@ -2,7 +2,7 @@ import 'package:edrak/app.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/design/tokens.dart';
-import 'package:edrak/features/gallery/script_screen.dart';
+import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +32,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(ScriptScreen), findsOneWidget);
+      expect(find.byType(ChatsPage), findsOneWidget);
       expect(find.byType(WelcomeScreen), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
@@ -55,7 +55,7 @@ void main() {
       await tester.pump();
       await tester.pump(script.answer + const Duration(milliseconds: 50));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(ScriptScreen), findsOneWidget);
+      expect(find.byType(ChatsPage), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

@@ -99,6 +99,9 @@ abstract final class EdrakMotions {
     Cubic(0.2, 0.8, 0.2, 1),
   );
 
+  /// How far a page rises then. From `design/ui_handoff/source/Chats.dc.html`.
+  static const double listSwapRise = 8;
+
   /// Repeats while the other person types.
   static const typingDots = EdrakMotion(
     Duration(milliseconds: 1200),
