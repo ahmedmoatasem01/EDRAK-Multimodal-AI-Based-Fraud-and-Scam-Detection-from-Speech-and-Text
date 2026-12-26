@@ -225,10 +225,17 @@ def main() -> int:
         migrate(url)
         with tempfile.TemporaryDirectory() as folder, open(ROOT / "app/build/load_server.txt", "wb") as out:
             given = {"EDRAK_DATABASE_URL": url, "EDRAK_NOTE_DIR": str(Path(folder) / "notes"), "EDRAK_SITE_AGE": "off"}
+            given["EDRAK_QUEUE_KEY_DIR"] = str(Path(folder) / "keys")
             line = [sys.executable, "-m", "uvicorn", "edrak_server.main:app", "--port", str(PORT)]
             server = subprocess.Popen(line, stdout=out, stderr=out, env=os.environ | given)
             try:
-                good = asyncio.run(run(Settings(database_url=url, checking="off"), count, pause_s))
+                good = asyncio.run(
+                    run(
+                        Settings(database_url=url, checking="off", queue_key_dir=str(Path(folder) / "keys")),
+                        count,
+                        pause_s,
+                    )
+                )
             finally:
                 server.terminate()
                 server.wait()

@@ -25,6 +25,7 @@ from edrak_server.services.deletion import Deletion
 from edrak_server.services.email import Mailer
 from edrak_server.services.feedback import Feedbacks
 from edrak_server.services.google import Google
+from edrak_server.services.keys import QueueKeys
 from edrak_server.services.listeners import Listeners
 from edrak_server.services.live import Live
 from edrak_server.services.livekit import Rooms
@@ -60,8 +61,9 @@ class Services:
         self.people = People(self.sessions)
         self.reports = Reports(self.sessions)
         self.ticks = Ticks(self.sessions)
-        self.notes = Notes(self.sessions, settings)
-        self.queue = Queue(self.sessions, settings)
+        self.keys = QueueKeys(Path(settings.queue_key_dir), datetime.now(UTC))
+        self.notes = Notes(self.sessions, settings, self.keys)
+        self.queue = Queue(self.sessions, settings, self.keys)
         self.retention = Retention(self.sessions, self.queue, self.notes)
         self.slots = Slots()
         self.rooms = Rooms(settings)

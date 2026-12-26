@@ -1,11 +1,13 @@
 """The commands of the team (task 4.8)."""
 
+import argparse
+import io
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
-from edrak_server.cli import main
+from edrak_server.cli import _parser, main
 from edrak_server.db import models as m
 from edrak_server.services.crypto import keyed_hash
 from sqlalchemy import select
@@ -157,3 +159,25 @@ def test_a_database_that_is_gone(server, capsys):
     gone = replace(server.tools.settings, database_url="postgresql+asyncpg://edrak:edrak_dev@127.0.0.1:1/edrak")
     assert main(["--member", "Ahmed", "invites", "1"], settings=gone) == 1
     assert "edrak_dev" not in capsys.readouterr().err
+
+
+def test_no_command_works_without_being_written_down(server, team, monkeypatch):
+    """Every command there is (task 8.7). A new one that forgets it fails here."""
+    commands = next(one for one in _parser()._actions if isinstance(one, argparse._SubParsersAction)).choices
+    account = server.person("Nour")["account_id"]
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    more = {"invites": ("1",), "verify": (account, "--sites", "bank.example"), "reports": (), "after-restore": ()}
+
+    async def report(db) -> None:
+        mona = uuid.UUID(mine["account_id"])
+        kind = {"kind": "person", "reason": "scam", "client_id": uuid.uuid4(), "report_id": uuid.uuid4()}
+        db.add(m.AccountReport(reporter_id=mona, reported_id=uuid.UUID(account), **kind))
+
+    mine = server.person("Mona")
+    server.db(report)
+    order = sorted(commands, key=lambda one: (one == "delete", one == "restore", one == "suspend", one))
+    for command in order:
+        answers = ("DELETE",) if command == "delete" else ()
+        assert team(command, *more.get(command, (account,)), answers=answers)[0] == 0, command
+    assert [one[1] for one in written_down(server) if one[1] != "show"] == [one for one in order if one != "show"]
+    assert "show" in {one[1] for one in written_down(server)}

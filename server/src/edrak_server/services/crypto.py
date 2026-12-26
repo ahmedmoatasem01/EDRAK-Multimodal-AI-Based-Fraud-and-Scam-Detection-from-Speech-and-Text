@@ -16,6 +16,8 @@ Purpose = Literal["code", "invite", "refresh", "next_refresh", "account", "queue
 _INVITE_LETTERS = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 _INVITE_LENGTH = 12
 
+KEY_ID_LENGTH = 16
+
 
 def keyed_hash(key: str, purpose: Purpose, *parts: str) -> bytes:
     """The purpose is a part of it, so a hash of one kind never fits another."""
@@ -30,7 +32,7 @@ class Box:
 
     def __init__(self, key: str) -> None:
         # Says which key it was, and nothing about the key.
-        self.key_id = keyed_hash(key, "queue_id").hex()[:16]
+        self.key_id = keyed_hash(key, "queue_id").hex()[:KEY_ID_LENGTH]
         self._cipher = AESGCM(keyed_hash(key, "queue"))
 
     def close(self, content: bytes, bound: bytes) -> bytes:

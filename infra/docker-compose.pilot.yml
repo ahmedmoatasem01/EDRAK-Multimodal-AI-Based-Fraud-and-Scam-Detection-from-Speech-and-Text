@@ -54,6 +54,8 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - notes:/var/lib/edrak/notes
+      # The keys for what waits for a phone. No other container has them, and no backup.
+      - queue_keys:/var/lib/edrak/keys
       # The files for the pushes. They must be readable for the user 10001.
       - ${EDRAK_KEYS_DIR:-/etc/edrak}:/etc/edrak:ro
     depends_on:
@@ -129,4 +131,5 @@ services:
 volumes:
   postgres:
   notes:
+  queue_keys:
   caddy:

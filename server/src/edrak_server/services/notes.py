@@ -21,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.logging import log
-from edrak_server.services.crypto import Box
+from edrak_server.services.crypto import KEY_ID_LENGTH
+from edrak_server.services.keys import QueueKeys
 
 # A file is written before its row. So a young file without a row is no mistake.
 _YOUNG_S = 60 * 60
@@ -38,15 +39,16 @@ class NewNote:
 
 
 class Notes:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], settings: Settings) -> None:
-        self._sessions = sessions
-        self._box = Box(settings.queue_key)
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], settings: Settings, keys: QueueKeys) -> None:
+        self._sessions, self._keys = sessions, keys
         self._folder = Path(settings.note_dir)
 
     async def store(self, sound: bytes, duration_s: float, sha256: bytes) -> NewNote:
         note_id = uuid.uuid4()
         file_ref = uuid.uuid4().hex
-        await asyncio.to_thread(self._write, file_ref, self._box.close(sound, _place(note_id)))
+        key_id, closed = self._keys.close(sound, _place(note_id))
+        # The file begins with the id of its key.
+        await asyncio.to_thread(self._write, file_ref, key_id.encode() + closed)
         return NewNote(note_id, file_ref, duration_s, sha256)
 
     def _write(self, file_ref: str, closed: bytes) -> None:
@@ -76,7 +78,8 @@ class Notes:
     async def _open(self, note_id: uuid.UUID, file_ref: str) -> bytes | None:
         try:
             closed = await asyncio.to_thread((self._folder / file_ref).read_bytes)
-            return self._box.open(closed, _place(note_id))
+            key_id, closed = closed[:KEY_ID_LENGTH].decode("ascii", "replace"), closed[KEY_ID_LENGTH:]
+            return self._keys.open(key_id, closed, _place(note_id))
         except (FileNotFoundError, InvalidTag) as error:
             log("note_unreadable", level=logging.ERROR, error=error, note_id=note_id)
             return None

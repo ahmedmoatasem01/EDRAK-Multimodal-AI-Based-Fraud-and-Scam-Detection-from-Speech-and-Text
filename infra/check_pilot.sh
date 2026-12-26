@@ -15,7 +15,6 @@ ACME_EMAIL=nobody@mail.example
 POSTGRES_PASSWORD=$(key)
 EDRAK_HASH_KEY=$(key)
 EDRAK_TOKEN_KEY=$(key)
-EDRAK_QUEUE_KEY=$(key)
 EDRAK_LISTENER_KEY=$(key)
 LIVEKIT_API_SECRET=$(key)
 EDRAK_MAIL_HOST=mail.example
@@ -72,10 +71,20 @@ nothing() {
 }
 nothing "no private value by its shape in the database, the logs and the voice notes" bash infra/scan.sh
 EDRAK_KNOWN=/tmp/known nothing "none of the values that were said" bash infra/scan.sh
+# The key of the queue lies only where the server's own user can read it (task 8.7).
+keys=/var/lib/edrak/keys
+is() { [[ $2 == "$3" ]] && echo "ok    $1" || { echo "WRONG $1: $2"; exit 1; }; }
+is "only the server's own user can read the key of the queue" \
+  "$("${compose[@]}" exec -T server sh -c "stat -c '%a %U' $keys $keys/* | tr '\n' ' '")" "700 edrak 400 edrak "
+is "no other container has it" "$(docker ps -q --filter label=com.docker.compose.project=edrak-check |
+  xargs docker inspect --format '{{.Name}} {{range .Mounts}}{{.Destination}} {{end}}' | grep -c $keys)" 1
+"${compose[@]}" exec -T server sh -c "cat $keys/* >> /tmp/known"
+is "it stands in no setting" "$(docker ps -q --filter label=com.docker.compose.project=edrak-check |
+  xargs docker inspect | grep -c "$("${compose[@]}" exec -T server sh -c "cat $keys/*")" || true)" 0
 # The whole database as text, with the queue and the tables that the scan leaves out.
 known() { "${compose[@]}" exec -T server python -m edrak_server.scan --known /tmp/known text; }
 dump() { "${compose[@]}" exec -T postgres pg_dump -U edrak "$@" edrak | known; }
-nothing "none of them in all of the tables" dump
+nothing "none of them, and no key, in all of the tables" dump
 # So that nothing found means nothing there.
 if echo "it is 4111-1111 11111111" | known > /dev/null; then echo "WRONG the scan is blind"; exit 1; fi
 backup now
@@ -86,7 +95,7 @@ opened() {
 }
 [[ $(opened | grep -c "COPY public.cards") == 1 ]] || { echo "WRONG the backup was not opened"; exit 1; }
 in_backup() { opened | known; }
-nothing "none of them in a backup that was opened" in_backup
+nothing "none of them, and no key, in a backup that was opened" in_backup
 unset EDRAK_COMPOSE
 sql() { "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -qAtU edrak -d edrak "$@"; }
 for one in Horizon Mona; do sql -c "UPDATE accounts SET status = 'deleting' WHERE display_name = '$one'"; done
@@ -110,7 +119,6 @@ delete_the_closed
 sql -c "TRUNCATE deleted_accounts"
 
 # --- A backup comes back (task 8.3) ---
-is() { [[ $2 == "$3" ]] && echo "ok    $1" || { echo "WRONG $1: $2"; exit 1; }; }
 stays=11111111-1111-1111-1111-111111111111 goes=22222222-2222-2222-2222-222222222222
 sql -c "INSERT INTO accounts (account_id, email) VALUES ('$stays', 'stays@mail.example'), ('$goes', 'goes@mail.example')" \
   -c "INSERT INTO delivery_queue (item_id, recipient_account_id, kind, payload, key_id, expires_at)

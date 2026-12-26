@@ -61,11 +61,12 @@ class Settings:
     # Signs the access tokens.
     token_key: str = field(default="only-for-a-laptop-token-key-00000", repr=False)
 
-    # Encrypts what waits for a phone. With a new key, everything that waits now is lost.
-    queue_key: str = field(default="only-for-a-laptop-queue-key-00000", repr=False)
+    # The folder of the keys that encrypt what waits for a phone. The server makes them itself (services/keys.py). When
+    # one is lost, what it closed is lost too. Git ignores this folder.
+    queue_key_dir: str = "data/keys"
     # After this an item is given up.
     queue_days: int = 30
-    # Where the sound of voice notes waits, encrypted with the same key. Git ignores this folder.
+    # Where the sound of voice notes waits, encrypted with the same keys. Git ignores this folder.
     note_dir: str = "data/notes"
     # For one account. Five minutes are more than a megabyte, and a full disk would stop everybody.
     notes_per_hour: int = 120

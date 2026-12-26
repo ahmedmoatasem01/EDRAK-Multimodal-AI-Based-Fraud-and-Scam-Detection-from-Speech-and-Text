@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from edrak_server.db import models as m
 from edrak_server.guard import RateLimit
-from edrak_server.services.crypto import Box
+from edrak_server.services.keys import QueueKeys
 from sqlalchemy import select, update
 
 
@@ -270,7 +270,7 @@ def test_what_nobody_fetched_is_forgotten(server, two):
     assert (files(server), rows(server)) == ([], [])
 
 
-def test_a_file_that_does_not_open(server, two, logs):
+def test_a_file_that_does_not_open(server, two, logs, tmp_path):
     one, other = (send(server, two.nour, two.chat, sound()).json() for _ in range(2))
     # Exchanged, changed, gone.
     first, second = files(server)
@@ -283,7 +283,7 @@ def test_a_file_that_does_not_open(server, two, logs):
     assert fetch(server, two.mona, other["note_id"]).status_code == 404
     assert logs.getvalue().count("note_unreadable") == 2
     third = send(server, two.nour, two.chat, sound()).json()
-    server.tools.notes._box = Box("another-key-of-thirty-two-letters")
+    server.tools.notes._keys = QueueKeys(tmp_path / "other", server.time)
     assert fetch(server, two.mona, third["note_id"]).status_code == 404
 
 
