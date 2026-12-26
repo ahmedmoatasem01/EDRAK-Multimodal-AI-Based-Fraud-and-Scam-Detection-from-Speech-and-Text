@@ -1,0 +1,12 @@
+{
+ "type": "item",
+ "kind": "call",
+ "item_id": "6ae09d7a-db50-5a54-a7be-6968c77f6b77",
+ "call_id": "6052e98e-5986-5733-ae4a-8b3173b5aa76",
+ "conversation_id": "c9a39104-5843-5b5e-bf53-d8b9a9822bfe",
+ "from": "73e9b650-f796-5410-a728-4b48a6de25ec",
+ "started_at": 1796407200.0,
+ "duration_s": 46.0,
+ "end_reason": "hung_up",
+ "warned": true
+}

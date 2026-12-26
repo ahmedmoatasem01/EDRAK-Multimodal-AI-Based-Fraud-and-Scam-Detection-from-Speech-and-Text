@@ -1,0 +1,62 @@
+{
+ "method": "GET",
+ "path": "/v1/conversations/{conversation_id}/protection",
+ "request": null,
+ "answer": {
+  "conversation_id": "350e8e9a-584b-5b79-a708-115535fe720c",
+  "event_id": "1a1e008e-afcd-5ae1-bb3c-81b3dfdd0db4",
+  "card_id": "G01-03",
+  "revision": 0,
+  "decision_seq": 3,
+  "decided_at": 1796407265.4,
+  "level": "WARN",
+  "checked": true,
+  "reason": {
+   "template": "warn:request",
+   "facts": {
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "asked_again": 0,
+    "tactics": [
+     "ANTI_VERIFICATION",
+     "AUTHORITY_IMPERSONATION",
+     "FEAR_INTIMIDATION",
+     "URGENCY_SCARCITY"
+    ],
+    "rule": "P4",
+    "rule_line": "No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+    "claims_to_be": "Horizon Bank"
+   }
+  },
+  "help": null,
+  "ui": {
+   "sound": true,
+   "vibrate": true,
+   "full_screen": false,
+   "protection_notice": false,
+   "badges": [
+    "unverified_brand_claim"
+   ],
+   "show_to_other_party": false
+  },
+  "slots": [
+   {
+    "slot_id": "s1",
+    "action": "DISCLOSE_SECRET",
+    "object_type": "OTP",
+    "status": "pending",
+    "level": "WARN"
+   }
+  ],
+  "text": "This account claims to be Horizon Bank but is not verified; it is asking you to share a one-time code. They are telling you not to check, claiming authority, scaring you and rushing you. No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+  "links": [],
+  "marks": [
+   {
+    "event_id": "1a1e008e-afcd-5ae1-bb3c-81b3dfdd0db4",
+    "start": 55,
+    "end": 67
+   }
+  ]
+ }
+}

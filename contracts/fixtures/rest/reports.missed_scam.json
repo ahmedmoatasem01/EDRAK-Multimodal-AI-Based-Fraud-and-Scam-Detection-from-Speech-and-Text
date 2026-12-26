@@ -1,0 +1,14 @@
+{
+ "method": "POST",
+ "path": "/v1/reports",
+ "request": {
+  "client_id": "bb8e9dca-b480-5f9e-9cd6-2f53c7a4d2e4",
+  "kind": "missed_scam",
+  "reason": "scam",
+  "conversation_id": "fef8e6d3-a316-58f2-86a9-01691a63a5de",
+  "event_id": "df448388-afea-5ee0-a6b1-b4c9972435ea"
+ },
+ "answer": {
+  "report_id": "33f40aa3-2adc-532b-8dd9-5510a3c017b7"
+ }
+}

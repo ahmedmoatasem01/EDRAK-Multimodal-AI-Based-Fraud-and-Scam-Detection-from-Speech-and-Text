@@ -1,0 +1,6 @@
+{
+ "error": {
+  "code": "too_many_tries",
+  "retry_after_s": 600
+ }
+}

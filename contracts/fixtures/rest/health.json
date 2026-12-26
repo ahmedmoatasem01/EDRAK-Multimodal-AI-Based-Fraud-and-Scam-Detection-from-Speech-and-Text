@@ -1,0 +1,16 @@
+{
+ "method": "GET",
+ "path": "/v1/health",
+ "request": null,
+ "answer": {
+  "status": "ok",
+  "slots": {
+   "text": "stand-in",
+   "speech_notes": "stand-in",
+   "speech_calls": "stand-in",
+   "links": "stand-in",
+   "language": "stand-in",
+   "learning": "stand-in"
+  }
+ }
+}

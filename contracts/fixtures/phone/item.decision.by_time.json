@@ -1,0 +1,26 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "35a611f8-3eee-5f13-98cb-ccc2b51f9c65",
+ "conversation_id": "a13c4fa6-161a-5ab4-a322-d741e090a01c",
+ "event_id": "f9919dc1-87ea-5679-941e-6255a609cb59",
+ "card_id": "G06-04",
+ "revision": 1,
+ "decision_seq": 5,
+ "decided_at": 1796580180.0,
+ "level": "SAFE",
+ "reason": null,
+ "help": null,
+ "ui": {
+  "sound": false,
+  "vibrate": false,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [
+   "unverified_brand_claim"
+  ],
+  "show_to_other_party": false
+ },
+ "slots": [],
+ "text": ""
+}

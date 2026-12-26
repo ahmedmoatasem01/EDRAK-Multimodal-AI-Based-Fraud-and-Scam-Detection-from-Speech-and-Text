@@ -1,0 +1,51 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "069a481d-e202-5a6c-9414-f40e33a3c51b",
+ "conversation_id": "c9a39104-5843-5b5e-bf53-d8b9a9822bfe",
+ "event_id": "e92db81c-571d-5544-9069-e8348437f7d7",
+ "card_id": "G02-07",
+ "revision": 0,
+ "decision_seq": 7,
+ "decided_at": 1796407234.6,
+ "level": "WARN",
+ "checked": true,
+ "reason": {
+  "template": "warn:request",
+  "facts": {
+   "action": "DISCLOSE_SECRET",
+   "object_type": "OTP",
+   "status": "pending",
+   "asked_again": 0,
+   "tactics": [
+    "URGENCY_SCARCITY"
+   ],
+   "rule": "P4",
+   "rule_line": "No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+   "claims_to_be": "Horizon Bank"
+  }
+ },
+ "help": null,
+ "ui": {
+  "sound": true,
+  "vibrate": true,
+  "full_screen": true,
+  "protection_notice": false,
+  "badges": [
+   "unverified_brand_claim"
+  ],
+  "show_to_other_party": false
+ },
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "DISCLOSE_SECRET",
+   "object_type": "OTP",
+   "status": "pending",
+   "level": "WARN"
+  }
+ ],
+ "text": "This account claims to be Horizon Bank but is not verified; it is asking you to share a one-time code. They are rushing you. No bank, wallet or friend needs a code, PIN or password that was sent to you.",
+ "links": [],
+ "marks": []
+}

@@ -1,0 +1,110 @@
+{
+ "type": "segment",
+ "call_id": "6052e98e-5986-5733-ae4a-8b3173b5aa76",
+ "speaker": "73e9b650-f796-5410-a728-4b48a6de25ec",
+ "segment_id": "G02-07",
+ "final": true,
+ "words": [
+  {
+   "w": "Read",
+   "start_s": 28.5,
+   "end_s": 28.781,
+   "conf": 0.92
+  },
+  {
+   "w": "me",
+   "start_s": 28.781,
+   "end_s": 29.062,
+   "conf": 0.92
+  },
+  {
+   "w": "the",
+   "start_s": 29.062,
+   "end_s": 29.344,
+   "conf": 0.92
+  },
+  {
+   "w": "six",
+   "start_s": 29.344,
+   "end_s": 29.625,
+   "conf": 0.92
+  },
+  {
+   "w": "digits",
+   "start_s": 29.625,
+   "end_s": 29.906,
+   "conf": 0.92
+  },
+  {
+   "w": "as",
+   "start_s": 29.906,
+   "end_s": 30.188,
+   "conf": 0.92
+  },
+  {
+   "w": "soon",
+   "start_s": 30.188,
+   "end_s": 30.469,
+   "conf": 0.92
+  },
+  {
+   "w": "as",
+   "start_s": 30.469,
+   "end_s": 30.75,
+   "conf": 0.92
+  },
+  {
+   "w": "it",
+   "start_s": 30.75,
+   "end_s": 31.031,
+   "conf": 0.92
+  },
+  {
+   "w": "arrives,",
+   "start_s": 31.031,
+   "end_s": 31.312,
+   "conf": 0.92
+  },
+  {
+   "w": "so",
+   "start_s": 31.312,
+   "end_s": 31.594,
+   "conf": 0.92
+  },
+  {
+   "w": "I",
+   "start_s": 31.594,
+   "end_s": 31.875,
+   "conf": 0.92
+  },
+  {
+   "w": "can",
+   "start_s": 31.875,
+   "end_s": 32.156,
+   "conf": 0.92
+  },
+  {
+   "w": "cancel",
+   "start_s": 32.156,
+   "end_s": 32.438,
+   "conf": 0.92
+  },
+  {
+   "w": "the",
+   "start_s": 32.438,
+   "end_s": 32.719,
+   "conf": 0.92
+  },
+  {
+   "w": "transfer.",
+   "start_s": 32.719,
+   "end_s": 33.0,
+   "conf": 0.92
+  }
+ ],
+ "mean_conf": 0.92,
+ "speech_ratio": 0.9,
+ "recogniser": "example-recogniser",
+ "start_at": 1796407228.5,
+ "end_at": 1796407233.0
+}

@@ -1,0 +1,8 @@
+{
+ "method": "POST",
+ "path": "/v1/calls/{call_id}/answer",
+ "request": null,
+ "answer": {
+  "state": "answered"
+ }
+}

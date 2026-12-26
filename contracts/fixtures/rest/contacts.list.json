@@ -1,0 +1,36 @@
+{
+ "method": "GET",
+ "path": "/v1/contacts",
+ "request": null,
+ "answer": [
+  {
+   "account_id": "4f6868a8-2121-58c0-bb9b-079624ab8627",
+   "display_name": "Horizon Bank Security",
+   "saved_name": null,
+   "verified_business": false,
+   "official_domains": [],
+   "blocked": false,
+   "conversation_id": "350e8e9a-584b-5b79-a708-115535fe720c"
+  },
+  {
+   "account_id": "0cd16b6a-1e8c-52f1-9685-efd509a481dd",
+   "display_name": "Horizon Bank",
+   "saved_name": "My bank",
+   "verified_business": true,
+   "official_domains": [
+    "horizonbank.example"
+   ],
+   "blocked": false,
+   "conversation_id": "f0928b4c-b0f8-58b2-89fe-b774a925c860"
+  },
+  {
+   "account_id": "d4017b93-8b79-53c5-b752-4b01b0e2b520",
+   "display_name": "Mona",
+   "saved_name": "Mona",
+   "verified_business": false,
+   "official_domains": [],
+   "blocked": false,
+   "conversation_id": "d633fd92-4473-55c0-86c7-c72ff74676e8"
+  }
+ ]
+}

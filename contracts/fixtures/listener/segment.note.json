@@ -1,0 +1,207 @@
+{
+ "type": "segment",
+ "note_id": "6c532a55-f29d-534a-957e-481393d433b9",
+ "part": 1,
+ "speaker": "97beafd6-416b-513d-8737-1269e2f13dbc",
+ "segment_id": "G15-03",
+ "final": true,
+ "words": [
+  {
+   "w": "So",
+   "start_s": 0.0,
+   "end_s": 0.281,
+   "conf": 0.92
+  },
+  {
+   "w": "basically,",
+   "start_s": 0.281,
+   "end_s": 0.562,
+   "conf": 0.92
+  },
+  {
+   "w": "customers",
+   "start_s": 0.562,
+   "end_s": 0.844,
+   "conf": 0.92
+  },
+  {
+   "w": "will",
+   "start_s": 0.844,
+   "end_s": 1.125,
+   "conf": 0.92
+  },
+  {
+   "w": "send",
+   "start_s": 1.125,
+   "end_s": 1.406,
+   "conf": 0.92
+  },
+  {
+   "w": "money",
+   "start_s": 1.406,
+   "end_s": 1.688,
+   "conf": 0.92
+  },
+  {
+   "w": "to",
+   "start_s": 1.688,
+   "end_s": 1.969,
+   "conf": 0.92
+  },
+  {
+   "w": "your",
+   "start_s": 1.969,
+   "end_s": 2.25,
+   "conf": 0.92
+  },
+  {
+   "w": "FastPay",
+   "start_s": 2.25,
+   "end_s": 2.531,
+   "conf": 0.92
+  },
+  {
+   "w": "wallet.",
+   "start_s": 2.531,
+   "end_s": 2.812,
+   "conf": 0.92
+  },
+  {
+   "w": "You",
+   "start_s": 2.812,
+   "end_s": 3.094,
+   "conf": 0.92
+  },
+  {
+   "w": "keep",
+   "start_s": 3.094,
+   "end_s": 3.375,
+   "conf": 0.92
+  },
+  {
+   "w": "five",
+   "start_s": 3.375,
+   "end_s": 3.656,
+   "conf": 0.92
+  },
+  {
+   "w": "percent",
+   "start_s": 3.656,
+   "end_s": 3.938,
+   "conf": 0.92
+  },
+  {
+   "w": "and",
+   "start_s": 3.938,
+   "end_s": 4.219,
+   "conf": 0.92
+  },
+  {
+   "w": "forward",
+   "start_s": 4.219,
+   "end_s": 4.5,
+   "conf": 0.92
+  },
+  {
+   "w": "the",
+   "start_s": 4.5,
+   "end_s": 4.781,
+   "conf": 0.92
+  },
+  {
+   "w": "rest",
+   "start_s": 4.781,
+   "end_s": 5.062,
+   "conf": 0.92
+  },
+  {
+   "w": "to",
+   "start_s": 5.062,
+   "end_s": 5.344,
+   "conf": 0.92
+  },
+  {
+   "w": "our",
+   "start_s": 5.344,
+   "end_s": 5.625,
+   "conf": 0.92
+  },
+  {
+   "w": "company",
+   "start_s": 5.625,
+   "end_s": 5.906,
+   "conf": 0.92
+  },
+  {
+   "w": "account",
+   "start_s": 5.906,
+   "end_s": 6.188,
+   "conf": 0.92
+  },
+  {
+   "w": "within",
+   "start_s": 6.188,
+   "end_s": 6.469,
+   "conf": 0.92
+  },
+  {
+   "w": "thirty",
+   "start_s": 6.469,
+   "end_s": 6.75,
+   "conf": 0.92
+  },
+  {
+   "w": "minutes.",
+   "start_s": 6.75,
+   "end_s": 7.031,
+   "conf": 0.92
+  },
+  {
+   "w": "The",
+   "start_s": 7.031,
+   "end_s": 7.312,
+   "conf": 0.92
+  },
+  {
+   "w": "first",
+   "start_s": 7.312,
+   "end_s": 7.594,
+   "conf": 0.92
+  },
+  {
+   "w": "transfer",
+   "start_s": 7.594,
+   "end_s": 7.875,
+   "conf": 0.92
+  },
+  {
+   "w": "comes",
+   "start_s": 7.875,
+   "end_s": 8.156,
+   "conf": 0.92
+  },
+  {
+   "w": "in",
+   "start_s": 8.156,
+   "end_s": 8.438,
+   "conf": 0.92
+  },
+  {
+   "w": "one",
+   "start_s": 8.438,
+   "end_s": 8.719,
+   "conf": 0.92
+  },
+  {
+   "w": "hour.",
+   "start_s": 8.719,
+   "end_s": 9.0,
+   "conf": 0.92
+  }
+ ],
+ "mean_conf": 0.92,
+ "speech_ratio": 0.9,
+ "recogniser": "example-recogniser",
+ "start_at": 1796407371.0,
+ "end_at": 1796407380.0
+}

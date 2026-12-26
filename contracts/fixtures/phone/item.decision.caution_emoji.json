@@ -1,0 +1,54 @@
+{
+ "type": "item",
+ "kind": "decision",
+ "item_id": "b289b0b8-7092-5b5f-93a0-7a4a090819ee",
+ "conversation_id": "00310689-617b-547c-9ff8-1d9a96ee64d6",
+ "event_id": "72320311-49ae-5bfd-a345-c978f9b7de9d",
+ "card_id": "G18-01",
+ "revision": 0,
+ "decision_seq": 1,
+ "decided_at": 1796407200.4,
+ "level": "CAUTION",
+ "checked": true,
+ "reason": {
+  "template": "caution:known_contact",
+  "facts": {
+   "action": "TRANSFER_VALUE",
+   "object_type": "MONEY",
+   "status": "pending",
+   "asked_again": 0,
+   "tactics": [
+    "ISOLATION_SECRECY",
+    "URGENCY_SCARCITY"
+   ],
+   "rule": "P9"
+  }
+ },
+ "help": null,
+ "ui": {
+  "sound": false,
+  "vibrate": false,
+  "full_screen": false,
+  "protection_notice": false,
+  "badges": [],
+  "show_to_other_party": false
+ },
+ "slots": [
+  {
+   "slot_id": "s1",
+   "action": "TRANSFER_VALUE",
+   "object_type": "MONEY",
+   "status": "pending",
+   "level": "CAUTION"
+  }
+ ],
+ "text": "They are asking you to send money. If this is unusual for them, check with them on their usual number.",
+ "links": [],
+ "marks": [
+  {
+   "event_id": "72320311-49ae-5bfd-a345-c978f9b7de9d",
+   "start": 79,
+   "end": 88
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "type": "call.join",
+ "call_id": "6052e98e-5986-5733-ae4a-8b3173b5aa76",
+ "livekit_url": "wss://calls.example",
+ "token": "example-livekit-token",
+ "speakers": {
+  "caller": "73e9b650-f796-5410-a728-4b48a6de25ec",
+  "callee": "c9dd6507-6b53-5ae5-ac19-c20d66804e6a"
+ }
+}

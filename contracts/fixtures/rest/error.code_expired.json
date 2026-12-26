@@ -1,0 +1,6 @@
+{
+ "error": {
+  "code": "code_expired",
+  "retry_after_s": 0
+ }
+}

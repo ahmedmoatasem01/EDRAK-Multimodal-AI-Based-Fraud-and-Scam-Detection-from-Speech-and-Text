@@ -1,0 +1,12 @@
+{
+ "type": "item",
+ "kind": "message",
+ "item_id": "ff55bebd-60d8-5751-bd15-f8b9b58f9368",
+ "event_id": "1a1e008e-afcd-5ae1-bb3c-81b3dfdd0db4",
+ "conversation_id": "350e8e9a-584b-5b79-a708-115535fe720c",
+ "seq": 3,
+ "from": "4f6868a8-2121-58c0-bb9b-079624ab8627",
+ "channel": "chat",
+ "sent_at": 1796407265.0,
+ "text": "Don't worry, we can reverse it now. You will receive a 6-digit code by SMS. Send it to me here within 2 minutes or the money will leave your account. Do not call the branch, that will delay the reversal."
+}

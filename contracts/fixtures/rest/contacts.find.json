@@ -1,0 +1,12 @@
+{
+ "method": "POST",
+ "path": "/v1/contacts/find",
+ "request": {
+  "email": "friend@mail.example"
+ },
+ "answer": {
+  "account_id": "d4017b93-8b79-53c5-b752-4b01b0e2b520",
+  "display_name": "Mona",
+  "verified_business": false
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "type": "hello",
+ "token": "example-access-token",
+ "device_id": "0cb344bc-330a-525c-86a7-8133e72c4d28",
+ "app_version": "0.1.0",
+ "protocol": 1
+}

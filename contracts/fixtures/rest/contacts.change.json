@@ -1,0 +1,16 @@
+{
+ "method": "PATCH",
+ "path": "/v1/contacts/{account_id}",
+ "request": {
+  "saved_name": "Mona"
+ },
+ "answer": {
+  "account_id": "d4017b93-8b79-53c5-b752-4b01b0e2b520",
+  "display_name": "Mona",
+  "saved_name": "Mona",
+  "verified_business": false,
+  "official_domains": [],
+  "blocked": false,
+  "conversation_id": "d633fd92-4473-55c0-86c7-c72ff74676e8"
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "type": "error",
+ "error": {
+  "code": "bad_request",
+  "retry_after_s": 0
+ }
+}

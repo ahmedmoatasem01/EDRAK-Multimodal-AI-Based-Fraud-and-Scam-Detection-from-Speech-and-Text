@@ -1,0 +1,14 @@
+{
+ "method": "POST",
+ "path": "/v1/reports",
+ "request": {
+  "client_id": "7c0392e1-8fc9-5443-84ba-1bec2ffe2e5a",
+  "kind": "person",
+  "reason": "scam",
+  "account_id": "cd81aa7b-2ec1-5c85-91a2-c38ec7e2c2e7",
+  "conversation_id": "a13c4fa6-161a-5ab4-a322-d741e090a01c"
+ },
+ "answer": {
+  "report_id": "bbf3491d-8a43-5be5-b673-3bb4e8c80e68"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "method": "GET",
+ "path": "/v1/calls/{call_id}",
+ "request": null,
+ "answer": {
+  "state": "ringing",
+  "end_reason": null,
+  "other_account_id": "73e9b650-f796-5410-a728-4b48a6de25ec"
+ }
+}

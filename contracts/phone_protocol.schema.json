@@ -1,0 +1,2636 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://edrak.example/contracts/phone/v1",
+  "title": "EDRAK phone protocol, version 1",
+  "description": "App and server, Appendix C of docs/PLAN.md. The schema is closed, so that a wrong field is found in tests. A phone ignores fields and types it does not know; a breaking change raises `protocol`. Parts of a decision come from edrak_contracts.schema.json.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "A UUID in small letters. Every id is one, except card_id and slot_id."
+    },
+    "time": {
+      "type": "number",
+      "minimum": 1500000000,
+      "description": "UTC, in seconds since 1970. Fractions are allowed."
+    },
+    "card_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Also names the viewer, so the two people of a chat never share one."
+    },
+    "slot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "email": {
+      "type": "string",
+      "pattern": "^[^@\\s]+@[^@\\s]+$",
+      "maxLength": 254
+    },
+    "error": {
+      "description": "The one shape of every REST error. Sign-in uses code_wrong, code_expired, too_many_tries, invite_needed and invite_wrong. POST /contacts/find uses not_found.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "retry_after_s"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z_]+$"
+            },
+            "retry_after_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "part_state": {
+      "enum": [
+        "on",
+        "basic",
+        "off"
+      ],
+      "description": "on: a real model checks. basic: the keyword stand-in checks. off: nothing checks (rule R10)."
+    },
+    "parts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chats",
+        "links",
+        "voice_notes",
+        "calls"
+      ],
+      "properties": {
+        "chats": {
+          "$ref": "#/$defs/part_state"
+        },
+        "links": {
+          "$ref": "#/$defs/part_state"
+        },
+        "voice_notes": {
+          "$ref": "#/$defs/part_state"
+        },
+        "calls": {
+          "$ref": "#/$defs/part_state"
+        }
+      }
+    },
+    "call_state": {
+      "enum": [
+        "ringing",
+        "answered",
+        "connecting",
+        "connected",
+        "ended"
+      ]
+    },
+    "end_reason": {
+      "enum": [
+        "hung_up",
+        "declined",
+        "notice_declined",
+        "missed",
+        "busy",
+        "cancelled",
+        "failed"
+      ]
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device_id",
+        "platform",
+        "app_version"
+      ],
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/id"
+        },
+        "platform": {
+          "enum": [
+            "android",
+            "ios"
+          ]
+        },
+        "app_version": {
+          "type": "string"
+        }
+      }
+    },
+    "link": {
+      "description": "start and end count UTF-16 units of the original text, as Dart does.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "start",
+        "end",
+        "site",
+        "risk"
+      ],
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/id"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1
+        },
+        "risk": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/link_risk"
+        }
+      }
+    },
+    "mark": {
+      "description": "Marked words: a place in a text, or a time in a voice note, counted from the start of the note.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event_id",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "event_id": {
+              "$ref": "#/$defs/id"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event_id",
+            "from_s",
+            "to_s"
+          ],
+          "properties": {
+            "event_id": {
+              "$ref": "#/$defs/id"
+            },
+            "from_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "to_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "decision_body": {
+      "description": "checked, links and marks belong to the message named by event_id. A decision made by time or by feedback has none of the three. note_id and part come only with a voice note. rules is sent only when the server setting for development is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conversation_id",
+        "event_id",
+        "card_id",
+        "revision",
+        "decision_seq",
+        "decided_at",
+        "level",
+        "reason",
+        "help",
+        "ui",
+        "slots",
+        "text"
+      ],
+      "properties": {
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "event_id": {
+          "$ref": "#/$defs/id"
+        },
+        "card_id": {
+          "$ref": "#/$defs/card_id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "decision_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Counts up per chat and person. The highest one gives the level, reason, help and requests of the chat."
+        },
+        "decided_at": {
+          "$ref": "#/$defs/time"
+        },
+        "level": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/level"
+        },
+        "reason": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/reason"
+        },
+        "help": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/help"
+        },
+        "ui": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/ui"
+        },
+        "slots": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/slots"
+        },
+        "text": {
+          "type": "string",
+          "description": "The full sentence of render(), for the details sheet. Empty when there is no reason."
+        },
+        "note_id": {
+          "$ref": "#/$defs/id"
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "checked": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/checked"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        },
+        "rules": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/rules"
+        }
+      },
+      "dependentRequired": {
+        "note_id": [
+          "part"
+        ],
+        "part": [
+          "note_id"
+        ],
+        "checked": [
+          "links",
+          "marks"
+        ],
+        "links": [
+          "checked",
+          "marks"
+        ],
+        "marks": [
+          "checked",
+          "links"
+        ]
+      }
+    },
+    "phone_message": {
+      "description": "Everything a phone may send over the WebSocket /v1/ws.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/hello"
+        },
+        {
+          "$ref": "#/$defs/message_send"
+        },
+        {
+          "$ref": "#/$defs/ack"
+        },
+        {
+          "$ref": "#/$defs/read"
+        },
+        {
+          "$ref": "#/$defs/typing"
+        },
+        {
+          "$ref": "#/$defs/feedback"
+        },
+        {
+          "$ref": "#/$defs/ping"
+        }
+      ]
+    },
+    "server_message": {
+      "description": "Everything the server may send over the WebSocket /v1/ws.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ready"
+        },
+        {
+          "$ref": "#/$defs/accepted"
+        },
+        {
+          "$ref": "#/$defs/rejected"
+        },
+        {
+          "$ref": "#/$defs/item_message"
+        },
+        {
+          "$ref": "#/$defs/item_decision"
+        },
+        {
+          "$ref": "#/$defs/item_call"
+        },
+        {
+          "$ref": "#/$defs/item_contact_gone"
+        },
+        {
+          "$ref": "#/$defs/status"
+        },
+        {
+          "$ref": "#/$defs/typing"
+        },
+        {
+          "$ref": "#/$defs/call"
+        },
+        {
+          "$ref": "#/$defs/feedback_saved"
+        },
+        {
+          "$ref": "#/$defs/parts_message"
+        },
+        {
+          "$ref": "#/$defs/signed_out"
+        },
+        {
+          "$ref": "#/$defs/pong"
+        },
+        {
+          "$ref": "#/$defs/error_message"
+        }
+      ]
+    },
+    "hello": {
+      "description": "The first message, within 5 seconds.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "token",
+        "device_id",
+        "app_version",
+        "protocol"
+      ],
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "token": {
+          "type": "string"
+        },
+        "device_id": {
+          "$ref": "#/$defs/id"
+        },
+        "app_version": {
+          "type": "string"
+        },
+        "protocol": {
+          "const": 1
+        }
+      }
+    },
+    "message_send": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "client_id",
+        "conversation_id",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "message.send"
+        },
+        "client_id": {
+          "$ref": "#/$defs/id"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      }
+    },
+    "ack": {
+      "description": "Sent only after the phone saved the items.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "item_ids"
+      ],
+      "properties": {
+        "type": {
+          "const": "ack"
+        },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "read": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "conversation_id",
+        "up_to_seq"
+      ],
+      "properties": {
+        "type": {
+          "const": "read"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "up_to_seq": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "typing": {
+      "description": "The same in both directions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "conversation_id",
+        "on"
+      ],
+      "properties": {
+        "type": {
+          "const": "typing"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "client_id",
+        "card_id",
+        "revision",
+        "slot_id",
+        "kind",
+        "at"
+      ],
+      "properties": {
+        "type": {
+          "const": "feedback"
+        },
+        "client_id": {
+          "$ref": "#/$defs/id"
+        },
+        "card_id": {
+          "$ref": "#/$defs/card_id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slot_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/slot_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/feedback/properties/kind"
+        },
+        "at": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "ping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "ping"
+        }
+      }
+    },
+    "ready": {
+      "description": "Then every waiting item follows, then the current status of every chat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "account_id",
+        "server_time"
+      ],
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "account_id": {
+          "$ref": "#/$defs/id"
+        },
+        "server_time": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "accepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "client_id",
+        "event_id",
+        "seq",
+        "at"
+      ],
+      "properties": {
+        "type": {
+          "const": "accepted"
+        },
+        "client_id": {
+          "$ref": "#/$defs/id"
+        },
+        "event_id": {
+          "$ref": "#/$defs/id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "rejected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "client_id",
+        "code"
+      ],
+      "properties": {
+        "type": {
+          "const": "rejected"
+        },
+        "client_id": {
+          "$ref": "#/$defs/id"
+        },
+        "code": {
+          "enum": [
+            "too_long",
+            "not_your_chat",
+            "account_gone",
+            "suspended",
+            "slow_down",
+            "bad_request"
+          ]
+        }
+      }
+    },
+    "item_message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "kind",
+        "item_id",
+        "event_id",
+        "conversation_id",
+        "seq",
+        "from",
+        "channel",
+        "sent_at"
+      ],
+      "properties": {
+        "type": {
+          "const": "item"
+        },
+        "kind": {
+          "const": "message"
+        },
+        "item_id": {
+          "$ref": "#/$defs/id"
+        },
+        "event_id": {
+          "$ref": "#/$defs/id"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "from": {
+          "$ref": "#/$defs/id"
+        },
+        "channel": {
+          "enum": [
+            "chat",
+            "voice_note"
+          ]
+        },
+        "sent_at": {
+          "$ref": "#/$defs/time"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "note_id",
+            "duration_s"
+          ],
+          "properties": {
+            "note_id": {
+              "$ref": "#/$defs/id"
+            },
+            "duration_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "channel": {
+              "const": "chat"
+            },
+            "note": false
+          }
+        },
+        {
+          "required": [
+            "note"
+          ],
+          "properties": {
+            "channel": {
+              "const": "voice_note"
+            },
+            "text": false
+          }
+        }
+      ]
+    },
+    "item_decision": {
+      "description": "checked, links and marks belong to the message named by event_id. A decision made by time or by feedback has none of the three. note_id and part come only with a voice note. rules is sent only when the server setting for development is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "kind",
+        "item_id",
+        "conversation_id",
+        "event_id",
+        "card_id",
+        "revision",
+        "decision_seq",
+        "decided_at",
+        "level",
+        "reason",
+        "help",
+        "ui",
+        "slots",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "item"
+        },
+        "kind": {
+          "const": "decision"
+        },
+        "item_id": {
+          "$ref": "#/$defs/id"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "event_id": {
+          "$ref": "#/$defs/id"
+        },
+        "card_id": {
+          "$ref": "#/$defs/card_id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "decision_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Counts up per chat and person. The highest one gives the level, reason, help and requests of the chat."
+        },
+        "decided_at": {
+          "$ref": "#/$defs/time"
+        },
+        "level": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/level"
+        },
+        "reason": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/reason"
+        },
+        "help": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/help"
+        },
+        "ui": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/ui"
+        },
+        "slots": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/slots"
+        },
+        "text": {
+          "type": "string",
+          "description": "The full sentence of render(), for the details sheet. Empty when there is no reason."
+        },
+        "note_id": {
+          "$ref": "#/$defs/id"
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "checked": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/checked"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        },
+        "rules": {
+          "$ref": "https://edrak.example/contracts/v1#/$defs/decision/properties/rules"
+        }
+      },
+      "dependentRequired": {
+        "note_id": [
+          "part"
+        ],
+        "part": [
+          "note_id"
+        ],
+        "checked": [
+          "links",
+          "marks"
+        ],
+        "links": [
+          "checked",
+          "marks"
+        ],
+        "marks": [
+          "checked",
+          "links"
+        ]
+      }
+    },
+    "item_call": {
+      "description": "One for each finished call.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "kind",
+        "item_id",
+        "call_id",
+        "conversation_id",
+        "from",
+        "started_at",
+        "duration_s",
+        "end_reason",
+        "warned"
+      ],
+      "properties": {
+        "type": {
+          "const": "item"
+        },
+        "kind": {
+          "const": "call"
+        },
+        "item_id": {
+          "$ref": "#/$defs/id"
+        },
+        "call_id": {
+          "$ref": "#/$defs/id"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "from": {
+          "$ref": "#/$defs/id"
+        },
+        "started_at": {
+          "$ref": "#/$defs/time"
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end_reason": {
+          "$ref": "#/$defs/end_reason"
+        },
+        "warned": {
+          "type": "boolean"
+        }
+      }
+    },
+    "item_contact_gone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "kind",
+        "item_id",
+        "account_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "item"
+        },
+        "kind": {
+          "const": "contact.gone"
+        },
+        "item_id": {
+          "$ref": "#/$defs/id"
+        },
+        "account_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "conversation_id",
+        "delivered_up_to",
+        "read_up_to"
+      ],
+      "properties": {
+        "type": {
+          "const": "status"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "delivered_up_to": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "read_up_to": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "call": {
+      "description": "checked is true only while the listener is there with a real speech model (rule R10). end_reason comes with the state ended, and only then.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "call_id",
+        "conversation_id",
+        "state",
+        "checked"
+      ],
+      "properties": {
+        "type": {
+          "const": "call"
+        },
+        "call_id": {
+          "$ref": "#/$defs/id"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "state": {
+          "$ref": "#/$defs/call_state"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "end_reason": {
+          "$ref": "#/$defs/end_reason"
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "ended"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "end_reason"
+        ]
+      },
+      "else": {
+        "properties": {
+          "end_reason": false
+        }
+      }
+    },
+    "feedback_saved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "client_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "feedback.saved"
+        },
+        "client_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "parts_message": {
+      "description": "When a part starts or stops checking. The same list as in GET /config.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "parts"
+      ],
+      "properties": {
+        "type": {
+          "const": "parts"
+        },
+        "parts": {
+          "$ref": "#/$defs/parts"
+        }
+      }
+    },
+    "signed_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "why"
+      ],
+      "properties": {
+        "type": {
+          "const": "signed_out"
+        },
+        "why": {
+          "enum": [
+            "other_phone",
+            "suspended",
+            "deleted",
+            "expired"
+          ]
+        }
+      }
+    },
+    "pong": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "pong"
+        }
+      }
+    },
+    "error_message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "error"
+      ],
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "error": {
+          "$ref": "#/$defs/error/properties/error"
+        }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "refresh"
+      ],
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "string"
+        }
+      }
+    },
+    "signed_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "refresh",
+        "account_id",
+        "is_new"
+      ],
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "string"
+        },
+        "account_id": {
+          "$ref": "#/$defs/id"
+        },
+        "is_new": {
+          "type": "boolean"
+        }
+      }
+    },
+    "profile": {
+      "description": "consent_version is null until the person agreed. display_name is empty until it was set.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "account_id",
+        "display_name",
+        "verified_business",
+        "status",
+        "consent_version"
+      ],
+      "properties": {
+        "account_id": {
+          "$ref": "#/$defs/id"
+        },
+        "display_name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "verified_business": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "suspended",
+            "deleting"
+          ]
+        },
+        "consent_version": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "contact": {
+      "description": "saved_name is null when the person is not saved.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "account_id",
+        "display_name",
+        "saved_name",
+        "verified_business",
+        "official_domains",
+        "blocked",
+        "conversation_id"
+      ],
+      "properties": {
+        "account_id": {
+          "$ref": "#/$defs/id"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "saved_name": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verified_business": {
+          "type": "boolean"
+        },
+        "official_domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "conversation_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "conversation": {
+      "description": "account_id is the other person. The two numbers say how far that person got and read the messages of this chat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conversation_id",
+        "account_id",
+        "delivered_up_to",
+        "read_up_to"
+      ],
+      "properties": {
+        "conversation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "account_id": {
+          "$ref": "#/$defs/id"
+        },
+        "delivered_up_to": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "read_up_to": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "call_answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "call_id",
+        "state"
+      ],
+      "properties": {
+        "call_id": {
+          "$ref": "#/$defs/id"
+        },
+        "state": {
+          "$ref": "#/$defs/call_state"
+        }
+      }
+    },
+    "rest_exchange": {
+      "description": "One REST request with its answer, as the example files hold it. null means no body. Requests that create something carry a client_id; the same client_id again gives the same answer and creates nothing.",
+      "oneOf": [
+        {
+          "description": "Always the same answer, so nobody learns which emails have an account.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/auth/email/start"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "properties": {
+                "email": {
+                  "$ref": "#/$defs/email"
+                }
+              }
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "description": "invite only for a new account.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/auth/email/verify"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "email",
+                "code",
+                "device"
+              ],
+              "properties": {
+                "email": {
+                  "$ref": "#/$defs/email"
+                },
+                "code": {
+                  "type": "string",
+                  "pattern": "^[0-9]{6}$"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                },
+                "invite": {
+                  "type": "string"
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/signed_in"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/auth/google"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id_token",
+                "device"
+              ],
+              "properties": {
+                "id_token": {
+                  "type": "string"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                },
+                "invite": {
+                  "type": "string"
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/signed_in"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/auth/refresh"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "refresh"
+              ],
+              "properties": {
+                "refresh": {
+                  "type": "string"
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/tokens"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/auth/logout"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "refresh"
+              ],
+              "properties": {
+                "refresh": {
+                  "type": "string"
+                }
+              }
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/me"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "$ref": "#/$defs/profile"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "PATCH"
+            },
+            "path": {
+              "const": "/v1/me"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "display_name"
+              ],
+              "properties": {
+                "display_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/profile"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "DELETE"
+            },
+            "path": {
+              "const": "/v1/me"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "const": "deleting"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Saying no sends nothing.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/me/consent"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "age_ok",
+                "accepted"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "age_ok": {
+                  "const": true
+                },
+                "accepted": {
+                  "const": true
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/profile"
+            }
+          }
+        },
+        {
+          "description": "voip_token only on iPhone.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "PUT"
+            },
+            "path": {
+              "const": "/v1/me/device"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "push_token",
+                "voip_token",
+                "full_screen_ok"
+              ],
+              "properties": {
+                "push_token": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "voip_token": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "full_screen_ok": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/contacts"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contact"
+              }
+            }
+          }
+        },
+        {
+          "description": "The email is in the body, never in the address.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/contacts/find"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "properties": {
+                "email": {
+                  "$ref": "#/$defs/email"
+                }
+              }
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "account_id",
+                "display_name",
+                "verified_business"
+              ],
+              "properties": {
+                "account_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "display_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "verified_business": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/contacts"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "account_id",
+                "saved_name"
+              ],
+              "properties": {
+                "account_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "saved_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/contact"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "PATCH"
+            },
+            "path": {
+              "const": "/v1/contacts/{account_id}"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "saved_name"
+              ],
+              "properties": {
+                "saved_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/contact"
+            }
+          }
+        },
+        {
+          "description": "The person is no longer saved. The chat stays.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "DELETE"
+            },
+            "path": {
+              "const": "/v1/contacts/{account_id}"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "$ref": "#/$defs/contact"
+            }
+          }
+        },
+        {
+          "description": "card_id and revision only when it comes from a warning.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "PUT"
+            },
+            "path": {
+              "const": "/v1/blocks/{account_id}"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "card_id": {
+                  "$ref": "#/$defs/card_id"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "dependentRequired": {
+                "card_id": [
+                  "revision"
+                ],
+                "revision": [
+                  "card_id"
+                ]
+              }
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "DELETE"
+            },
+            "path": {
+              "const": "/v1/blocks/{account_id}"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/conversations"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/conversation"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/conversations"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "account_id"
+              ],
+              "properties": {
+                "account_id": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/conversation"
+            }
+          }
+        },
+        {
+          "description": "The newest decision, after the time check of rule L5. null when the chat has none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/conversations/{conversation_id}/protection"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/decision_body"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "A multipart form: these fields, and the audio as the file `audio`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/notes"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "client_id",
+                "conversation_id",
+                "duration_s",
+                "sha256"
+              ],
+              "properties": {
+                "client_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "conversation_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "duration_s": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 300
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event_id",
+                "seq",
+                "note_id"
+              ],
+              "properties": {
+                "event_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "note_id": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "The answer is the audio itself, not JSON.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/notes/{note_id}/audio"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "description": "After this the server deletes the file as soon as the note is analysed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/notes/{note_id}/received"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "description": "The caller accepts the notice before the ringing starts (rule R2).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "client_id",
+                "conversation_id",
+                "notice_ok"
+              ],
+              "properties": {
+                "client_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "conversation_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "notice_ok": {
+                  "const": true
+                }
+              }
+            },
+            "answer": {
+              "$ref": "#/$defs/call_answer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}/answer"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/call_state"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}/decline"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/call_state"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}/cancel"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/call_state"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}/end"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/call_state"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}/notice"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "accept"
+              ],
+              "properties": {
+                "accept": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/call_state"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Only in the states connecting and connected.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}/join"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "livekit_url",
+                "livekit_token"
+              ],
+              "properties": {
+                "livekit_url": {
+                  "type": "string"
+                },
+                "livekit_token": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Also with the ring_token of a call push.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/calls/{call_id}"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "end_reason",
+                "other_account_id"
+              ],
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/call_state"
+                },
+                "end_reason": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/end_reason"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "other_account_id": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "missed_scam only for a message that never got a decision. With a card_id it goes through feedback.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/reports"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "client_id",
+                "kind",
+                "reason"
+              ],
+              "properties": {
+                "client_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "kind": {
+                  "enum": [
+                    "person",
+                    "missed_scam"
+                  ]
+                },
+                "reason": {
+                  "enum": [
+                    "scam",
+                    "fake_identity",
+                    "abuse",
+                    "other"
+                  ]
+                },
+                "conversation_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "event_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "account_id": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "oneOf": [
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "person"
+                    }
+                  },
+                  "required": [
+                    "account_id"
+                  ]
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "missed_scam"
+                    }
+                  },
+                  "required": [
+                    "conversation_id",
+                    "event_id"
+                  ]
+                }
+              ]
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "report_id"
+              ],
+              "properties": {
+                "report_id": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Pilot only. The value is never sent.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "POST"
+            },
+            "path": {
+              "const": "/v1/sandbox/actions"
+            },
+            "request": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "client_id",
+                "conversation_id",
+                "kind"
+              ],
+              "properties": {
+                "client_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "conversation_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "kind": {
+                  "enum": [
+                    "test_payment",
+                    "test_code"
+                  ]
+                }
+              }
+            },
+            "answer": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "description": "Without sign-in.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/config"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min_app_version",
+                "protocol",
+                "parts"
+              ],
+              "properties": {
+                "min_app_version": {
+                  "type": "string"
+                },
+                "protocol": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "parts": {
+                  "$ref": "#/$defs/parts"
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Without sign-in.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path",
+            "request",
+            "answer"
+          ],
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "const": "/v1/health"
+            },
+            "request": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "slots"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "ok"
+                  ]
+                },
+                "slots": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

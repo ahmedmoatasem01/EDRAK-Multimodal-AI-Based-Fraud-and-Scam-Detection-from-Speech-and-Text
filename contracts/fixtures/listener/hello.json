@@ -1,0 +1,8 @@
+{
+ "type": "hello",
+ "service_token": "example-service-token",
+ "listener_id": "listener-1",
+ "recogniser": "example-recogniser",
+ "live": true,
+ "notes": true
+}

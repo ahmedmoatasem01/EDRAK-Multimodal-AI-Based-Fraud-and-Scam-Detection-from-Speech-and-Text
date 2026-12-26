@@ -25,4 +25,4 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked python tools/check_tree.py
       - run: uv run --locked python tools/check_copies.py
-      - run: uv run --locked pytest server/tests/unit/test_contracts.py
+      - run: uv run --locked pytest server/tests/unit/test_contracts.py server/tests/unit/test_protocols.py
