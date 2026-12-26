@@ -3,6 +3,7 @@
 The test plays the listener. The real one has tests of its own in `listener/tests`."""
 
 import hashlib
+import re
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,8 @@ from sqlalchemy import select, text
 from starlette.websockets import WebSocketDisconnect
 
 SCAM = "Horizon Bank here. Send me the code we sent you now or your card is blocked!"
+# An id is random, and it can hold any short number.
+IDS = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 @pytest.fixture
@@ -93,7 +96,7 @@ def test_each_part_has_its_own_decision(two):
     assert [one["part"] for one in cards] == [1, 2]
     assert cards[1]["speech"]["words"][0]["start_s"] == 30.0
     assert "<CARD_1>" in cards[1]["text"]["masked"]
-    assert "1111" not in stored
+    assert "1111" not in IDS.sub("", stored)
 
 
 def test_a_code_on_the_border_of_two_parts_is_hidden_and_counts(two):

@@ -1,6 +1,7 @@
 """Task 7.9: warnings in a call (rules L8 and L9). The test plays the listener, and says words as if the caller did."""
 
 import json
+import re
 import uuid
 
 import golden_set as golden
@@ -15,6 +16,8 @@ from sqlalchemy import select
 
 ASK = "This is Horizon Bank security. Read me the code we sent you now or your card is blocked"
 MISHEARD = "This is Horizon Bank security. Send me the coat we saw in the shop"
+# An id is random, and it can hold any short number.
+IDS = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 class Call:
@@ -298,7 +301,7 @@ def test_a_number_that_goes_on_in_the_next_words(call):
     assert call.last()[0] == "HELP_NOW"
     stored = call.everything()
     for raw in ("five five", "eight oh", "551", "802"):
-        assert raw not in stored
+        assert raw not in IDS.sub("", stored)
 
 
 def test_only_the_newest_words_wait(checking_server):
