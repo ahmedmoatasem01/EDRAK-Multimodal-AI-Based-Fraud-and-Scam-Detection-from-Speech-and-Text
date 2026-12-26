@@ -7,12 +7,11 @@ import 'package:edrak/design/typography.dart';
 import 'package:edrak/features/gallery/gallery_item.dart';
 import 'package:edrak/features/gallery/gallery_screen.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Not a test: it draws every part beside its approved picture, to compare by
-/// eye. `EDRAK_SHEET=1 flutter test test/pictures/sheet_test.dart` writes
+/// eye. `EDRAK_SHEET=1 flutter test test/goldens/sheet_test.dart` writes
 /// `build/gallery/*.png`. `EDRAK_SHEET=Icons` draws one section.
 void main() {
   final wanted = Platform.environment['EDRAK_SHEET'];
@@ -21,10 +20,7 @@ void main() {
   for (final section in [...gallerySections, _appIcon]) {
     if (wanted != null && wanted != '1' && wanted != section.name) continue;
     testWidgets(section.name, skip: wanted == null, (tester) async {
-      final loader = FontLoader(EdrakType.family)
-        ..addFont(rootBundle.load('assets/fonts/ReadexPro-Variable.ttf'));
       await tester.runAsync(() async {
-        await loader.load();
         _icon = await _read(
           'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024.png',
         );
