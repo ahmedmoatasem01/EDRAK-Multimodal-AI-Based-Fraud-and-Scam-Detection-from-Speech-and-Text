@@ -5,9 +5,8 @@ name: edrak-pilot
 
 x-service: &service
   restart: unless-stopped
-  logging:
-    driver: json-file
-    options: { max-size: 10m, max-file: "5" }
+  # The log of the machine keeps everything 30 days (docs/RUNBOOK.md). Docker's own files only know a size, not a time.
+  logging: { driver: "${EDRAK_LOG_DRIVER:-journald}" }
 
 x-server: &server
   <<: *service

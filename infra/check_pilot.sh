@@ -23,6 +23,8 @@ EDRAK_MAIL_SECURITY=starttls
 EDRAK_MAIL_USER=nobody
 EDRAK_MAIL_PASSWORD=made-up
 EOF
+# A laptop with Docker Desktop has no journald.
+export EDRAK_LOG_DRIVER=json-file
 # Compose reads this path from the folder of its file.
 export EDRAK_ENV_FILE=.check/env
 compose=(docker compose -p edrak-check --env-file $work/env -f infra/docker-compose.pilot.yml)

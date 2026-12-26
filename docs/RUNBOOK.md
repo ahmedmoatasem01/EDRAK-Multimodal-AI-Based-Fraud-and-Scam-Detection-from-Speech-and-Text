@@ -32,6 +32,17 @@ git clone <the repository> edrak && cd edrak
 cp infra/pilot.env.example .env && chmod 600 .env
 ```
 
+Tell the machine to keep its logs 30 days and no longer. Docker cannot do that by itself, so all logs go to the
+log of the machine:
+
+```
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nMaxFileSec=1day\nMaxRetentionSec=29day\nSystemMaxUse=2G\n' | sudo tee /etc/systemd/journald.conf.d/edrak.conf
+sudo systemctl restart systemd-journald
+```
+
+A file of the log holds one day and goes as a whole, so no line gets older than 30 days.
+
 Fill in `.env`. Each key gets its own `openssl rand -hex 32`. Then let the machine take in sound without gaps, and start:
 
 ```
