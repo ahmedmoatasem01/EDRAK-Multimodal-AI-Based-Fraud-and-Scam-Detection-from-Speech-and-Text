@@ -23,6 +23,9 @@ def sound_of(note: bytes) -> bytes:
     out = bytearray()
     try:
         with av.open(io.BytesIO(note), format="mp4") as file:
+            # What the app records. FFmpeg can read hundreds of old formats, and every one is a way to attack it.
+            if file.streams.audio[0].codec_context.name != "aac":
+                raise BadSound
             change = av.AudioResampler(format="s16", layout="mono", rate=RATE)
             for frame in file.decode(audio=0):
                 for one in change.resample(frame):

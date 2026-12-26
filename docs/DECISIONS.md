@@ -360,3 +360,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 8.6 | The scan does not use the rules of the masking, and it looks at every new column by itself | A mistake in the masking must not hide itself. Only the seven columns with a person's own data are left out |
 | 2026-12-26 | 8.7 | The keys of the queue lie in files of the server's own, and `EDRAK_QUEUE_KEY` is gone | A setting can be read with `docker inspect` and stands in every copy of `.env`. And nobody has to remember the change every 30 days |
 | 2026-12-26 | 8.7 | When the volume with the keys is lost, what waits for a phone is lost | A copy elsewhere would open every old copy of the database. The sender sees one tick, and can write again |
+| 2026-12-26 | 8.8 | The listener hears every microphone of a person, 3 at most. With more the call shows "Not checked" | The other phone plays all of them. Rule R10 |
+| 2026-12-26 | 8.8 | Open for the team, before Google sign-in goes on: whether an address outside Gmail and Workspace needs an email code too | Google itself says that it does not vouch for such an address. Rule R1 would change, and it needs a new text |
+| 2026-12-26 | 8.8 | Open for the team: whether the app hides its content in the list of open apps | It would also stop screenshots, which people need as proof of a scam |

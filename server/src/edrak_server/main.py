@@ -37,7 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for part in (auth, calls, config, health, listener, live, me, notes, people, reports):
         app.include_router(part.router, prefix="/v1")
     add_errors(app)
-    app.add_middleware(Guard, settings=settings)
+    app.add_middleware(
+        Guard, settings=settings, session_of=lambda token: services.tokens.session_in(token, services.now())
+    )
     return app
 
 

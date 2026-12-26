@@ -13,6 +13,11 @@ x-server: &server
   image: edrak-server
   build: { context: .., dockerfile: server/Dockerfile }
   env_file: ["${EDRAK_ENV_FILE:-../.env}"]
+  # Whoever breaks into it can change nothing in it and gets no more rights. It writes only into its two volumes.
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   environment:
     EDRAK_ENVIRONMENT: pilot
     EDRAK_DATABASE_URL: postgresql+asyncpg://edrak:${POSTGRES_PASSWORD:?}@postgres:5432/edrak

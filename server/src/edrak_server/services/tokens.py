@@ -120,6 +120,10 @@ class Tokens:
 
     async def who(self, access: str, now: datetime) -> Who:
         """Asks the database each time, so a phone that was signed out is out at once and not after 15 minutes."""
+        return await self._open_session(self.session_in(access, now))
+
+    def session_in(self, access: str, now: datetime) -> uuid.UUID:
+        """Only whether the server made this token and whether it is still good. Without the database."""
         try:
             claims = jwt.decode(
                 access,
@@ -132,7 +136,7 @@ class Tokens:
             raise ApiError(401, "signed_out") from error
         if use != "access" or ends <= now.timestamp():
             raise ApiError(401, "signed_out")
-        return await self._open_session(session_id)
+        return session_id
 
     def ring_token(self, account_id: uuid.UUID, call_id: uuid.UUID, now: datetime) -> str:
         """For a call push: a closed phone may have no access token ready. It can only read this call and decline it."""

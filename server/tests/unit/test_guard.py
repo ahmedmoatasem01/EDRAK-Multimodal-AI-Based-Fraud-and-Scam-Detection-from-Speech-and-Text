@@ -1,10 +1,12 @@
 import asyncio
+import time
 import uuid
 
+import jwt
 import pytest
 from edrak_server.config import Settings
 from edrak_server.errors import ApiError
-from edrak_server.guard import Guard, RateLimit
+from edrak_server.guard import Guard, RateLimit, one_place
 from edrak_server.main import create_app
 from fastapi import Request
 from fastapi.testclient import TestClient
@@ -73,8 +75,83 @@ def test_a_request_can_be_too_large():
     assert phone.post("/v1/size", content=b"a" * 100).json() == {"size": 100}
     assert error(phone.post("/v1/size", content=b"a" * 101)) == (413, "too_large", 0)
     # Only a voice note may be larger.
-    assert error(phone.post("/v1/notes", content=b"a" * 200)) == (401, "signed_out", 0)
-    assert error(phone.post("/v1/notes", content=b"a" * 201)) == (413, "too_large", 0)
+    me = {"authorization": f"Bearer {token()}"}
+    assert error(phone.post("/v1/notes", content=b"a" * 201, headers=me)) == (413, "too_large", 0)
+
+
+def token(session: uuid.UUID | None = None) -> str:
+    """Of a session that the database does not have to know: the guard does not ask there."""
+    settings = Settings()
+    claims = {"sid": str(session or uuid.uuid4()), "use": "access", "exp": time.time() + 60}
+    return jwt.encode(claims, settings.token_key, "HS256")
+
+
+@pytest.mark.parametrize("header", ["", "Bearer x", f"Basic {token()}", f"Bearer {token()}x"])
+def test_the_voice_note_of_a_stranger_is_not_kept(header):
+    """Task 8.8: 6 MB from anybody, 400 at the same time, would fill the memory."""
+    kept = []
+
+    guard_body = Guard._body
+
+    async def watched(self, scope, receive, keep):
+        body = await guard_body(self, scope, receive, keep)
+        kept.append((keep, len(body)))
+        return body
+
+    headers = [(b"authorization", header.encode())]
+    scope = {"type": "http", "method": "POST", "path": "/v1/notes", "headers": headers}
+    parts = [dict(type="http.request", body=b"a" * 1000, more_body=n < 9) for n in range(10)]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Guard, "_body", watched)
+        assert asyncio.run(_ask(scope, parts))[0]["status"] == 401
+    # To its end, so that the phone hears the answer, and nothing of it stays.
+    assert (parts, kept) == ([], [(False, 0)])
+
+
+def test_nobody_sends_many_voice_notes_at_once():
+    async def go() -> None:
+        sam, mona = uuid.uuid4(), uuid.uuid4()
+        waiting, open_now = asyncio.Event(), []
+
+        async def app(scope, receive, send):
+            open_now.append(scope)
+            await waiting.wait()
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        guard = Guard(app, Settings(), uuid.UUID)
+
+        async def note(who: uuid.UUID) -> int:
+            answers = []
+
+            async def receive():
+                return {"type": "http.request", "body": b"a", "more_body": False}
+
+            async def send(message):
+                answers.append(message)
+
+            headers = [(b"authorization", f"Bearer {who}".encode())]
+            await guard({"type": "http", "method": "POST", "path": "/v1/notes", "headers": headers}, receive, send)
+            return answers[0]["status"]
+
+        first = [asyncio.create_task(note(sam)) for _ in range(5)]
+        other = asyncio.create_task(note(mona))
+        while len(open_now) < 4:
+            await asyncio.sleep(0)
+        waiting.set()
+        assert sorted(await asyncio.gather(*first)) == [200, 200, 200, 429, 429]
+        assert await other == 200
+        # And then again.
+        assert await note(sam) == 200
+        assert not guard._sending
+
+    asyncio.run(go())
+
+
+def test_a_block_of_new_addresses_counts_as_one():
+    assert one_place("2001:db8:1:2::1") == one_place("2001:db8:1:2:ffff:1:2:3") != one_place("2001:db8:1:3::1")
+    assert one_place("::ffff:192.0.2.7") == one_place("192.0.2.7") == "192.0.2.7"
+    assert one_place("testclient") == "testclient"
 
 
 def test_a_request_without_a_length_counts_too():
@@ -115,7 +192,10 @@ async def _ask(scope, messages, **settings) -> list:
     async def app(*_):
         raise AssertionError("the request must not get through")
 
-    await Guard(app, Settings(**settings))(scope, receive, send)
+    def nobody(_: str) -> uuid.UUID:
+        raise ApiError(401, "signed_out")
+
+    await Guard(app, Settings(**settings), nobody)(scope, receive, send)
     return answers
 
 

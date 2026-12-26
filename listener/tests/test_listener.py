@@ -129,11 +129,11 @@ def run(work: Callable[[], Awaitable[None]]) -> None:
 # --- Voice notes ---
 
 
-def note(seconds: float, tone: int = 440) -> bytes:
+def note(seconds: float, tone: int = 440, codec: str = "aac") -> bytes:
     """As the app records it: AAC in .m4a, one channel, 16 kHz."""
     out = io.BytesIO()
     with av.open(out, "w", format="ipod") as file:
-        stream = file.add_stream("aac", rate=audio.RATE, layout="mono", bit_rate=32_000)
+        stream = file.add_stream(codec, rate=audio.RATE, layout="mono", bit_rate=32_000)
         wave = 0.4 * np.sin(2 * np.pi * tone * np.arange(int(seconds * audio.RATE)) / audio.RATE)
         for begin in range(0, len(wave), 1024):
             piece = wave[begin : begin + 1024].astype("f4").reshape(1, -1)
@@ -161,6 +161,11 @@ def test_the_sound_of_a_note():
 def test_what_is_no_note(bad):
     with pytest.raises(audio.BadSound):
         audio.sound_of(bad)
+
+
+def test_only_the_kind_of_sound_that_the_app_records():
+    with pytest.raises(audio.BadSound):
+        audio.sound_of(note(2, codec="alac"))
 
 
 def test_a_note_that_unpacks_to_hours_is_refused(monkeypatch):
@@ -328,6 +333,55 @@ def test_a_call(livekit, capfd, caplog):
     assert {"call_joined", "not_recognised", "server_away", "call_left"} <= {one.msg for one in ours}
     printed = capfd.readouterr()
     assert not [one for one in (*(str(vars(line)) for line in ours), printed.out, printed.err) if "word" in one]
+
+
+def test_a_second_microphone_hides_nothing(livekit):
+    """A changed app can bring more than one. The other phone plays all of them, so all of them are heard (task 8.8)."""
+
+    async def go() -> None:
+        rooms, call_id, ears = Rooms(Settings()), uuid.uuid4(), Ears()
+        sara, omar = uuid.uuid4(), uuid.uuid4()
+        await rooms.open(call_id)
+        join = {
+            "type": "call.join",
+            "call_id": str(call_id),
+            "livekit_url": livekit,
+            "token": rooms.listener_token(call_id),
+            "speakers": {str(one): str(one) for one in (sara, omar)},
+        }
+
+        def loud() -> int:
+            """How much was heard of Omar that is not silence."""
+            return int(np.count_nonzero(np.abs(np.frombuffer(bytes(ears.sound[str(omar)]), "<i2")) > 1_000))
+
+        try:
+            async with (
+                listening(live=ears) as server,
+                person(livekit, rooms.phone_token(call_id, sara), 440),
+                person(livekit, rooms.phone_token(call_id, omar), 1000) as phone,
+            ):
+                await server.sockets[0].send(json.dumps(join))
+                await soon(lambda: server.last_calls() == [str(call_id)])
+                more = []
+                for _ in range(room.MOST_MICROPHONES):
+                    silence = rtc.LocalAudioTrack.create_audio_track("more", rtc.AudioSource(48_000, 1))
+                    options = rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
+                    more.append(await phone.local_participant.publish_track(silence, options))
+                    if len(more) == 1:
+                        await asyncio.sleep(1)
+                        before = loud()
+                        await asyncio.sleep(1)
+                        assert loud() > before + audio.RATE / 4
+                        assert server.last_calls() == [str(call_id)]
+                # More than anybody needs: then nobody says that this call is checked.
+                await soon(lambda: server.last_calls() == [])
+                await phone.local_participant.unpublish_track(more[-1].sid)
+                await soon(lambda: server.last_calls() == [str(call_id)])
+        finally:
+            await rooms.close(call_id)
+            await rooms.aclose()
+
+    run(go)
 
 
 def test_too_much_sound_waits(monkeypatch):

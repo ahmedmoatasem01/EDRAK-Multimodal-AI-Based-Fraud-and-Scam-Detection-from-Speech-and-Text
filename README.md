@@ -219,6 +219,7 @@ If a call connects but has no sound, Docker is blocking the audio. Stop that par
 | A new migration, after a change in `server/src/edrak_server/db/models.py` | `uv run alembic -c server/pyproject.toml revision --autogenerate --rev-id 0002 -m "what changes"`, with the next number. Read the file before you commit it. Alembic does not find check rules: write them by hand, a test compares them | main folder |
 | The public machine, on this laptop | `bash infra/check_pilot.sh` | main folder |
 | 40 phones at the same time | `uv run python tools/load_test.py` | main folder |
+| Known security holes in the packages, before a release | `uv run python tools/check_packages.py` | main folder |
 | Copied files and folders | `python tools/check_copies.py` and `python tools/check_tree.py` | main folder |
 
 Speed (task 3.5), about one minute after the build. The phone is unlocked, not in battery saving, and nothing else runs on it:

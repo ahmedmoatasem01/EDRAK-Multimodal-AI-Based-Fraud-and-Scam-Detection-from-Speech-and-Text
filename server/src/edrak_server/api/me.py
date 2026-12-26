@@ -7,7 +7,8 @@ from edrak_server.api.parts import Me, Name, Tools
 
 router = APIRouter(prefix="/me")
 
-PushAddress = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
+# It becomes a part of an address at Apple, so nothing in it may lead somewhere else there.
+PushAddress = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9:_-]{1,4096}$")]
 
 
 class NewName(BaseModel):
