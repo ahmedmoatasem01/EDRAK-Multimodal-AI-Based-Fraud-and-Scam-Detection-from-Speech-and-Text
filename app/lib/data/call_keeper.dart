@@ -12,6 +12,7 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/server_backend.dart';
 import 'package:edrak/platform/call_phone.dart';
+import 'package:edrak/texts.dart';
 
 /// Tells the phone what happens in a call, and the store what the person did with it outside of the app. The app keeps
 /// it alive.
@@ -62,6 +63,10 @@ class CallKeeper {
   Object? _told;
   bool _muted = false;
 
+  /// The call whose notice was read, or given to our page to ask.
+  String? _noticeOf;
+  bool _speaks = false;
+
   void close() => unawaited(_wishes.cancel());
 
   static CallerName? _who(StoreData data, String chatId) {
@@ -101,7 +106,8 @@ class CallKeeper {
     final id = call == null || call.over ? null : call.callId;
     if (_call case final old? when old != id) {
       _call = _told = null;
-      _muted = false;
+      _muted = _speaks = false;
+      _noticeOf = null;
       unawaited(_phone.end(old));
     }
     if (id == null) return;
@@ -116,9 +122,31 @@ class CallKeeper {
         rings ? _phone.ring(id, who) : _phone.talk(id, who, since: connectedAt),
       );
     }
+    if (_speaks && !call.noticeOpen) {
+      _speaks = false;
+      unawaited(_phone.hushNotice());
+    }
+    if (call.noticeOpen && _noticeOf != id) {
+      _noticeOf = id;
+      unawaited(_speakNotice(id, checks: data.checking.calls == PartState.on));
+    }
     if (call.muted != _muted) {
       _muted = call.muted;
       unawaited(_phone.mute(id, on: _muted));
+    }
+  }
+
+  /// Where our page cannot ask, hanging up means no (rule R3). The microphone opens only after the yes, as always.
+  Future<void> _speakNotice(String id, {required bool checks}) async {
+    _speaks = true;
+    final heard = await _phone.speakNotice(
+      id,
+      checks ? Texts.noticeChecked : Texts.noticeNotChecked,
+    );
+    if (_noticeOf != id) return;
+    _speaks = false;
+    if (heard && (_data?.call?.noticeOpen ?? false)) {
+      await _store().acceptNotice();
     }
   }
 
