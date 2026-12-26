@@ -155,6 +155,10 @@ A real model may go to testers when all of these hold. Write the result into `do
 | No private value is kept | After those chats: `uv run python -m edrak_server.scan` as in `docs/RUNBOOK.md`, "Looking for private values" | `private values: 0 found` |
 | It is good enough | The measurements of the AI team, on data that the training never saw. Not the golden set: it is small, and everybody knows it | The team decides, in `docs/DECISIONS.md` |
 
+The way without any model takes about 0.3 s in a chat. In a call it takes 0.8 s, and 0.5 s more for the pause that ends a sentence (30 phones and five
+calls at the same time on a laptop, task 10.5). So the text model has about 1.2 s, and in a call speech and text together about 1.7 s. That holds
+for the busy machine with five calls, not for one call alone.
+
 `check_release.py` also lists answers that are "not as wanted, but allowed to happen". They do not stop a release. Read them.
 
 ## On the public machine

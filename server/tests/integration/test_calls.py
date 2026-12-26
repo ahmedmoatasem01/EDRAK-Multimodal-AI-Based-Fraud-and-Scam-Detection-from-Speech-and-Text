@@ -1,5 +1,6 @@
 """Task 7.2: every way in which a call can go (rule R2). LiveKit is played by a class of `call_world.py`."""
 
+import asyncio
 import uuid
 from types import SimpleNamespace
 
@@ -192,6 +193,41 @@ def test_the_network_is_lost_and_comes_back(world):
     world.rooms.people[room] = 1
     world.later(5)
     world.later(19)
+    assert world.state(call_id) == ("connected", None)
+
+
+def test_an_old_answer_of_livekit_changes_nothing(server, world, monkeypatch):
+    """LiveKit answers slowly that one is alone. Before that is here, both are back, and that is looked at too."""
+    call_id = world.talking()
+    room, calls = uuid.UUID(call_id), server.tools.calls
+    at_once = world.rooms.inside
+
+    async def two_looks() -> None:
+        asked, goes_on = asyncio.Event(), asyncio.Event()
+
+        async def slowly(call: uuid.UUID) -> set[uuid.UUID]:
+            found = await at_once(call)
+            if not asked.is_set():
+                asked.set()
+                await goes_on.wait()
+            return found
+
+        monkeypatch.setattr(world.rooms, "inside", slowly)
+        world.rooms.people[room] = 1
+        old = asyncio.create_task(calls.look(room))
+        await asked.wait()
+        world.rooms.people[room] = 2
+        new = asyncio.create_task(calls.look(room))
+        # The new one gets as far as it can.
+        await asyncio.wait([new], timeout=0.5)
+        goes_on.set()
+        await asyncio.gather(old, new)
+
+    server.client.portal.call(two_looks)
+    # Much later one of them is away for a moment.
+    server.later(seconds=300)
+    world.rooms.people[room] = 1
+    world.look(call_id)
     assert world.state(call_id) == ("connected", None)
 
 
