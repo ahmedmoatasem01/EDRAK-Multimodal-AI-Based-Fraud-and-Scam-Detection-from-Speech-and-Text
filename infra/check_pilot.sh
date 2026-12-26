@@ -54,6 +54,8 @@ said=$("${compose[@]}" run --rm --no-deps -T server python -c "import edrak_ai.m
 [[ $said != *elemetry* ]] || { echo "WRONG ONNX Runtime wants to send something"; exit 1; }
 echo "ok    ONNX Runtime sends nothing to its maker"
 echo "EDRAK_STAND_IN_TEXT=allow" >> $work/env
+# When a step fails: what these two said. Every name and key here is made up.
+trap '"${compose[@]}" ps -a; "${compose[@]}" logs --tail 60 caddy livekit' ERR
 "${compose[@]}" up -d --wait
 # From inside the network of the machine, because on a laptop with Windows its ports are not reachable from outside.
 # It reads the packets, so it must be root there.
