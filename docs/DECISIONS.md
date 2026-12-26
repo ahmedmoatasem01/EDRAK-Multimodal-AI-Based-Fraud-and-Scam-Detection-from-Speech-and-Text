@@ -274,3 +274,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 6.5 | For a message that is dropped by a block, the engine runs only for the sender and without the text | The sender gets what any message of their own gives, also with an older warning in the chat. The person who blocked has no trace of it |
 | 2026-12-25 | 6.5 | A voice note that nobody has heard is `checked: false` for the receiver, although the rules say `true` | The rules take a card without words for silence. Rule R10 |
 | 2026-12-25 | 6.5 | New setting `EDRAK_CHECKING` (`on` or `off`), on by default | The tests of the transport run without the engine. When it is off, the phones say so (R10) |
+| 2026-12-25 | 6.6 | The server looks every 30 seconds whether something has ended | The shortest time in the rules is 48 hours |
+| 2026-12-25 | 6.6 | When HELP NOW ends after 48 hours and the request for the code is still open, the chat goes back to WARN and not to SAFE | That is what the rules say: a typed code does not close the request. It ends 14 days after it was last asked |
+| 2026-12-25 | 6.6 | A decision by time starts no new hint, for example "uses the name of a saved contact" | Time only ends things |

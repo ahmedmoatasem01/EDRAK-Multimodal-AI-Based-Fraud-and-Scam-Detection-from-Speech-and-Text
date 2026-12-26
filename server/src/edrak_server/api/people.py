@@ -84,6 +84,13 @@ async def conversations(me: Member, tools: Tools) -> list[dict]:
     return await tools.people.conversations(me)
 
 
+@router.get("/conversations/{conversation_id}/protection")
+async def protection(conversation_id: uuid.UUID, me: Member, tools: Tools) -> dict | None:
+    """The newest decision. What is over by now ends first (rule L5)."""
+    await tools.people.is_in(me, conversation_id)
+    return None if tools.worker is None else await tools.worker.newest(me.account_id, conversation_id)
+
+
 @router.post("/conversations")
 async def open_conversation(body: OtherPerson, me: Member, tools: Tools) -> dict:
     return await tools.people.open_conversation(me, body.account_id, tools.now())

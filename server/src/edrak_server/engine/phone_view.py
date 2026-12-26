@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from .session import Outcome
+from .reference.edrak_floor import render
 
 Json = dict[str, Any]
 
@@ -12,21 +12,30 @@ Json = dict[str, Any]
 _COPIED = ("level", "reason", "help", "ui", "slots")
 
 
-def item(outcome: Outcome, event_id: uuid.UUID, now: datetime, *, with_rules: bool = False) -> Json:
-    card, decision = outcome.card, outcome.decision
+def item(
+    card: Json,
+    places: Json,
+    decision: Json,
+    decision_seq: int,
+    event_id: uuid.UUID,
+    decided_at: datetime,
+    *,
+    by_itself: bool,
+    with_rules: bool,
+) -> Json:
+    """[by_itself]: made by time or by the person. Then it says nothing about the message."""
     content = {
         "conversation_id": card["conversation_id"],
         "event_id": str(event_id),
         "card_id": decision["card_id"],
         "revision": decision["revision"],
-        "decision_seq": outcome.decision_seq,
-        "decided_at": now.timestamp(),
+        "decision_seq": decision_seq,
+        "decided_at": decided_at.timestamp(),
         **{name: decision[name] for name in _COPIED},
-        "text": outcome.text,
-        "checked": decision["checked"],
-        "links": links(card, outcome.places, event_id),
-        "marks": [],
+        "text": render(decision),
     }
+    if not by_itself:
+        content |= {"checked": decision["checked"], "links": links(card, places, event_id), "marks": []}
     if card["note_id"]:
         content |= {"note_id": card["note_id"], "part": card["part"]}
     if with_rules:
