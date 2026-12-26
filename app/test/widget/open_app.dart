@@ -8,7 +8,7 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/chat/links.dart';
 import 'package:edrak/features/help/bank_number.dart';
-import 'package:edrak/features/join/signed_in.dart';
+import 'package:edrak/features/join/google_window.dart';
 import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';

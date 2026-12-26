@@ -1,6 +1,7 @@
 import 'package:edrak/config.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/features/join/google_window.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/router.dart';
@@ -20,14 +21,14 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
   bool _busy = false;
   String? _problem;
 
-  Future<void> _google() async {
+  Future<void> _google(GoogleWindow window) async {
     setState(() {
       _busy = true;
       _problem = null;
     });
     String? token;
     try {
-      token = await ref.read(googleTokenProvider)();
+      token = await window();
       if (token == null || !mounted) return;
       final isNew = await ref
           .read(backendProvider)
@@ -53,7 +54,10 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
   Widget build(BuildContext context) => WelcomeScreen(
     busy: _busy,
     problem: _problem,
-    onGoogle: _google,
+    onGoogle: switch (ref.watch(googleTokenProvider)) {
+      final window? => () => _google(window),
+      null => null,
+    },
     onEmail: () => context.push(Routes.signIn),
     onLogo: Config.flavour == 'dev' ? () => context.push(Routes.team) : null,
   );

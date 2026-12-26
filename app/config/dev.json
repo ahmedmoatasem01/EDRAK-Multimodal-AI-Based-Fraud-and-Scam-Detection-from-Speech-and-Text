@@ -1,5 +1,6 @@
 {
   "EDRAK_FLAVOUR": "dev",
   "EDRAK_FAKE_BACKEND": true,
-  "EDRAK_SERVER_URL": "http://10.0.2.2:8000"
+  "EDRAK_SERVER_URL": "http://10.0.2.2:8000",
+  "EDRAK_GOOGLE_CLIENT_ID": ""
 }

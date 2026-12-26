@@ -87,6 +87,26 @@ class Accounts:
             await db.commit()
             return signed_in
 
+    async def from_google(self, email: str, subject: str, invite: str | None, phone: Phone, now: datetime) -> SignedIn:
+        """The address decides, as with a code: it is how other people find this person. When Google sends a new
+        address of somebody we know, `subject` still finds the account, and its address stays."""
+        async with self._sessions.begin() as db:
+            await _one_at_a_time(db, email)
+            await _one_at_a_time(db, subject)
+            known = await db.scalar(select(m.AccountRow).where(m.AccountRow.google_sub == subject))
+            has_address = await db.scalar(select(m.AccountRow.account_id).where(m.AccountRow.email == email))
+            if known is not None and has_address is None:
+                email = known.email
+            account_id, is_new = await self._account(db, email, invite, now)
+            if known is None or known.account_id != account_id:
+                if known is not None:
+                    known.google_sub = None
+                    await db.flush()
+                await db.execute(
+                    update(m.AccountRow).where(m.AccountRow.account_id == account_id).values(google_sub=subject)
+                )
+            return await self._sign_in(db, account_id, is_new, phone, now)
+
     async def _account(self, db: AsyncSession, email: str, invite: str | None, now: datetime) -> tuple[uuid.UUID, bool]:
         account = await db.scalar(select(m.AccountRow).where(m.AccountRow.email == email))
         if account is not None:
