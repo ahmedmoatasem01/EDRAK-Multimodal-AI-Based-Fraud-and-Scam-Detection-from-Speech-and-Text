@@ -27,6 +27,7 @@ import 'package:edrak/features/profile/privacy_page.dart';
 import 'package:edrak/features/profile/profile_page.dart';
 import 'package:edrak/features/report/missed_scam_page.dart';
 import 'package:edrak/features/report/report_page.dart';
+import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
@@ -425,6 +426,21 @@ final screenStates = <ScreenState>[
     (_) =>
         withData(chatOfThePicture(), const _OnRoute(ChatScreen('chat-bank'))),
     act: (tester) => tester.tap(find.bySemanticsLabel(Texts.more)),
+  ),
+  ScreenState(
+    'screen_chat_pilot',
+    (_) => ProviderScope(
+      overrides: [
+        pilotProvider.overrideWithValue(true),
+        storeProvider.overrideWith(() => StillStore(chatOfThePicture())),
+      ],
+      child: const ChatScreen('chat-bank'),
+    ),
+  ),
+  ScreenState(
+    'screen_test_payment',
+    (_) => _join(const TestPaymentPage('chat-bank')),
+    act: (tester) => tester.enterText(find.byType(EditableText).first, '500'),
   ),
   ScreenState(
     'screen_report',

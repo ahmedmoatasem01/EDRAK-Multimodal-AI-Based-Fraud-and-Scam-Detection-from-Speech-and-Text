@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:edrak/config.dart';
@@ -19,6 +20,7 @@ import 'package:edrak/features/profile/privacy_page.dart';
 import 'package:edrak/features/profile/profile_page.dart';
 import 'package:edrak/features/report/missed_scam_page.dart';
 import 'package:edrak/features/report/report_page.dart';
+import 'package:edrak/features/sandbox/test_payment_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_page.dart';
@@ -50,6 +52,7 @@ abstract final class Routes {
   static String help(String id) => '/help/$id';
   static String report(String accountId) => '/report/$accountId';
   static String missedScam(String chatId) => '/missed-scam/$chatId';
+  static String testPayment(String chatId) => '/test-payment/$chatId';
 }
 
 GoRouter edrakRouter() => GoRouter(
@@ -134,6 +137,15 @@ GoRouter edrakRouter() => GoRouter(
     GoRoute(path: Routes.privacy, builder: (_, _) => const PrivacyPage()),
     GoRoute(path: Routes.about, builder: (_, _) => const AboutPage()),
     GoRoute(path: Routes.licences, builder: (_, _) => const LicencesPage()),
+    GoRoute(
+      path: Routes.testPayment(':id'),
+      // Only the pilot has it.
+      redirect: (context, _) =>
+          ProviderScope.containerOf(context, listen: false).read(pilotProvider)
+          ? null
+          : Routes.chats,
+      builder: (_, state) => TestPaymentPage(state.pathParameters['id']!),
+    ),
     if (Config.flavour == 'dev')
       GoRoute(path: Routes.team, builder: (_, _) => const DevMenuScreen()),
   ],

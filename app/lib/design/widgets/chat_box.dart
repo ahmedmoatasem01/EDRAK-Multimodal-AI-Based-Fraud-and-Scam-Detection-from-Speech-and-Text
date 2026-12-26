@@ -61,6 +61,7 @@ class EdrakChatBox extends StatelessWidget {
     this.holdToSend = false,
     this.focusNode,
     this.maxLength,
+    this.onTestPayment,
     super.key,
   });
 
@@ -72,6 +73,9 @@ class EdrakChatBox extends StatelessWidget {
   final VoidCallback? onRecord;
   final bool holdToSend;
   final FocusNode? focusNode;
+
+  /// The plus. Files are not part of version 1, so it only shows in the pilot.
+  final VoidCallback? onTestPayment;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -85,6 +89,15 @@ class EdrakChatBox extends StatelessWidget {
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (onTestPayment != null) ...[
+            _Round(
+              EdrakIcons.plus,
+              label: Texts.testPayment,
+              onTap: onTestPayment,
+              soft: true,
+            ),
+            const SizedBox(width: EdrakSpace.s8),
+          ],
           Expanded(
             child: EdrakFieldBox(
               child: EdrakTextInput(
@@ -226,11 +239,19 @@ class EdrakRecordBox extends StatelessWidget {
 }
 
 class _Round extends StatelessWidget {
-  const _Round(this.icon, {required this.label, required this.onTap});
+  const _Round(
+    this.icon, {
+    required this.label,
+    required this.onTap,
+    this.soft = false,
+  });
 
   final EdrakIcons icon;
   final String label;
   final VoidCallback? onTap;
+
+  /// Grey: not what most people are here for.
+  final bool soft;
 
   @override
   Widget build(BuildContext context) => EdrakPress(
@@ -243,12 +264,18 @@ class _Round extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: onTap == null ? EdrakColours.btnSoft : EdrakColours.accent,
+        color: soft || onTap == null
+            ? EdrakColours.btnSoft
+            : EdrakColours.accent,
       ),
       child: EdrakIcon(
         icon,
-        size: 20,
-        color: onTap == null ? EdrakColours.ink3 : EdrakColours.accentInk,
+        size: soft ? 22 : 20,
+        color: onTap == null
+            ? EdrakColours.ink3
+            : soft
+            ? EdrakColours.inkHi
+            : EdrakColours.accentInk,
       ),
     ),
   );
