@@ -258,3 +258,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 5.8 | LiveKit writes only warnings | Below that it writes the addresses of the phones |
 | 2026-12-25 | 5.9 | The fake back end stays in the code, and the compiler leaves it out of the pilot build, because the setting is fixed when it is built | Tests and the dev build need it. Whether it is really out is not believed but looked up in the finished app |
 | 2026-12-25 | 5.9 | The check also fails while `pilot.json` has no address of the server | Such an app could not sign anybody in |
+| 2026-12-25 | 6.1 | Phase 6 was started before the stop of 5.10 was approved | Ahmed asked for it. 5.10 waits for two phones and stays open |
+| 2026-12-25 | 6.1 | A value that may or may not be secret becomes PROVISIONAL: "order ID 12345678", a promotion code, a number of 11 or more digits, one unknown word after "what is your password?" | Rule P21 gives HELP NOW for any code, PIN, password, card or ID that the protected person writes while a warning is open. A wrong guess would be a false alarm of 48 hours. PROVISIONAL hides the value and starts nothing |
+| 2026-12-25 | 6.1 | The expiry date of a card is hidden too, so G22 has one mask more than in the reference | The plan asks for it. No level changes |
+| 2026-12-25 | 6.1 | A message with an Arabic word for code, PIN, password or card gets the strict masking, also when most of it is English | The English rules do not know these words. The real Arabic rules are still to be made (design A4) |
