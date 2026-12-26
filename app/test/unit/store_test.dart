@@ -5,6 +5,7 @@ import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -116,6 +117,38 @@ void main() {
       'm1',
       'm1',
     ]);
+  });
+
+  byHand('a name stays with its chat after the account was deleted', (
+    tester,
+    backend,
+    store,
+  ) async {
+    Contact person(String id, String name) => Contact(
+      accountId: id,
+      displayName: name,
+      savedName: null,
+      verifiedBusiness: false,
+      officialDomains: const [],
+      blocked: false,
+      conversationId: null,
+    );
+    void comesBack() {
+      backend.online.value = false;
+      backend.online.value = true;
+    }
+
+    backend.people = [person('omar', 'Omar'), person('mona', 'Mona')];
+    comesBack();
+    await tester.pump();
+    // The list of people can arrive before the item that says why he is not in it.
+    backend.people = [person('mona', 'Mona Adel')];
+    comesBack();
+    await tester.pump();
+    backend.say(const ContactGoneItem(itemId: 'g', accountId: 'omar'));
+    expect(store.state.people['omar']?.displayName, 'Omar');
+    expect(store.state.people['mona']?.displayName, 'Mona Adel');
+    expect(store.state.gone, {'omar'});
   });
 
   byHand('the ticks never go back', (tester, backend, store) async {

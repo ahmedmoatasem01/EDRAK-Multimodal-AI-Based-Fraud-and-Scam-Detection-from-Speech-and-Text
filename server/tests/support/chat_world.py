@@ -2,6 +2,8 @@
 
 import uuid
 
+from sqlalchemy import text
+
 
 def chat_of(server, me: dict, other: dict) -> str:
     return server.ask(me, "POST", "/v1/conversations", {"account_id": other["account_id"]}).json()["conversation_id"]
@@ -24,3 +26,17 @@ def decision(phone, event_id: str) -> dict:
             phone.send({"type": "ack", "item_ids": [message["item_id"]]})
             if message["kind"] == "decision" and message["event_id"] == event_id:
                 return message
+
+
+def everything(server) -> str:
+    """Every row of every table as text. Bytes are there as hex."""
+
+    async def read(db) -> str:
+        names = await db.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        rows = []
+        for name in names.all():
+            found = await db.scalars(text(f'SELECT t::text FROM "{name}" t'))  # noqa: S608 (names of our own tables)
+            rows += found.all()
+        return "\n".join(rows)
+
+    return server.db(read)

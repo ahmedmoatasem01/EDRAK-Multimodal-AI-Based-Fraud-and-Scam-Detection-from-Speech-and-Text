@@ -123,6 +123,15 @@ class Queue:
             await db.execute(delete(m.QueueItem).where(*mine, or_(m.QueueItem.kind != "message", finished)))
             return [one for one in ticks if one is not None]
 
+    async def forget_calls(self, db: AsyncSession, people: list[uuid.UUID], chats: list[uuid.UUID]) -> None:
+        """What waits for [people] about calls in [chats]. Only the content says in which chat a call was."""
+        waiting = select(m.QueueItem).where(m.QueueItem.kind == "call", m.QueueItem.recipient_account_id.in_(people))
+        whose = {str(one) for one in chats}
+        for item in list(await db.scalars(waiting)):
+            if (content := self._try(item)) and content["conversation_id"] in whose:
+                await db.delete(item)
+        await db.flush()
+
     async def content(self, db: AsyncSession, event_id: uuid.UUID) -> dict | None:
         """The message itself, for the engine. None when it waits no more, or cannot be opened."""
         mine = (m.QueueItem.event_id == event_id, m.QueueItem.kind == "message")

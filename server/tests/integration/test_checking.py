@@ -3,23 +3,9 @@
 import json
 import uuid
 
-from chat_world import chat_of, decision, says
+from chat_world import chat_of, decision, everything, says
 from edrak_server.db import models as m
-from sqlalchemy import func, select, text
-
-
-def everything(server) -> str:
-    """Every row of every table as text. Bytes are there as hex."""
-
-    async def read(db) -> str:
-        names = await db.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
-        rows = []
-        for name in names.all():
-            found = await db.scalars(text(f'SELECT t::text FROM "{name}" t'))  # noqa: S608 (names of our own tables)
-            rows += found.all()
-        return "\n".join(rows)
-
-    return server.db(read)
+from sqlalchemy import func, select
 
 
 def test_a_scam_warns_only_the_other_person(checking_server):

@@ -269,7 +269,7 @@ class Worker:
     async def _try(self, oldest: m.Event, heard: Sequence[Transcript] | None, *, broken: bool = False) -> Done:
         conversation_id = oldest.conversation_id
         async with self._sessions.begin() as db:
-            await _alone(db, conversation_id)
+            await alone_in(db, conversation_id)
             event = await db.scalar(_oldest_of(conversation_id))
             if event is None or event.event_id != oldest.event_id:
                 # Another server was faster.
@@ -410,9 +410,12 @@ class Worker:
     async def _try_speech(self, one: Spoken, memory: _InCall, grows: _Growing, *, broken: bool = False) -> list[News]:
         conversation_id = memory.conversation_id
         async with self._sessions.begin() as db:
-            await _alone(db, conversation_id)
+            await alone_in(db, conversation_id)
             now = self._now()
-            call = await db.get_one(m.Call, one.call_id)
+            call = await db.get(m.Call, one.call_id)
+            if call is None:
+                # One of the two deleted their account in the meantime.
+                return []
             other_id = call.callee_id if call.caller_id == one.speaker else call.caller_id
             chat = await db.get_one(m.Conversation, conversation_id)
             said = Said(
@@ -541,8 +544,10 @@ class Worker:
     async def _keep(self, memory: _InCall, grows: _Growing) -> None:
         try:
             async with self._sessions.begin() as db:
-                await _alone(db, memory.conversation_id)
+                await alone_in(db, memory.conversation_id)
                 now = self._now()
+                if await db.get(m.Conversation, memory.conversation_id) is None:
+                    return
                 for me in grows.decisions:
                     _, outcome = await self._with_the_words(db, memory, grows, me, now)
                     whose = {"conversation_id": memory.conversation_id, "viewer_account_id": me}
@@ -601,9 +606,12 @@ class Worker:
         """Gives back who gets a new decision."""
         told = []
         async with self._sessions.begin() as db:
-            await _alone(db, conversation_id)
+            await alone_in(db, conversation_id)
             now = self._now()
-            chat = await db.get_one(m.Conversation, conversation_id)
+            chat = await db.get(m.Conversation, conversation_id)
+            if chat is None:
+                # One of the two deleted their account in the meantime.
+                return []
             for me, other in ((chat.account_a_id, chat.account_b_id), (chat.account_b_id, chat.account_a_id)):
                 mine = (m.Card.event_id == event_id, m.Card.viewer_account_id == me)
                 card = await db.scalar(select(m.Card).where(*mine).order_by(m.Card.revision.desc()).limit(1))
@@ -693,7 +701,7 @@ class Worker:
         """Ends what is over in this chat. Gives back who gets a decision."""
         told: list[News] = []
         async with self._sessions.begin() as db:
-            await _alone(db, conversation_id)
+            await alone_in(db, conversation_id)
             now = self._now()
             over = select(m.EngineState.viewer_account_id).where(
                 m.EngineState.conversation_id == conversation_id, m.EngineState.next_end_at <= now
@@ -723,7 +731,7 @@ class Worker:
         self, db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, slot_id: str | None, now: datetime
     ) -> bool:
         """The person says so. It is saved together with what they said. True: there is a new decision."""
-        await _alone(db, conversation_id)
+        await alone_in(db, conversation_id)
 
         def did_it(person: Person, **when: Any) -> Outcome | None:
             return self._engine.already_did_it(person, slot_id, **when)
@@ -916,7 +924,7 @@ def _part(note: Said, number: int, heard: Transcript) -> Said:
     return replace(note, part=number, transcript=heard, segment=segment)
 
 
-async def _alone(db: AsyncSession, conversation_id: uuid.UUID) -> None:
+async def alone_in(db: AsyncSession, conversation_id: uuid.UUID) -> None:
     """Only one looks at a chat, until the end of the transaction: also when two servers run for a moment, as when a
     new one starts."""
     await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(conversation_id), 0))))

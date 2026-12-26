@@ -51,4 +51,6 @@ async def device(body: PhoneAddresses, me: Me, tools: Tools) -> None:
 @router.delete("")
 async def delete(me: Me, tools: Tools) -> dict:
     await tools.profiles.delete(me, tools.now())
+    await tools.calls.end_all(me.account_id)
+    await tools.live.check(me.account_id)
     return {"status": "deleting"}

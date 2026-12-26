@@ -116,5 +116,7 @@ before `verify`:
    endings that many people share, such as `com.eg` or `github.io`.
 3. `verify` replaces the whole list, so name all sites each time.
 
-**Deleting** closes the account at once. The rows follow within 7 days (rule R9 of the plan). That job comes with phase 8;
-until then the closed account stays in the database.
+**Deleting** closes the account at once. Within an hour everything of it is deleted, in the chats of the other people on the
+server too, and the email is free again. What stays: the chats on the phones of the others, a hash of the account's id for 30
+days, and the encrypted backups for 30 days. If a list or an export for the pilot report holds rows of this account, delete
+them there by hand.

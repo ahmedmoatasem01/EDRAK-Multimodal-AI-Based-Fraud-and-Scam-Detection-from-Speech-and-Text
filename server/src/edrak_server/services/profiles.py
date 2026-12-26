@@ -56,7 +56,7 @@ class Profiles:
             raise ApiError(403, "join_first")
 
     async def delete(self, me: Who, now: datetime) -> None:
-        """Step 1 of rule R9: at once. The rows follow with the job of phase 8."""
+        """Step 1 of rule R9: at once. The rows follow with [Deletion]."""
         async with self._sessions.begin() as db:
             account = await db.get_one(m.AccountRow, me.account_id, with_for_update=True)
             account.status = "deleting"

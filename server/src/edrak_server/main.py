@@ -48,6 +48,7 @@ async def _clean(services: Services) -> None:
     """Takes away what is too old, every hour."""
     while True:
         await asyncio.sleep(_CLEAN_EVERY_S)
+        await services.deletion.run(services.now())
         await services.retention.clean(services.now())
 
 
