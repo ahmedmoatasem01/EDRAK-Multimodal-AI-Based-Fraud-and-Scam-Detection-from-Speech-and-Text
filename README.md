@@ -201,6 +201,8 @@ It answers on port 5432, so write `127.0.0.1:5432` in the database address.
 5. Start the server for the network: `uv run uvicorn edrak_server.main:app --host 0.0.0.0`
 6. On the phone, open `http://<the address>:8000/v1/health`.
 
+An iPhone with a free Apple ID, step by step: `docs/IPHONE_TEST.md`.
+
 If a call connects but has no sound, Docker is blocking the audio. Stop that part
 (`docker compose -f infra/docker-compose.dev.yml stop livekit`), download LiveKit 1.14.1 for Windows from
 [its releases](https://github.com/livekit/livekit/releases/tag/v1.14.1), and run

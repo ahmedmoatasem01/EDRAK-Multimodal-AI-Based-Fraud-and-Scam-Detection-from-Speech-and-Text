@@ -49,3 +49,6 @@ app.*.map.json
 
 # Differences that the picture tests found
 /test/goldens/failures/
+
+# The address of one laptop (docs/IPHONE_TEST.md)
+/config/own.json

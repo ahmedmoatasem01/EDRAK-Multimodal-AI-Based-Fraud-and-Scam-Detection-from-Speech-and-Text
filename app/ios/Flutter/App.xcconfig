@@ -1,0 +1,5 @@
+// Who the app is for Apple, and the file with the rights it asks for.
+EDRAK_APP_ID = com.edrakteam.edrak
+EDRAK_RIGHTS = Runner/Runner.entitlements
+// On one Mac only, for a free Apple ID (docs/IPHONE_TEST.md). Git ignores it.
+#include? "Own.xcconfig"
