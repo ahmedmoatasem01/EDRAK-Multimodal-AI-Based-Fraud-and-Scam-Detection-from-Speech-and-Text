@@ -5,12 +5,14 @@ import '../../design/typography.dart';
 import 'gallery_item.dart';
 import 'items_base.dart';
 import 'items_basic.dart';
+import 'items_call.dart';
 import 'items_chat.dart';
 
 final gallerySections = <GallerySection>[
   ...baseSections,
   ...basicSections,
   ...chatSections,
+  ...callSections,
 ];
 
 /// Every part of the look in every state. Only in the dev build.

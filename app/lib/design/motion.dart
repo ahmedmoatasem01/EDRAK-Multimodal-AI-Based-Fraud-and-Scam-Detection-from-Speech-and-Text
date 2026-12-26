@@ -129,6 +129,13 @@ abstract final class EdrakMotions {
     Curves.easeOut,
   );
 
+  /// One circle runs out of the picture when a call gets a warning. From the
+  /// approved call screen; `tokens.json` does not name it.
+  static const callRipple = EdrakMotion(
+    Duration(milliseconds: 900),
+    Cubic(0.2, 0.8, 0.2, 1),
+  );
+
   /// Rows rise one after the other.
   static const helpRowsIn = EdrakMotion(
     Duration(milliseconds: 500),
