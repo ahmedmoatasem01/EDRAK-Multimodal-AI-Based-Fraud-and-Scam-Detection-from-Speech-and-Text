@@ -133,4 +133,4 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | A mid-range Android phone on the cable for five minutes, with USB debugging on. The command is in `README.md`, "Speed" | 3.5 |
 | An Apple Developer account, an iPhone, and who may put the signing files into the CI secrets | 3.7, 3.8, 7.5, 7.6, 7.9 and the beta review of 7.10, 10.3 and 10.6 |
 | The whole app on real phones, and a yes to its look and its texts | 3.9. Phase 4 was started before it, with Ahmed's yes |
-| A second person looks at phase 0, which was merged without a review | As soon as possible |
+| A second person looks at phases 0, 1 and 2, which were merged without a review | As soon as possible |
