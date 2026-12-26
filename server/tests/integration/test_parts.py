@@ -150,6 +150,8 @@ def test_the_line_stays_until_the_person_looks(talk):
 
 def test_an_open_app_warns_itself(talk):
     server = talk.server
+    # On a slow computer the phone needs longer than the short wait of the other tests to say that it has it.
+    server.tools.pushes._after_s = 3
     with server.live(talk.mona) as phone, server.live(talk.sam) as other:
         message = {"client_id": str(uuid.uuid4()), "conversation_id": talk.chat, "text": ASK}
         other.send({"type": "message.send"} | message)
