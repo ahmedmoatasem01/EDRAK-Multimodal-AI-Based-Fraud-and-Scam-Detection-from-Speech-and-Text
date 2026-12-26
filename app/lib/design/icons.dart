@@ -56,6 +56,9 @@ enum EdrakIcons {
   tick('<path d="M5 12.5l4.2 4.2L19 7"/>', stroke: 2.4),
   play('<path d="M8 5.5v13l10.5-6.5z"/>', filled: true),
 
+  /// Not in the pictures: they show no recorder.
+  stop('<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>', filled: true),
+
   /// Not in the pictures: they show no voice note while it plays.
   pause(
     '<rect x="7" y="5.5" width="3.6" height="13" rx="1"/>'

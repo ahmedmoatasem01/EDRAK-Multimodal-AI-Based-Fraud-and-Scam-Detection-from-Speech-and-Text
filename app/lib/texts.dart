@@ -87,6 +87,7 @@ abstract final class Texts {
   static const playVoiceNote = 'Play voice note';
   static const pauseVoiceNote = 'Pause voice note';
   static const recordVoiceNote = 'Record a voice note';
+  static const recording = 'Recording';
   static const send = 'Send';
   static const holdToSend = 'Send. Hold for 1.5 seconds to send a code';
   static const back = 'Back';

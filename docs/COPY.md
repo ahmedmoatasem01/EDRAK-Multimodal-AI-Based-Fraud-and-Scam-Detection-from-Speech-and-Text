@@ -207,6 +207,7 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | Help now, the cross | Close |
 | Ticks | Sent / Read |
 | Voice note | Voice note / Voice note. EDRAK marked the part with the request. / Play voice note / Pause voice note |
+| Recorder of a voice note | Recording / Cancel / Stop / Play voice note / Pause voice note / Send |
 | Chat box | Record a voice note / Send / Send. Hold for 1.5 seconds to send a code |
 | Help now, the circle | Mark step {n} as done / Mark step {n} as not done |
 | Footer | New chat / New call / Shield, new alert |

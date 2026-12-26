@@ -76,13 +76,14 @@ class EdrakVoiceBubble extends StatelessWidget {
         Flexible(
           child: Semantics(
             label: Texts.voiceNote(marked: marked != null),
-            child: playing
-                ? EdrakRepeat(
-                    duration: EdrakMotions.voiceBars.duration * 2,
-                    builder: (context, value) =>
-                        _bars(reduceMotionOf(context) ? null : value),
-                  )
-                : _bars(null),
+            child: EdrakNoteBars(
+              bars,
+              marked: marked,
+              played: played,
+              moves: playing,
+              rest: mine ? EdrakColours.ownPh : EdrakColours.vnBar,
+              done: mine ? EdrakColours.ownInk : EdrakColours.inInk,
+            ),
           ),
         ),
         const SizedBox(width: EdrakSpace.s8),
@@ -97,16 +98,47 @@ class EdrakVoiceBubble extends StatelessWidget {
       ],
     ),
   );
+}
 
-  Widget _bars(double? wave) => CustomPaint(
+/// How loud a voice note is. While it plays or records the bars move.
+class EdrakNoteBars extends StatelessWidget {
+  const EdrakNoteBars(
+    this.bars, {
+    required this.moves,
+    required this.rest,
+    required this.done,
+    this.marked,
+    this.played = 0,
+    super.key,
+  });
+
+  final List<double> bars;
+  final bool moves;
+  final Color rest;
+
+  /// The part that was already played.
+  final Color done;
+  final (int, int)? marked;
+  final double played;
+
+  @override
+  Widget build(BuildContext context) => moves
+      ? EdrakRepeat(
+          duration: EdrakMotions.voiceBars.duration * 2,
+          builder: (context, value) =>
+              _paint(reduceMotionOf(context) ? null : value),
+        )
+      : _paint(null);
+
+  Widget _paint(double? wave) => CustomPaint(
     size: Size(bars.length * 5 - 2, 26),
     painter: _Wave(
       bars: bars,
       marked: marked,
       played: played,
       wave: wave,
-      rest: mine ? EdrakColours.ownPh : EdrakColours.vnBar,
-      done: mine ? EdrakColours.ownInk : EdrakColours.inInk,
+      rest: rest,
+      done: done,
     ),
   );
 }

@@ -46,7 +46,8 @@ class NotePlayer extends Notifier<NotePlay> {
     return const NotePlay();
   }
 
-  Future<void> toggle(VoiceNote note) async {
+  /// [here]: the sound is on this phone already.
+  Future<void> toggle(VoiceNote note, {bool here = false}) async {
     final same = state.noteId == note.noteId;
     if (same && state.playing) {
       _timer?.cancel();
@@ -56,7 +57,7 @@ class NotePlayer extends Notifier<NotePlay> {
     _timer?.cancel();
     final from = same ? state.at : Duration.zero;
     state = NotePlay(noteId: note.noteId, at: from, playing: true);
-    if (!same) {
+    if (!same && !here) {
       try {
         await ref.read(backendProvider).noteAudio(note.noteId);
       } on Exception catch (error) {
