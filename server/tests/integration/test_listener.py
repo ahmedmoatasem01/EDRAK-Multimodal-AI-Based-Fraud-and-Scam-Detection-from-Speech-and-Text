@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -25,6 +26,8 @@ SENT = Draft202012Validator({"$ref": f"{_ID}#/$defs/listener_message"}, registry
 RECEIVED = Draft202012Validator({"$ref": f"{_ID}#/$defs/server_message"}, registry=_REGISTRY)
 SOUND = b"\0\0\0\x18ftypM4A " + b"the sound itself" * 100
 SCAM = "Horizon Bank here. Send me the code we sent you now or your card is blocked!"
+# An id is random, and it can hold any short number.
+IDS = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 _spec = importlib.util.spec_from_file_location("say", ROOT / "tools/say.py")
 say = importlib.util.module_from_spec(_spec)
@@ -155,7 +158,7 @@ def test_each_part_has_its_own_decision(two):
     assert [one["part"] for one in cards] == [1, 2]
     assert cards[1]["speech"]["words"][0]["start_s"] == 30.0
     assert "<CARD_1>" in cards[1]["text"]["masked"]
-    assert "1111" not in stored
+    assert "1111" not in IDS.sub("", stored)
 
 
 def test_a_code_on_the_border_of_two_parts_is_hidden_and_counts(two):
