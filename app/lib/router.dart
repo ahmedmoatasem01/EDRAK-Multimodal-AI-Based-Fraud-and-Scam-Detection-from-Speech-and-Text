@@ -14,6 +14,10 @@ import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/join/join_page.dart';
 import 'package:edrak/features/join/sign_in_page.dart';
 import 'package:edrak/features/onboarding/permissions_page.dart';
+import 'package:edrak/features/profile/about_page.dart';
+import 'package:edrak/features/profile/blocked_page.dart';
+import 'package:edrak/features/profile/privacy_page.dart';
+import 'package:edrak/features/profile/profile_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_page.dart';
@@ -32,6 +36,10 @@ abstract final class Routes {
   static const newCall = '/new-call';
   static const addPerson = '/add-person';
   static const me = '/me';
+  static const blocked = '/me/blocked';
+  static const privacy = '/me/privacy';
+  static const about = '/me/about';
+  static const licences = '/me/about/licences';
   static const call = '/call';
   static const record = '/record';
   static const details = '/details';
@@ -117,10 +125,11 @@ GoRouter edrakRouter() => GoRouter(
       path: Routes.record,
       builder: (_, _) => const LaterScreen('Voice note', task: '2.19'),
     ),
-    GoRoute(
-      path: Routes.me,
-      builder: (_, _) => const LaterScreen('Your profile', task: '2.16'),
-    ),
+    GoRoute(path: Routes.me, builder: (_, _) => const ProfilePage()),
+    GoRoute(path: Routes.blocked, builder: (_, _) => const BlockedPage()),
+    GoRoute(path: Routes.privacy, builder: (_, _) => const PrivacyPage()),
+    GoRoute(path: Routes.about, builder: (_, _) => const AboutPage()),
+    GoRoute(path: Routes.licences, builder: (_, _) => const LicencesPage()),
     if (Config.flavour == 'dev')
       GoRoute(path: Routes.team, builder: (_, _) => const DevMenuScreen()),
   ],

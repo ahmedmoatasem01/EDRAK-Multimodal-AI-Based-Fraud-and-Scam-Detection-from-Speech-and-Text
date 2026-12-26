@@ -3,7 +3,7 @@ import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/contacts/people_page.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/features/profile/profile_page.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,8 +35,8 @@ void main() {
       await app.tap(find.bySemanticsLabel(Texts.shield));
       expect(find.byType(ShieldPage), findsOneWidget);
       await app.tap(find.byType(EdrakAvatar));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(ProfilePage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back));
 
       await app.tap(find.bySemanticsLabel(Texts.chats));
       expect(find.byType(ChatsPage), findsOneWidget);

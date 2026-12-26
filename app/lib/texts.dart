@@ -171,6 +171,23 @@ abstract final class Texts {
   static const verifiedBusiness = 'Verified business';
   static const officialSites = 'Official sites';
   static const removeContact = 'Remove from contacts';
+  static const bankNumber = "Your bank's number";
+  static const bankNumberStays = 'It stays on this phone. Help now calls it.';
+  static const callsAndNotifications = 'Calls and notifications';
+  static const blockedPeople = 'Blocked people';
+  static const nobodyBlocked = 'Nobody is blocked.';
+  static const privacyTitle = 'Privacy';
+  static const about = 'About';
+  static String version(String version) => 'EDRAK $version';
+  static const licences = 'Licences';
+  static const signOut = 'Sign out';
+  static const signOutWhat = 'This deletes your chats from this phone.';
+  static const deleteAccount = 'Delete my account';
+  static const deleteAccountWhat =
+      'This deletes your account and its data within 7 days. Chats on other '
+      "people's phones stay.";
+  static const delete = 'Delete';
+  static const cancel = 'Cancel';
   static const pushCall = 'EDRAK call';
   static const letRing = 'Let EDRAK ring';
   static const notificationsWhy = 'Notifications, so calls can ring';

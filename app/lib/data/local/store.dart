@@ -13,6 +13,19 @@ import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
 
+/// Whether an account is on this phone. After signing out the store is empty and does not connect, also while the last
+/// page still moves away. Every sign-in switches it on.
+final accountHereProvider = NotifierProvider<AccountHere, bool>(
+  AccountHere.new,
+);
+
+class AccountHere extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void change({required bool here}) => state = here;
+}
+
 final storeProvider = NotifierProvider<Store, StoreData>(Store.new);
 
 /// Keeps what the back end sends, and sends what the person writes. All screens read from here.
@@ -69,7 +82,7 @@ class Store extends Notifier<StoreData> {
       }
       _timers.clear();
     });
-    backend.start();
+    if (ref.watch(accountHereProvider)) backend.start();
     return const StoreData();
   }
 

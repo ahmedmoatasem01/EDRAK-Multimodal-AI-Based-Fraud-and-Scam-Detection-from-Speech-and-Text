@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/on_phone.dart';
+import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -18,6 +19,7 @@ final googleTokenProvider = Provider<Future<String?> Function()>(
 
 /// The page after the sign-in. Joining is not finished without the consent, also when the app was closed in between.
 Future<String> pageAfterSignIn(WidgetRef ref, {required bool isNew}) async {
+  ref.read(accountHereProvider.notifier).change(here: true);
   if (isNew) return Routes.join;
   final me = await ref.read(backendProvider).profile();
   if (me.consentVersion == null) return Routes.join;

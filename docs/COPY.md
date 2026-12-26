@@ -177,6 +177,10 @@ They are approved together with their screens at the stop after task 2.22.
 | Report | Report a scam / Report {name} / It's a scam / Fake identity / Abuse / Something else / Send |
 | System pages | Update EDRAK to go on / You signed in on another phone / This account is suspended / Your account was deleted |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |
+| My profile | Your profile / Your name / People see this name in chats and calls. / Your bank's number / It stays on this phone. Help now calls it. / Save / Calls and notifications / Blocked people / Privacy / About / Sign out / Delete my account |
+| Blocked people | Nobody is blocked. / Unblock |
+| About | EDRAK {version} / Licences |
+| Sign out | This deletes your chats from this phone. / Sign out / Cancel |
 | Delete account | Delete my account / This deletes your account and its data within 7 days. Chats on other people's phones stay. / Delete / Cancel |
 
 **Privacy text. Draft: the privacy owner writes the final one before task 10.2.** The app shows the word "Draft" above it.

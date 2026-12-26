@@ -131,3 +131,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.14 | Blocked people stay in "New chat" with "You blocked {name}." and are missing in "New call" | The chat is the place to unblock, and a call is not possible |
 | 2026-12-25 | 2.15 | A saved person whose own name is another one shows "Their own name: {name}" | Somebody can take the name of a bank later. To be approved at the stop after 2.22 |
 | 2026-12-25 | 2.15 | The official sites are plain text and cannot be opened | EDRAK never opens a link by itself, and the way to a site is the link sheet of 2.18 |
+| 2026-12-25 | 2.16 | Signing out deletes the chats, the bank's number and the ticks of Help now from this phone, and the sheet says so first | The next person who signs in on this phone must not find them. The server no longer has the messages. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.16 | Signing out also works without a connection, deleting the account does not | Leaving a phone must always be possible. A deletion that the server does not know would be a false promise |
+| 2026-12-25 | 2.16 | "About" has its own list of licences, not Flutter's page | Flutter's page brings its own look and texts |
