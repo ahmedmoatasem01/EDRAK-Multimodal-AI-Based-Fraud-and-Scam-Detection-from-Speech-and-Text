@@ -7,14 +7,14 @@ It knows no database and no network. The worker gives it what is stored and save
 import copy
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
 from edrak_ai.registry import Slots
 
-from .card_builder import CardBuilder, Contact, Prepared, Said
-from .links import Brand, Link
+from .card_builder import CardBuilder, Contact, Prepared, Said, contact_facts
+from .links import YOUNG_DAYS, Brand, Link, later_on_card
 from .masking import Asked, Tail
 from .reading import Reader, Reading, nothing_read
 from .reference.edrak_floor import render
@@ -53,6 +53,8 @@ class Outcome:
     state: PersonState
     # Made by time or by the person, not by a message: it says nothing about whether a message is checked.
     by_itself: bool = False
+    # Made by a fact that came in later. Nobody said anything.
+    late: bool = False
 
     @property
     def next_end_at(self) -> datetime | None:
@@ -152,6 +154,48 @@ class Engine:
             person, empty, {"links": []}, reading, decision, level_before, tracked, before, ended, by_itself=True
         )
 
+    def late_facts(
+        self,
+        person: Person,
+        card: Json,
+        places: Json,
+        facts: Sequence[Mapping[str, Any]],
+        *,
+        checked: bool,
+        now: datetime,
+        revision: int,
+    ) -> Outcome | None:
+        """Something about the links of an older message came in (rule L4). `card` is what is stored for it, `facts` has
+        one entry for each of its links, `checked` is what its decision said. Only the rules run again: no request opens
+        or closes, nothing becomes "the latest", and HELP NOW never starts. None: it changes nothing."""
+        links = [later_on_card(link, more) for link, more in zip(card["links"], facts, strict=True)]
+        if [_seen(link) for link in links] == [_seen(link) for link in card["links"]]:
+            return None
+        state = person.state
+        policy = state.policy
+        contact = contact_facts(person.contact, self._builder.brands, now)
+        revised = card | {
+            "revision": revision,
+            "available_at": now.timestamp(),
+            "links": links,
+            "contact": contact,
+        }
+        # For the rules it happens now. Its secrets were counted when it came.
+        shown = copy.deepcopy(revised) | {"occurred_at": now.timestamp(), "masks": []}
+        if "P14" not in policy.flags:
+            shown["contact"]["name_matches_saved_contact"] = None
+        card_id = card["card_id"]
+        kept = set(policy.o_run), dict(policy.handed), policy.card_time.get(card_id, card["occurred_at"])
+        before = copy.deepcopy(state.tracker.slots)
+        reading = nothing_read(shown)
+        decision, level_before = policy.decide(shown, reading.certain, state.tracker, [])
+        policy.o_run, policy.handed, policy.card_time[card_id] = kept
+        decision["checked"] = checked
+        if state.previous and state.previous["card_id"] == card_id:
+            state.previous = revised
+        one = self._outcome(person, shown, places, reading, decision, level_before, [], before, [], late=True)
+        return replace(one, card=revised)
+
     def _empty_card(self, person: Person, last: Json, now: datetime, revision: int) -> Json:
         said = Said(
             event_id="",
@@ -194,6 +238,7 @@ class Engine:
         before: Sequence[Json],
         ended: Sequence[Json],
         by_itself: bool = False,
+        late: bool = False,
     ) -> Outcome:
         state = person.state
         changed = [copy.deepcopy(slot) for slot in state.tracker.slots if slot not in before]
@@ -213,7 +258,14 @@ class Engine:
             requests=[*changed, *ended],
             state=state,
             by_itself=by_itself,
+            late=late,
         )
+
+
+def _seen(link: Json) -> tuple:
+    """What a rule or a sentence on the phone can depend on."""
+    age = link["domain_age_days"]
+    return link["risk"], age if age is not None and age < YOUNG_DAYS else None, link["reputation"] == "listed"
 
 
 def _remember_what_is_asked(person: Person, events: Sequence[Prepared]) -> None:

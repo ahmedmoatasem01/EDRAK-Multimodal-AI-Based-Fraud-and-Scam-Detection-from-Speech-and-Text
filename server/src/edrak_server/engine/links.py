@@ -7,7 +7,7 @@ It only reads the letters of an address. Nothing here opens, fetches or resolves
 import json
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -328,6 +328,33 @@ class Link:
             "redirects_followed": False,
             "lookups": {"domain_age": self.age_lookup, "reputation": self.reputation_lookup},
         }
+
+
+def path_of(address: str) -> str:
+    """The part of an address behind the site, without what follows "?"."""
+    return _parts(address).path
+
+
+def later_on_card(entry: Mapping[str, Any], facts: Mapping[str, Any]) -> dict[str, Any]:
+    """The `links` entry of a stored card with facts that came in later. What was known already stays."""
+    now = entry["lookups"]
+    link = Link(
+        start=0,
+        end=0,
+        address="",
+        host=entry["host"],
+        site=entry["registered_domain"],
+        has_token=entry["has_token"],
+        lookalike_of=entry["lookalike_of"],
+        lexical_risk=entry["lexical_risk"],
+        age_days=entry["domain_age_days"],
+        reputation=entry["reputation"],
+        age_lookup=now["domain_age"],
+        reputation_lookup=now["reputation"],
+    )
+    known = {one for one, name in (("age", "domain_age"), ("reputation", "reputation")) if now[name] == "done"}
+    link = link.later(**{name: value for name, value in facts.items() if name.split("_")[0] not in known})
+    return link.on_card(1) | {"ref": entry["ref"]}
 
 
 def find(text: str, brands: Iterable[Brand], model: LinkModel | None = None) -> Iterator[Link]:

@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from edrak_ai.interfaces import Transcript
 from edrak_ai.registry import Slots
@@ -21,12 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from edrak_server.db import models as m
 from edrak_server.engine import phone_view
 from edrak_server.engine.card_builder import Contact, Said
+from edrak_server.engine.reference.edrak_floor import RECENT_LINK_S
 from edrak_server.engine.releases import put_into_use
 from edrak_server.engine.session import Engine, Outcome, Person
 from edrak_server.engine.state import VERSION, PersonState
 from edrak_server.logging import log
 from edrak_server.services.notes import Notes
 from edrak_server.services.queue import Queue
+from edrak_server.services.sites import Facts, Question, Sites
 
 # After an error, for example when the database is away.
 _AGAIN_AFTER_S = 5
@@ -44,6 +46,8 @@ class Done:
 
     told: Sequence[uuid.UUID]
     files: Sequence[str]
+    # What others may know about its links.
+    questions: Sequence[Question] = ()
 
 
 class Worker:
@@ -57,14 +61,15 @@ class Worker:
         *,
         now: Callable[[], datetime],
         hear: Hear,
+        sites: Sites,
         tell: Callable[[uuid.UUID], None],
         with_rules: bool = False,
     ) -> None:
-        """[hear] gives the words of a voice note. [tell]: something new waits in the queue of this account.
-        [with_rules]: only in development."""
+        """[hear] gives the words of a voice note. [sites] knows more about links, a little later. [tell]: something new
+        waits in the queue of this account. [with_rules]: only in development."""
         self._sessions, self._queue, self._notes = sessions, queue, notes
         self._engine, self._slots = engine, slots
-        self._hear = hear
+        self._hear, self._sites = hear, sites
         self._now, self._tell, self._with_rules = now, tell, with_rules
         self._release_id = ""
         self._ready = asyncio.Event()
@@ -72,6 +77,7 @@ class Worker:
         # One task for each chat in which something waits. True: something came while it worked.
         self._chats: dict[uuid.UUID, asyncio.Task[None]] = {}
         self._more: set[uuid.UUID] = set()
+        self._asking: set[asyncio.Task[None]] = set()
 
     # --- Start and end ---
     def start(self) -> None:
@@ -79,7 +85,7 @@ class Worker:
 
     async def close(self) -> None:
         """Stops at once. What is not finished is done again after the next start."""
-        tasks = [*self._always, *self._chats.values()]
+        tasks = [*self._always, *self._chats.values(), *self._asking]
         for one in tasks:
             one.cancel()
         for one in tasks:
@@ -92,9 +98,12 @@ class Worker:
             async with self._sessions() as db:
                 open_chats = select(m.Event.conversation_id).where(m.Event.analysed_at.is_(None)).distinct()
                 waiting = list(await db.scalars(open_chats))
+                unknown = await _not_looked_up(db, self._now()) if self._sites.asks else []
             self._ready.set()
             for chat in waiting:
                 self.wake(chat)
+            for event_id, chat, questions in unknown:
+                self._look_up(event_id, chat, questions)
             log("engine_ready", count=len(waiting))
 
         await _until_it_works(work)
@@ -110,8 +119,8 @@ class Worker:
     async def idle(self) -> None:
         """Until nothing waits any more. For tests."""
         await self._ready.wait()
-        while self._chats:
-            await asyncio.wait(list(self._chats.values()))
+        while working := [*self._chats.values(), *self._asking]:
+            await asyncio.wait(working)
 
     async def _work_off(self, conversation_id: uuid.UUID) -> None:
         try:
@@ -132,6 +141,7 @@ class Worker:
             for account_id in done.told:
                 self._tell(account_id)
             await self._notes.remove(done.files)
+            self._look_up(oldest.event_id, conversation_id, done.questions)
         for account_id in await self._end(conversation_id):
             self._tell(account_id)
 
@@ -157,16 +167,16 @@ class Worker:
                 # Another server was faster.
                 return Done([], [])
             now = self._now()
-            outcomes = await self._check(db, event, heard, now)
+            outcomes, questions = await self._check(db, event, heard, now)
             for outcome in outcomes:
                 await self._save(db, event, outcome, now)
             await self._queue.analysed(db, event.event_id, now)
             files = await self._notes.analysed(db, event.event_id) if event.note_id else []
-        return Done(list(dict.fromkeys(one.viewer for one in outcomes)), files)
+        return Done(list(dict.fromkeys(one.viewer for one in outcomes)), files, questions)
 
     async def _check(
         self, db: AsyncSession, event: m.Event, heard: Sequence[Transcript] | None, now: datetime
-    ) -> list[Outcome]:
+    ) -> tuple[list[Outcome], list[Question]]:
         chat = await db.get_one(m.Conversation, event.conversation_id)
         sender_id = event.sender_account_id
         other_id = chat.account_b_id if chat.account_a_id == sender_id else chat.account_a_id
@@ -189,9 +199,10 @@ class Worker:
         # Not in this loop: a real model takes its time, and the other phones must not wait for it.
         if event.note_id is not None:
             parts = [_part(said, n, one) for n, one in enumerate(heard, 1)] if heard else [said]
-            return await asyncio.to_thread(self._engine.analyse_note, parts, sender, other, now=now)
-        _, outcomes = await asyncio.to_thread(self._engine.analyse, said, sender, other, now=now)
-        return outcomes
+            return await asyncio.to_thread(self._engine.analyse_note, parts, sender, other, now=now), []
+        ready, outcomes = await asyncio.to_thread(self._engine.analyse, said, sender, other, now=now)
+        # Nobody asks about a link that never reaches anybody.
+        return outcomes, [Question.about(link) for link in ready.links] if other else []
 
     async def _save(self, db: AsyncSession, event: m.Event, one: Outcome, now: datetime) -> None:
         """Everything of one person: card, output, requests, decision, state, and the item for the phone."""
@@ -202,6 +213,61 @@ class Worker:
         await db.flush()
         db.add(m.S1Output(**key, release_id=self._release_id, body=one.s1_output))
         await self._save_decision(db, whose, event.event_id, one, now)
+
+    # --- What comes in later about its links (rule L4) ---
+    def _look_up(self, event_id: uuid.UUID, conversation_id: uuid.UUID, questions: Sequence[Question]) -> None:
+        if any(self._sites.open(one) for one in questions):
+            task = asyncio.create_task(self._late(event_id, conversation_id, questions))
+            self._asking.add(task)
+            task.add_done_callback(self._asking.discard)
+
+    async def _late(self, event_id: uuid.UUID, conversation_id: uuid.UUID, questions: Sequence[Question]) -> None:
+        await self._sites.ask(questions)
+        facts = [self._sites.known(one) for one in questions]
+
+        async def work() -> None:
+            for account_id in await self._add_facts(event_id, conversation_id, facts):
+                self._tell(account_id)
+
+        await _until_it_works(work, conversation_id=conversation_id)
+
+    async def _add_facts(self, event_id: uuid.UUID, conversation_id: uuid.UUID, facts: Sequence[Facts]) -> list:
+        """Gives back who gets a new decision."""
+        told = []
+        async with self._sessions.begin() as db:
+            await _alone(db, conversation_id)
+            now = self._now()
+            chat = await db.get_one(m.Conversation, conversation_id)
+            for me, other in ((chat.account_a_id, chat.account_b_id), (chat.account_b_id, chat.account_a_id)):
+                mine = (m.Card.event_id == event_id, m.Card.viewer_account_id == me)
+                card = await db.scalar(select(m.Card).where(*mine).order_by(m.Card.revision.desc()).limit(1))
+                if card is None:
+                    continue
+                checked = await db.scalar(
+                    select(m.DecisionRow.checked)
+                    .where(m.DecisionRow.card_id == card.card_id, m.DecisionRow.checked.is_not(None))
+                    .order_by(m.DecisionRow.revision.desc())
+                    .limit(1)
+                )
+                one = await asyncio.to_thread(
+                    self._engine.late_facts,
+                    await _person(db, conversation_id, me, other),
+                    card.body,
+                    card.places,
+                    facts,
+                    checked=bool(checked),
+                    now=now,
+                    revision=await _next_revision(db, card.card_id),
+                )
+                if one is None:
+                    continue
+                whose = {"conversation_id": conversation_id, "viewer_account_id": me}
+                key = {"card_id": card.card_id, "revision": one.card["revision"], "event_id": event_id}
+                db.add(m.Card(**key, **whose, body=one.card, places=one.places, created_at=now))
+                await db.flush()
+                await self._save_decision(db, whose, event_id, one, now)
+                told.append(me)
+        return told
 
     async def _save_decision(
         self, db: AsyncSession, whose: dict, event_id: uuid.UUID, one: Outcome, now: datetime
@@ -319,6 +385,20 @@ def _not_checked(conversation_id: uuid.UUID) -> Select[tuple[m.Event]]:
     return select(m.Event).where(*waiting).order_by(m.Event.seq).limit(1)
 
 
+async def _not_looked_up(db: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, uuid.UUID, list[Question]]]:
+    """Links whose site was not looked up when the server stopped. After 24 hours no rule asks for it any more. Their
+    addresses are gone, so only the age can still be asked."""
+    waiting = {"links": [{"lookups": {"domain_age": "pending"}}]}
+    rows = await db.scalars(
+        select(m.Card).where(m.Card.created_at > now - timedelta(seconds=RECENT_LINK_S), m.Card.body.contains(waiting))
+    )
+    found = {
+        row.event_id: (row.conversation_id, [Question(one["registered_domain"]) for one in row.body["links"]])
+        for row in rows
+    }
+    return [(event_id, chat, questions) for event_id, (chat, questions) in found.items()]
+
+
 def _part(note: Said, number: int, heard: Transcript) -> Said:
     """One part of a voice note. Its times count from the start of the note."""
     words = heard.words
@@ -356,7 +436,7 @@ async def _save_state(db: AsyncSession, whose: dict, one: Outcome) -> None:
     values = {"state": one.state.to_json(), "version": VERSION, "next_end_at": one.next_end_at}
     now = datetime.fromtimestamp(one.card["occurred_at"], UTC)
     # When something ends by itself, nobody said anything.
-    later = values if one.by_itself else values | {"last_event_at": now}
+    later = values if one.by_itself or one.late else values | {"last_event_at": now}
     new = insert(m.EngineState).values(**whose, **values, last_event_at=now)
     same = ["conversation_id", "viewer_account_id"]
     await db.execute(new.on_conflict_do_update(index_elements=same, set_=later))

@@ -32,6 +32,7 @@ from edrak_server.services.push import Pushes, Sender
 from edrak_server.services.push_apns import Apple
 from edrak_server.services.push_fcm import Firebase
 from edrak_server.services.queue import Queue
+from edrak_server.services.sites import Question, Sites
 from edrak_server.services.ticks import Ticks
 from edrak_server.services.tokens import Tokens, Who
 from edrak_server.worker import Worker
@@ -55,6 +56,8 @@ class Services:
         self.queue = Queue(self.sessions, settings)
         self.slots = Slots()
         self.listeners = Listeners(settings.note_wait_s)
+        key = Path(settings.safe_browsing_file).read_text("utf-8").strip() if settings.safe_browsing_file else ""
+        self.sites = Sites(now=lambda: self.now(), ages=settings.site_age == "on", key=key)
         self.worker = self._worker() if settings.checking == "on" else None
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
@@ -70,10 +73,11 @@ class Services:
             self.sessions,
             self.queue,
             self.notes,
-            Engine(self.slots, brands),
+            Engine(self.slots, brands, lambda link: self.sites.known(Question.about(link))),
             self.slots,
             now=lambda: self.now(),
             hear=self.listeners.hear,
+            sites=self.sites,
             tell=self.live.news_for,
             with_rules=settings.environment == "dev",
         )
