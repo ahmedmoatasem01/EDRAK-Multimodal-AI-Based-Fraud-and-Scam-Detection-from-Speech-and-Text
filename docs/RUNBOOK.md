@@ -104,6 +104,41 @@ In these lines `edrak` stands for `docker compose --env-file .env -f infra/docke
 | Stop | `edrak down`. **Never with `-v`: that deletes the database** |
 | The commands below | `edrak exec server python -m edrak_server.cli --member NAME COMMAND` |
 
+### The start of the pilot
+
+Until the first tester comes, the machine is full of the team's own tries. Then, on one day:
+
+1. `git pull`, and a new version as above. `git log -1` shows what runs. Do not change the version during the pilot without a reason.
+2. `bash infra/clean_start.sh NAME`. It makes a last backup, asks for a word, and empties the database. Settings, certificates, releases
+   and backups stay.
+3. `edrak ps`: every line says `healthy`, except `migrate`, which has ended. `https://EDRAK_DOMAIN/v1/health` says `"status":"ok"` and the right release.
+4. The alarms reach somebody: `edrak stop livekit`, wait 3 minutes, and the mailbox of the team gets an email. `edrak up -d --wait`, and
+   about 6 minutes later the next one says that it works again.
+5. The other computer fetched a backup (below).
+6. Make the invites, one for each tester, and write down who looks at the mailbox on which day.
+
+### When an alarm comes
+
+The server looks after itself every minute. What is wrong for 2 minutes goes to the mailbox `EDRAK_TEAM_EMAIL`, once, and again every day while
+it lasts. When it was right for 5 minutes, one more email says so. The email holds no names and no text.
+
+| The email says | What to do |
+|---|---|
+| Messages are not checked | The phones show "Not checked" already. `edrak logs --since 1h server`: a line with `engine_failed` or `release_not_used`. After a change of the release: `release back` |
+| Messages wait for the check longer than 10 minutes | The engine is too slow or hangs. `edrak restart server`: it goes on where it stopped, nothing is lost |
+| No listener is there | Look at the computer of the listener. Does it run, and does it have the key and the address of the server? |
+| LiveKit does not answer | `edrak logs --since 1h livekit`, then `edrak up -d livekit` |
+| The database does not answer | `edrak ps`, `edrak logs --since 1h postgres`. Often the disk is full |
+| There is no backup of the last day | `edrak logs --since 2d backup`. Often the public key is missing or the disk is full |
+| The disk is nearly full | `df -h`, then `docker system df`. `docker image prune` takes away the images of old versions. Never delete a volume |
+| The last email could not be sent | Look at the email service: is it paid, is the password still right? Meanwhile nobody new can sign in |
+| More than 20 errors in one hour | `edrak logs --since 1h server`, and look for `"level": "ERROR"` |
+
+**When the machine itself is dead** it cannot send an email. So GitHub looks from outside every 15 minutes: `.github/workflows/watch.yml`. Turn
+it on with the repository variable `EDRAK_DOMAIN` (GitHub, Settings, Secrets and variables, Actions, Variables). When a run fails, GitHub sends an email to
+whoever changed the workflow last. That person must have emails about failed runs switched on. The variable and the runs are public, so everybody
+can read the address of the server there. GitHub can be late, and stops after 60 days without a commit.
+
 ## Back up and restore
 
 Every night after 01:00 UTC the container `backup` writes the whole database to `/var/backups/edrak`, one encrypted file a day, and

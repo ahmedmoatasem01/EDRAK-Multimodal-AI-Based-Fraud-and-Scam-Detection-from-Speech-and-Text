@@ -2617,7 +2617,8 @@
               "properties": {
                 "status": {
                   "enum": [
-                    "ok"
+                    "ok",
+                    "trouble"
                   ]
                 },
                 "release_id": {

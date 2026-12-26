@@ -122,8 +122,11 @@ class Settings:
     mail_user: str = ""
     mail_password: str = field(default="", repr=False)
     mail_from: str = "EDRAK <codes@edrak.example>"
-    # A mailbox of the team. It hears that a report is waiting, once an hour at most, and not about whom. Empty: none.
+    # A mailbox of the team. It hears that a report is waiting, once an hour at most, and not about whom. And it hears
+    # when something of the server does not work. Empty: none.
     team_email: str = ""
+    # The container of the backups touches this file after each backup. Empty: nobody looks whether there are backups.
+    backup_mark: str = ""
 
 
 def _stays_private(url: str) -> bool:

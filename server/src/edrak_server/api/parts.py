@@ -19,6 +19,16 @@ from edrak_server.engine.session import Engine
 from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit, one_place
 from edrak_server.services.accounts import Accounts
+from edrak_server.services.alarms import (
+    WORDS,
+    Alarms,
+    CountsErrors,
+    Look,
+    backup_is_old,
+    database_is_away,
+    disk_is_full,
+    messages_wait,
+)
 from edrak_server.services.calls import Calls
 from edrak_server.services.deletion import Deletion
 from edrak_server.services.email import Mailer
@@ -104,6 +114,49 @@ class Services:
         self.team_mail_limit = RateLimit(1 / 60, 1)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
+
+        self.errors = CountsErrors(self.now)
+        self.alarms = Alarms(self._looks(), self._tell_the_team, lambda: self.now())
+
+    def _looks(self) -> dict[str, Look]:
+        """What can be wrong with this server."""
+        started = self.now()
+
+        async def not_checking() -> bool:
+            return self.worker is not None and not self.worker.works
+
+        async def no_listener() -> bool:
+            """Only when the release in use can hear."""
+            return self.in_use.slots.speech_calls.kind == "real" and not self.listeners.hears_calls
+
+        async def no_calls() -> bool:
+            return not await self.rooms.answers()
+
+        async def old_backup() -> bool:
+            mark = self.settings.backup_mark
+            return bool(mark) and backup_is_old(Path(mark), started, self.now())
+
+        async def full_disk() -> bool:
+            return disk_is_full(Path(self.settings.queue_key_dir))
+
+        async def no_email() -> bool:
+            return self.mailer.fails and not await self.mailer.answers()
+
+        return {
+            "database": lambda: database_is_away(self.sessions),
+            "checking": not_checking,
+            "waiting": lambda: messages_wait(self.sessions, self.now()),
+            "listener": no_listener,
+            "calls": no_calls,
+            "backup": old_backup,
+            "disk": full_disk,
+            "email": no_email,
+            "errors": self.errors.too_many,
+        }
+
+    async def _tell_the_team(self, wrong: list[str], over: list[str]) -> None:
+        if self.settings.team_email:
+            await self.mailer.alarm([WORDS[one] for one in wrong], [WORDS[one] for one in over])
 
     async def close(self) -> None:
         if self.worker is not None:

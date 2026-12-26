@@ -33,12 +33,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 print(f"The server does not start. {error}", file=sys.stderr, flush=True)
                 await services.close()
                 raise
-        jobs = [asyncio.create_task(_clean(services)), asyncio.create_task(services.calls.run())]
+        jobs = [asyncio.create_task(one) for one in (_clean(services), services.calls.run(), services.alarms.run())]
+        logging.getLogger("edrak").addHandler(services.errors)
         if services.worker is not None:
             services.worker.start()
         yield
         for job in jobs:
             job.cancel()
+        logging.getLogger("edrak").removeHandler(services.errors)
         await services.close()
 
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)

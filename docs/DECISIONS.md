@@ -388,3 +388,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 9.6 | A release passes when no answer is one that the golden set forbids. "Not as wanted" is only listed | The plan says "no broken never rule". Whether a model is good enough is measured on other data by the AI team |
 | 2026-12-26 | 9.6 | A text model may take 128 tokens at most. The adapter refuses more | Design A6. A longer input would take longer than the golden set shows |
 | 2026-12-26 | 9.6 | The keyword stand-in does not pass: 11 of 113 answers are forbidden ones, 7 of them say SAFE where a warning belongs | It was never meant to protect. So a pilot with it needs the team's clear yes (task 9.5), and testers must know it |
+| 2026-12-26 | 10.1 | Alarms come from the server itself and by email, without another service | Nothing about EDRAK goes to a new company, and nobody has to look after one more program |
+| 2026-12-26 | 10.1 | GitHub looks from outside whether the machine is alive | A dead machine cannot send an email. GitHub is there already and free. It can be late by some minutes, which is enough for a pilot |
+| 2026-12-26 | 10.1 | An alarm needs two bad looks, and is over after five good ones | One short gap is no reason to wake somebody, and something that comes and goes must not fill the mailbox |
+| 2026-12-26 | 10.1 | The clean start keeps the backups and makes one more before | A mistake can be taken back for 30 days |
