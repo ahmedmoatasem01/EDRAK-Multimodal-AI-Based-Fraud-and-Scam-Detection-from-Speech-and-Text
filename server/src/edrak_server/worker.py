@@ -224,7 +224,8 @@ class Worker:
             # It can be the own release of an older program.
             log("release_not_there", level=logging.WARNING, release_id=active)
         self._use(self._releases.allowed(using))
-        await put_into_use(self._sessions, using, self._now())
+        # The team can choose another one in the meantime. Then [look_at_the_release] takes that one.
+        await put_into_use(self._sessions, using, self._now(), instead_of=active)
         self._taken = True
 
     def _use(self, one: InUse) -> None:
@@ -251,7 +252,7 @@ class Worker:
         except BadRelease as error:
             log("release_not_used", level=logging.ERROR, error=error, release_id=active)
             # The database says what is really used.
-            await put_into_use(self._sessions, self.in_use, self._now())
+            await put_into_use(self._sessions, self.in_use, self._now(), instead_of=active)
 
     # --- One chat after the other, one event after the other ---
     def wake(self, conversation_id: uuid.UUID) -> None:
