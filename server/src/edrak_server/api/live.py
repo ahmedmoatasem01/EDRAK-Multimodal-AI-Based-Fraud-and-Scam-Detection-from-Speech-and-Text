@@ -8,6 +8,7 @@ server closes a connection on which nothing came for a while.
 import asyncio
 import json
 import time
+import uuid
 from contextlib import suppress
 from typing import Annotated, Any, Literal
 
@@ -20,6 +21,7 @@ from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.logging import log
 from edrak_server.services.live import SILENT, TOO_LARGE, WRONG, Connection, error_message, refusal
+from edrak_server.services.messages import Refused, plain_text
 from edrak_server.services.tokens import Who
 
 router = APIRouter()
@@ -34,6 +36,13 @@ class Hello(BaseModel):
     device_id: Annotated[str, StringConstraints(max_length=36)]
     app_version: AppVersion
     protocol: int
+
+
+class _Send(BaseModel, extra="forbid"):
+    type: Literal["message.send"]
+    client_id: uuid.UUID
+    conversation_id: uuid.UUID
+    text: str
 
 
 class _Gone(Exception):
@@ -166,6 +175,42 @@ class _Talk:
                 # A suspension by the team comes from another program, so the server asks the database here.
                 await self._tools.live.check(connection.who.account_id)
                 connection.send({"type": "pong"})
+            case {"type": "message.send"}:
+                await self._message(connection, message)
             case _:
-                # The other types come with tasks 5.3 to 5.5 and 6.10.
+                # The other types come with tasks 5.4, 5.5 and 6.10.
                 connection.send(error_message("bad_request"))
+
+    async def _message(self, connection: Connection, message: dict) -> None:
+        """Answers `accepted` or `rejected`. When the database is away there is no answer, and the phone sends again."""
+        try:
+            body = _Send.model_validate(message)
+        except ValidationError:
+            # With its id the phone can say "Not sent" at the right message.
+            connection.send(_rejected(message.get("client_id"), "bad_request"))
+            return
+        try:
+            answer = await self._tools.messages.send(
+                connection.who, body.client_id, body.conversation_id, plain_text(body.text), self._tools.now()
+            )
+        except Refused as refused:
+            connection.send(_rejected(str(body.client_id), refused.code))
+            if refused.code == "suspended":
+                await self._tools.live.check(connection.who.account_id)
+            return
+        connection.send(
+            {
+                "type": "accepted",
+                "client_id": str(body.client_id),
+                "event_id": str(answer.event_id),
+                "seq": answer.seq,
+                "at": answer.at.timestamp(),
+            }
+        )
+
+
+def _rejected(client_id: object, code: str) -> dict:
+    try:
+        return {"type": "rejected", "client_id": str(uuid.UUID(client_id)), "code": code}
+    except (ValueError, TypeError, AttributeError):
+        return error_message("bad_request")

@@ -124,9 +124,29 @@ class MemoryServer implements HttpClientAdapter {
     return socket;
   }
 
+  /// The messages that it stored, by `client_id`.
+  final stored = <String, Map<String, dynamic>>{};
+
+  /// It stores a message, but the answer gets lost with the connection.
+  bool losesAnswers = false;
+
   void _hear(MemorySocket from, Map<String, dynamic> message) {
     if (silent || gone) return;
     switch (message['type']) {
+      case 'message.send':
+        final id = message['client_id'] as String;
+        final event = stored.putIfAbsent(
+          id,
+          () => {...message, 'seq': stored.length + 1},
+        );
+        if (losesAnswers) return from.end();
+        from.say({
+          'type': 'accepted',
+          'client_id': id,
+          'event_id': 'event-$id',
+          'seq': event['seq'],
+          'at': 1766655661.5,
+        });
       case 'hello'
           when message['token'] == access && closed == null && !refuses:
         from.say({
