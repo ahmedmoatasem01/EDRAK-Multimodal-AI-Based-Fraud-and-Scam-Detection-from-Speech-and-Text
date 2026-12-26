@@ -18,3 +18,9 @@ room:
   # Two people and the listener.
   max_participants: 3
   empty_timeout: 60
+  # Only the server opens a room.
+  auto_create: false
+webhook:
+  # Tells the server who came into a call and who left.
+  api_key: edrak
+  urls: ["http://127.0.0.1:8000/v1/livekit"]

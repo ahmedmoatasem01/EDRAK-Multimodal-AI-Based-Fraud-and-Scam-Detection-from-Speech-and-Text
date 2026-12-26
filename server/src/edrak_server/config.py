@@ -76,6 +76,14 @@ class Settings:
     # The companies whose names scammers use. Empty: server/data/protected_brands.json of this repository.
     brands_file: str = ""
 
+    # LiveKit, which carries the sound of calls. Where the phones find it; empty: on the machine of the server.
+    livekit_url: str = ""
+    # Where the server finds it.
+    livekit_api_url: str = "http://127.0.0.1:7880"
+    # The name of the key, and the key itself. LiveKit has the same ones.
+    livekit_key_id: str = "devkey"
+    livekit_key: str = field(default="edrak-development-only-not-a-secret", repr=False)
+
     # The id of the web client in the team's Google project. Without it nobody can sign in with Google.
     google_client_id: str = ""
 
@@ -130,6 +138,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         for one in fields(Settings):
             if one.name.endswith("_key") and len(str(getattr(settings, one.name))) < _KEY_LENGTH:
                 raise SettingsError(f"EDRAK_{one.name.upper()} must have {_KEY_LENGTH} characters or more")
+        if not settings.livekit_url.startswith("wss://"):
+            raise SettingsError("Outside development EDRAK_LIVEKIT_URL must be set and start with wss://")
         if settings.mail_security == "none":
             raise SettingsError("Outside development EDRAK_MAIL_SECURITY must be starttls or tls")
     return settings

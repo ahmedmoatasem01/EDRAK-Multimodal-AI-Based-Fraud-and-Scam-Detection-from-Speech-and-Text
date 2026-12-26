@@ -180,7 +180,8 @@ After a change of the look:
 To see every page beside the approved picture: `EDRAK_SCREENS=1 flutter test test/goldens/screens_test.dart`, then open `app/build/screens/`.
 To see every part beside the approved picture, on any computer: `EDRAK_SHEET=1 flutter test test/goldens/sheet_test.dart`, then open `app/build/gallery/`.
 
-The database test is skipped unless `EDRAK_TEST_DATABASE_URL` is set (see `.env.example`). CI always runs it.
+The tests with a database are skipped unless `EDRAK_TEST_DATABASE_URL` is set, and those with real sound unless
+`EDRAK_TEST_LIVEKIT_URL` is set (see `.env.example`). CI always runs them.
 
 ## The pilot build
 

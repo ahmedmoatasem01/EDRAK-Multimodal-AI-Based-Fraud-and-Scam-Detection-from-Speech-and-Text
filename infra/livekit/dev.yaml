@@ -4,6 +4,17 @@ rtc:
   tcp_port: 7881
   udp_port: 7882
   use_external_ip: false
+  # Without this line LiveKit sends the phones to servers of Google and Twilio to learn their own address. Nothing
+  # answers here, and at one laptop nobody needs it. On the public machine our own relay does it.
+  stun_servers: ["127.0.0.1:3478"]
 keys:
   # For a laptop only. LiveKit asks for at least 32 characters.
   devkey: edrak-development-only-not-a-secret
+room:
+  # Only the server opens a room.
+  auto_create: false
+webhook:
+  # Tells the server who came into a call and who left. The name is the laptop, seen from Docker. With LiveKit's own
+  # Windows program it is 127.0.0.1.
+  api_key: devkey
+  urls: ["http://host.docker.internal:8000/v1/livekit"]

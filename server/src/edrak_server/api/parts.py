@@ -20,11 +20,13 @@ from edrak_server.engine.session import Engine
 from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
+from edrak_server.services.calls import Calls
 from edrak_server.services.email import Mailer
 from edrak_server.services.feedback import Feedbacks
 from edrak_server.services.google import Google
 from edrak_server.services.listeners import Listeners
 from edrak_server.services.live import Live
+from edrak_server.services.livekit import Rooms
 from edrak_server.services.messages import Accepted, Messages
 from edrak_server.services.names import plain_name
 from edrak_server.services.notes import Notes
@@ -66,6 +68,8 @@ class Services:
         self._parts = self.parts()
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.feedbacks = Feedbacks(self.sessions, self.worker, self.live.news_for)
+        self.rooms = Rooms(settings)
+        self.calls = Calls(self.sessions, self.rooms)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
         self.pushes = Pushes(self.sessions, settings, self.live, _senders(settings))
         self.search_limit = RateLimit(settings.searches_per_hour / 60, settings.searches_per_hour)
