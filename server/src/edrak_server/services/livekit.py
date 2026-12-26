@@ -90,6 +90,13 @@ class Rooms:
             if not _is_unknown(error):
                 log("room_not_closed", level=logging.WARNING, error=error, call_id=call_id)
 
+    async def answers(self) -> bool:
+        try:
+            await self._rooms().list_rooms(api.ListRoomsRequest(names=["nobody"]))
+        except (api.TwirpError, aiohttp.ClientError, TimeoutError):
+            return False
+        return True
+
     async def inside(self, call_id: uuid.UUID) -> set[uuid.UUID]:
         """Whose phones are connected in the room now. Raises [NoRooms]."""
         try:

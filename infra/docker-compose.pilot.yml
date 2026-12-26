@@ -18,7 +18,7 @@ x-server: &server
   tmpfs: [/tmp]
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  environment:
+  environment: &settings
     EDRAK_ENVIRONMENT: pilot
     EDRAK_DATABASE_URL: postgresql+asyncpg://edrak:${POSTGRES_PASSWORD:?}@postgres:5432/edrak
     EDRAK_LIVEKIT_URL: wss://${LIVEKIT_DOMAIN:?}
@@ -65,6 +65,11 @@ services:
       - ${EDRAK_KEYS_DIR:-/etc/edrak}:/etc/edrak:ro
       # The releases of the AI team (docs/AI_PLUGIN_GUIDE.md), readable for the user 10001.
       - ${EDRAK_RELEASES:-/var/lib/edrak/releases}:/var/lib/edrak/releases:ro
+      # Only when the last backup was made.
+      - mark:/var/lib/edrak/mark:ro
+    environment:
+      <<: *settings
+      EDRAK_BACKUP_MARK: /var/lib/edrak/mark/backup
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -90,6 +95,7 @@ services:
       - ./backup/backup.sh:/usr/local/bin/backup.sh:ro
       - ${EDRAK_BACKUP_KEY:-/etc/edrak/backup-public-key.asc}:/etc/backup-key.asc:ro
       - ${EDRAK_BACKUP_DIR:-/var/backups/edrak}:/backups
+      - mark:/mark
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -139,4 +145,5 @@ volumes:
   postgres:
   notes:
   queue_keys:
+  mark:
   caddy:

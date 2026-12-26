@@ -27,9 +27,21 @@ This email comes once an hour at most, so there can be more than one.
 """
 
 
+# So does this one.
+ALARM_SUBJECT = "EDRAK: something does not work"
+OVER_SUBJECT = "EDRAK: it works again"
+ALARM_TEXT = """\
+{wrong}
+
+What to do stands in docs/RUNBOOK.md under "When an alarm comes". While it lasts, this email comes once a day.
+"""
+
+
 class Mailer:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        # The last one could not be sent.
+        self.fails = False
 
     async def send_code(self, email: str, code: str) -> None:
         """Runs after the answer has gone, so nobody can wait for an error here. It is logged, without the address."""
@@ -37,6 +49,24 @@ class Mailer:
 
     async def tell_the_team(self) -> None:
         await self._to(self._settings.team_email, TEAM_SUBJECT, TEAM_TEXT)
+
+    async def alarm(self, wrong: list[str], over: list[str]) -> None:
+        """[wrong] is wrong now, [over] works again. Each is a sentence."""
+        now = "\n".join(f"- {one}" for one in wrong) or "Nothing is wrong now."
+        if over:
+            now += "\n\nWorks again. It was:\n" + "\n".join(f"- {one}" for one in over)
+        await self._to(
+            self._settings.team_email, ALARM_SUBJECT if wrong else OVER_SUBJECT, ALARM_TEXT.format(wrong=now)
+        )
+
+    async def answers(self) -> bool:
+        """Whether an email could go now. The last one can have failed because of its address."""
+        try:
+            await asyncio.to_thread(self._send, None)
+            self.fails = False
+        except (OSError, smtplib.SMTPException):
+            return False
+        return True
 
     async def _to(self, email: str, subject: str, text: str) -> None:
         message = EmailMessage()
@@ -46,10 +76,12 @@ class Mailer:
         message.set_content(text)
         try:
             await asyncio.to_thread(self._send, message)
+            self.fails = False
         except (OSError, smtplib.SMTPException) as error:
+            self.fails = True
             log("email_failed", level=logging.ERROR, error=error)
 
-    def _send(self, message: EmailMessage) -> None:
+    def _send(self, message: EmailMessage | None) -> None:
         settings = self._settings
         if settings.mail_security == "tls":
             server = smtplib.SMTP_SSL(
@@ -62,4 +94,7 @@ class Mailer:
                 server.starttls(context=ssl.create_default_context())
             if settings.mail_user:
                 server.login(settings.mail_user, settings.mail_password)
-            server.send_message(message)
+            if message is None:
+                server.noop()
+            else:
+                server.send_message(message)

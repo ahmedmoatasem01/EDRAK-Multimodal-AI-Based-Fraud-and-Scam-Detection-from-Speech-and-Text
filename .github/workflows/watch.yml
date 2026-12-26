@@ -1,0 +1,31 @@
+# Looks from outside whether the public machine answers (task 10.1). When it does not, or says that something is wrong,
+# this run fails, and GitHub sends its usual email about a failed run. Off until the variable EDRAK_DOMAIN of the repository is set.
+name: watch
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: watch
+
+jobs:
+  look:
+    name: Does the public machine answer?
+    if: vars.EDRAK_DOMAIN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          DOMAIN: ${{ vars.EDRAK_DOMAIN }}
+        run: |
+          for try in 1 2 3; do
+            said=$(curl --silent --show-error --max-time 20 "https://$DOMAIN/v1/health") || said="no answer"
+            [[ $said == '{"status":"ok"'* ]] && echo "It works." && exit 0
+            sleep 40
+          done
+          [[ $said == '{"status":"trouble"'* ]] && echo "::error::It answers, but something is wrong. The mailbox of the team knows what." && exit 1
+          echo "::error::It does not answer. docs/RUNBOOK.md, When an alarm comes" && exit 1

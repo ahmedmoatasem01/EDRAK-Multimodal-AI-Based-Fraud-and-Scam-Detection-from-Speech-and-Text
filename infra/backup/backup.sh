@@ -34,6 +34,8 @@ backup() {
   pg_dump --format=custom --no-owner --exclude-table-data=delivery_queue --exclude-table-data=voice_notes \
     --exclude-table-data=email_codes | sealed --yes --trust-model always --recipient-file /etc/backup-key.asc --encrypt --output "$file.part"
   mv "$file.part" "$file"
+  # The server looks at the age of this file, and tells the team when it is too old.
+  [[ -d /mark ]] && touch /mark/backup
   echo "written: $file, $(stat -c %s "$file") bytes"
 }
 

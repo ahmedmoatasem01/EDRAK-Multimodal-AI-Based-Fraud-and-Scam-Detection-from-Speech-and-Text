@@ -153,4 +153,42 @@ is "the backup is back, and the deleted account is deleted again" "$(sql -c "SEL
 is "it holds nothing that waited for a phone, and no code" \
   "$(sql -c "SELECT (SELECT count(*) FROM delivery_queue) + (SELECT count(*) FROM email_codes)")" 0
 is "the server runs with it" "$(sql -c "SELECT command FROM admin_actions ORDER BY action_id DESC LIMIT 1")" after-restore
+
+# --- The team hears when something is wrong, and the pilot begins with an empty database (task 10.1) ---
+is "the server sees that there is a backup" \
+  "$("${compose[@]}" exec -T server sh -c 'find "$EDRAK_BACKUP_MARK" -mmin -60 | wc -l')" 1
+look() {
+  "${compose[@]}" exec -T server python - <<'PY'
+import asyncio
+from edrak_server.api.parts import Services
+from edrak_server.config import load_settings
+
+
+async def run() -> None:
+    services = Services(load_settings())
+    names = [name for name in services.alarms._looks if name != "checking"]
+    found = [await services.alarms._is_wrong(name, services.alarms._looks[name]) for name in names]
+    print("wrong:", *[name for name, bad in zip(names, found) if bad])
+    await services.close()
+
+
+asyncio.run(run())
+PY
+}
+# LiveKit cannot be asked here: its name leads to no real machine.
+is "nothing else is wrong" "$(look)" "wrong: calls"
+"${compose[@]}" stop postgres > /dev/null 2>&1
+is "a database that is away is noticed" "$(look)" "wrong: database calls"
+"${compose[@]}" up -d --wait > /dev/null 2>&1
+echo "no" > $work/answer
+if EDRAK_COMPOSE="${compose[*]}" EDRAK_ASK=$work/answer bash infra/clean_start.sh Check > /dev/null 2>&1; then exit 1; fi
+is "without the word nothing is emptied" "$(sql -c "SELECT count(*) FROM accounts")" 1
+echo "EMPTY" > $work/answer
+EDRAK_COMPOSE="${compose[*]}" EDRAK_ASK=$work/answer bash infra/clean_start.sh Check
+is "the database is empty" "$(sql -c "SELECT (SELECT count(*) FROM accounts) + (SELECT count(*) FROM invites)")" 0
+is "the release stayed" "$(sql -c "SELECT string_agg(command, ' ') FROM admin_actions")" release
+is "the server runs with a new key" \
+  "$("${compose[@]}" exec -T server sh -c "ls $keys | wc -l"; "${compose[@]}" exec -T server python -c "
+import urllib.request as r; print(r.urlopen('http://127.0.0.1:8000/v1/health').read().decode()[:14])")" "1
+{\"status\":\"ok\""
 echo "All good."
