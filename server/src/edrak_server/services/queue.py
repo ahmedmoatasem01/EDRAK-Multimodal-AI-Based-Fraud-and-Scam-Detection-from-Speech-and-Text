@@ -18,6 +18,7 @@ from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.logging import log
 from edrak_server.services.crypto import Box
+from edrak_server.services.notes import NewNote
 from edrak_server.services.ticks import Status, move
 
 Kind = Literal["message", "decision", "call", "contact.gone"]
@@ -53,6 +54,17 @@ class Queue:
             )
         )
         return item_id
+
+    def note(self, note: NewNote, event_id: uuid.UUID, now: datetime) -> m.VoiceNote:
+        """The sound waits as long as the item that tells of it."""
+        return m.VoiceNote(
+            note_id=note.note_id,
+            event_id=event_id,
+            file_ref=note.file_ref,
+            duration_s=note.duration_s,
+            sha256=note.sha256,
+            expires_at=now + self._time,
+        )
 
     def read(self, item: m.QueueItem) -> dict:
         """As the phone gets it."""
@@ -112,7 +124,10 @@ class Queue:
             return [one for one in ticks if one is not None]
 
     async def analysed(self, db: AsyncSession, event_id: uuid.UUID, now: datetime) -> None:
-        """The engine is finished with this message. In the transaction in which its results are saved (rule L6)."""
+        """The engine is finished with this message. In the transaction in which its results are saved (rule L6).
+
+        A voice note needs [Notes.analysed] too.
+        """
         await db.execute(update(m.Event).where(m.Event.event_id == event_id).values(analysed_at=now))
         mine = (m.QueueItem.event_id == event_id, m.QueueItem.kind == "message")
         # Waits for a phone that says at this moment that it has the message. Otherwise neither of the two deletes it.

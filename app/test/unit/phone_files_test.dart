@@ -13,6 +13,7 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/features/profile/leave_account.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -460,6 +461,154 @@ void main() {
       },
     );
   }
+
+  // --- Voice notes ---
+
+  Uint8List sound(int start) =>
+      Uint8List.fromList([for (var i = 0; i < 3000; i++) (start + i) % 251]);
+
+  MessageItem note(int seq) =>
+      message(seq, note: VoiceNote(noteId: 'n$seq', durationS: 3));
+
+  void reconnect() => backend.online
+    ..value = false
+    ..value = true;
+
+  test(
+    'a voice note is fetched at once and heard without a connection',
+    () async {
+      var container = await start();
+      backend.sounds['n1'] = sound(1);
+      backend.say(note(1));
+      await until(() => backend.aboutNotes.contains('received n1'));
+      expect(backend.aboutNotes, ['audio n1', 'received n1']);
+      // It is in the file, but nobody can read it there.
+      await database.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+      expect(
+        everything(),
+        isNot(contains(latin1.decode(sound(1).sublist(0, 60)))),
+      );
+      container.dispose();
+
+      container = await start();
+      reconnect();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(backend.aboutNotes, isEmpty);
+      backend.online.value = false;
+      final store = container.read(storeProvider.notifier);
+      expect(await store.soundOf('n1'), sound(1));
+      container.dispose();
+    },
+  );
+
+  test('the server hears "received" only after the sound is saved', () async {
+    final container = await start();
+    await database.customStatement('ALTER TABLE sounds RENAME TO away');
+    backend.sounds['n1'] = sound(1);
+    backend.say(note(1));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(backend.aboutNotes, ['audio n1']);
+    final store = container.read(storeProvider.notifier);
+    expect(await store.soundOf('n1'), sound(1));
+    await database.customStatement('ALTER TABLE away RENAME TO sounds');
+    await until(() => backend.aboutNotes.length == 2);
+    expect(backend.aboutNotes.last, 'received n1');
+    expect((await database.sounds()).keys, ['n1']);
+    container.dispose();
+  });
+
+  test('what broke off goes on, also after a new start', () async {
+    var container = await start();
+    for (var i = 1; i <= 3; i++) {
+      backend.sounds['n$i'] = sound(i);
+    }
+    // The item comes, but not the sound.
+    backend
+      ..notesBreak = true
+      ..say(note(1))
+      ..say(note(2));
+    await until(() => acks().length == 2);
+    expect(await database.sounds(), isEmpty);
+    container.dispose();
+
+    container = await start();
+    // Only one of them is there. The other was given up.
+    backend.sounds['n2'] = sound(2);
+    reconnect();
+    await until(() => backend.aboutNotes.length == 3);
+    expect(backend.aboutNotes, ['audio n1', 'audio n2', 'received n2']);
+    reconnect();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(backend.aboutNotes.length, 3);
+    // A tap asks again.
+    final store = container.read(storeProvider.notifier);
+    await expectLater(store.soundOf('n1'), throwsA(isA<BackendException>()));
+    container.dispose();
+  });
+
+  test('"received" is said again until the server hears it', () async {
+    var container = await start();
+    backend.sounds['n1'] = sound(1);
+    backend.say(note(1));
+    await until(() => backend.aboutNotes.length == 2);
+    // As if the app was closed before the answer came.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await database.customStatement('UPDATE sounds SET told = 0');
+    container.dispose();
+    container = await start();
+    reconnect();
+    await until(() => backend.aboutNotes.isNotEmpty);
+    expect(backend.aboutNotes, ['received n1']);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(await database.sounds(), {'n1': true});
+    container.dispose();
+  });
+
+  test('my voice note goes out after a new start, and stays mine', () async {
+    var container = await start();
+    backend.say(message(1));
+    backend.online.value = false;
+    container.read(storeProvider.notifier).sendNote('c', 3, sound(7));
+    final id = container.read(storeProvider).chats['c']!.last!.id;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    container.dispose();
+
+    container = await start();
+    var last = container.read(storeProvider).chats['c']!.last!;
+    expect((last.id, last.state), (id, LineState.sending));
+    // Twice, and still it goes out once.
+    reconnect();
+    reconnect();
+    await until(
+      () => container.read(storeProvider).chats['c']!.last!.seq != null,
+    );
+    expect(backend.aboutNotes, ['send $id']);
+    expect(backend.sounds['n-$id'], sound(7));
+    last = container.read(storeProvider).chats['c']!.last!;
+    expect((last.state, last.note!.noteId), (LineState.sent, 'n-$id'));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    container.dispose();
+
+    container = await start();
+    reconnect();
+    final store = container.read(storeProvider.notifier);
+    expect(await store.soundOf('n-$id'), sound(7));
+    expect(backend.aboutNotes, isEmpty);
+    container.dispose();
+  });
+
+  test('a file from before voice notes gets the new table', () async {
+    final one = await files();
+    await one.prepare();
+    var database = await one.open('nour');
+    await write(database, oneChat('an old message'));
+    await database.customStatement('DROP TABLE sounds');
+    await database.customStatement('PRAGMA user_version = 1');
+    database = await (await files()).open('nour');
+    expect(await database.sounds(), isEmpty);
+    final (kept, _) = await database.load();
+    expect(kept.chats['c']!.lines.single.text, 'an old message');
+  });
 
   test('a long history opens fast', () async {
     final data = longChat();

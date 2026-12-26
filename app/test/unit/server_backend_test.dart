@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -67,6 +69,41 @@ void main() {
     expect(server.paths.where((path) => path == '/v1/auth/refresh').length, 1);
     expect(phone.values['refresh_token'], 'refresh-2');
     expect(messages, isEmpty);
+  });
+
+  test('a voice note goes out as a form and comes back as bytes', () async {
+    await signIn();
+    const note = NewNote(
+      clientId: 'a',
+      conversationId: 'b',
+      durationS: 9.5,
+      sha256: 'c',
+    );
+    server
+      ..access = 'something newer'
+      ..special['/v1/notes'] = MemoryServer.error(401, 'signed_out');
+    // The first try is refused, because the token ended. A form cannot be sent twice.
+    server.after['/v1/notes'] = (200, '{"event_id":"e","seq":3,"note_id":"n"}');
+    final sent = await backend.sendNote(note, Uint8List(2000));
+    expect((sent.eventId, sent.seq, sent.noteId), ('e', 3, 'n'));
+    final asked = server.requests.where((one) => one.path == '/v1/notes');
+    expect(asked.length, 2);
+    expect(asked.last.body, {
+      'client_id': 'a',
+      'conversation_id': 'b',
+      'duration_s': '9.5',
+      'sha256': 'c',
+      'audio': 2000,
+    });
+
+    server.special['/v1/notes/n/audio'] = (200, 'the sound');
+    expect(String.fromCharCodes(await backend.noteAudio('n')), 'the sound');
+    await expectLater(backend.noteAudio('n'), refused('not_found'));
+    server.special['/v1/notes/n/received'] = (204, '');
+    await backend.noteReceived('n');
+    expect(server.requests.last.method, 'POST');
+    server.gone = true;
+    await expectLater(backend.noteAudio('n'), throwsA(isA<OfflineException>()));
   });
 
   test('after a new start of the app the phone is still signed in', () async {

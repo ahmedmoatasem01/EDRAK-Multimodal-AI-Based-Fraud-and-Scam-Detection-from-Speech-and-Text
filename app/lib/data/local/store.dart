@@ -43,6 +43,9 @@ class Store extends Notifier<StoreData> {
   static const textWait = Duration(seconds: 10);
   static const noteWait = Duration(seconds: 30);
 
+  /// When a voice note could not be sent although there is a connection.
+  static const uploadAgainAfter = Duration(seconds: 5);
+
   /// Without an answer for this long, my message says "Not sent".
   static const sendWait = Duration(seconds: 30);
 
@@ -83,7 +86,11 @@ class Store extends Notifier<StoreData> {
     _acknowledging = false;
     _readSent.clear();
     _feedback.clear();
-    _ownNotes.clear();
+    _sounds.clear();
+    _fetching.clear();
+    _noSound.clear();
+    _uploading.clear();
+    _fetchesAll = false;
     _saved.clear();
     _callsToEnd.clear();
     _endedCalls.clear();
@@ -118,6 +125,7 @@ class Store extends Notifier<StoreData> {
     if (kept == null || !ref.mounted || !identical(backend, _backend)) return;
     final (data, known) = kept;
     _known.addAll(known);
+    keeper.sounds.forEach((id, told) => _sounds[id] = _Sound(null, told: told));
     final chats = data.chats.map((id, chat) => MapEntry(id, _asNow(chat)));
     state = data.copyWith(chats: chats);
     // Nobody knows whether the server heard of it before the app was closed.
@@ -137,13 +145,6 @@ class Store extends Notifier<StoreData> {
             when chat.facts[event]?.checked == null)
           event,
     },
-    lines: [
-      for (final line in chat.lines)
-        // The sound of a note is kept from task 5.6 on.
-        line.state == LineState.sending && line.note != null
-            ? line.inState(LineState.failed)
-            : line,
-    ],
   );
 
   // --- What the person does ---
@@ -163,15 +164,107 @@ class Store extends Notifier<StoreData> {
     _sendLine(conversationId, line);
   }
 
-  /// The sound of my own notes, by `note_id`. The encrypted place on the phone comes with task 5.6.
-  final _ownNotes = <String, Uint8List>{};
+  /// The voice notes whose sound is on this phone, by `note_id`.
+  final _sounds = <String, _Sound>{};
+  final _fetching = <String, Future<Uint8List>>{};
 
-  /// My own note needs no download.
-  bool hasNote(String noteId) => _ownNotes.containsKey(noteId);
+  /// The server has no sound for these. They are not asked for again before the next start, only when somebody taps.
+  final _noSound = <String>{};
+  final _uploading = <String>{};
+  bool _fetchesAll = false;
+
+  /// Throws like [Backend.noteAudio] when it is not on this phone and cannot be fetched.
+  Future<Uint8List> soundOf(String noteId) async {
+    if (_sounds[noteId] case final here?) {
+      final sound = here.now ?? await _keeper?.sound(noteId);
+      if (sound != null) return sound;
+    }
+    return _fetch(noteId);
+  }
+
+  Future<Uint8List> _fetch(String noteId) =>
+      _fetching[noteId] ??= _fetchNow(noteId).whenComplete(() {
+        _fetching.remove(noteId);
+      });
+
+  Future<Uint8List> _fetchNow(String noteId) async {
+    final backend = _backend;
+    final sound = await backend.noteAudio(noteId);
+    if (ref.mounted && identical(backend, _backend) && _keeper != null) {
+      if (_keepSound(noteId, sound, told: false)) {
+        unawaited(_tellReceived(noteId));
+      }
+    }
+    return sound;
+  }
+
+  /// Whether it goes into the file.
+  bool _keepSound(String noteId, Uint8List sound, {required bool told}) {
+    final here = _sounds[noteId] = _Sound(sound, told: told);
+    final keeper = _keeper;
+    if (keeper == null || !keeper.addSound(noteId, sound, told: told)) {
+      return false;
+    }
+    // From then on it is read from the file.
+    unawaited(keeper.saved().then((_) => here.now = null));
+    return true;
+  }
+
+  /// Only after it is saved: then the server deletes its copy.
+  Future<void> _tellReceived(String noteId) async {
+    final backend = _backend;
+    await _keeper?.saved();
+    if (!ref.mounted || !identical(backend, _backend)) return;
+    try {
+      await backend.noteReceived(noteId);
+    } on OfflineException {
+      // The next connection says it again.
+      return;
+    } on BackendException {
+      return;
+    }
+    if (!ref.mounted || !identical(backend, _backend)) return;
+    _sounds[noteId]?.told = true;
+    _keeper?.changeSound(noteId, told: true);
+  }
+
+  /// Gets the sound of every voice note that came, one after the other, so that it can be heard without a connection.
+  Future<void> _fetchAll() async {
+    if (_keeper == null || _fetchesAll) return;
+    _fetchesAll = true;
+    final backend = _backend;
+    try {
+      while (true) {
+        final noteId = _nextToFetch();
+        if (noteId == null) return;
+        try {
+          await _fetch(noteId);
+        } on BackendException {
+          _noSound.add(noteId);
+        }
+        if (!ref.mounted || !identical(backend, _backend)) return;
+      }
+    } on OfflineException {
+      // The next connection goes on.
+    } finally {
+      if (ref.mounted && identical(backend, _backend)) _fetchesAll = false;
+    }
+  }
+
+  String? _nextToFetch() {
+    for (final chat in state.chats.values) {
+      for (final line in chat.lines) {
+        final id = line.note?.noteId;
+        if (id == null || line.mine) continue;
+        if (!_sounds.containsKey(id) && !_noSound.contains(id)) return id;
+      }
+    }
+    return null;
+  }
 
   void sendNote(String conversationId, double seconds, Uint8List sound) {
     final id = _uuid.v4();
-    _ownNotes[id] = sound;
+    _keepSound(id, sound, told: true);
     final line = ChatLine(
       id: id,
       mine: true,
@@ -636,6 +729,10 @@ class Store extends Notifier<StoreData> {
         _sendRead(chat.id, chat.seenUpTo);
       }
     }
+    for (final MapEntry(key: id, value: sound) in _sounds.entries) {
+      if (!sound.told) unawaited(_tellReceived(id));
+    }
+    unawaited(_fetchAll());
     _feedback.values.forEach(_backend.send);
     final toEnd = [..._callsToEnd];
     _callsToEnd.clear();
@@ -770,6 +867,7 @@ class Store extends Notifier<StoreData> {
       item.eventId,
       item.note == null ? textWait : noteWait,
     );
+    if (item.note != null) unawaited(_fetchAll());
   }
 
   void _onAccepted(Accepted answer) {
@@ -1016,8 +1114,14 @@ class Store extends Notifier<StoreData> {
   Future<void> _uploadNote(String conversationId, ChatLine line) async {
     final backend = _backend;
     final note = line.note!;
-    final sound = _ownNotes[note.noteId]!;
+    _stop('send ${line.id}');
+    // It is on its way already.
+    if (!_uploading.add(line.id)) return;
     try {
+      final here = _sounds[note.noteId];
+      final sound = here?.now ?? await _keeper?.sound(note.noteId);
+      if (!ref.mounted || !identical(backend, _backend)) return;
+      if (sound == null) return _fail(line.id);
       final sent = await backend.sendNote(
         NewNote(
           clientId: line.id,
@@ -1028,8 +1132,10 @@ class Store extends Notifier<StoreData> {
         sound,
       );
       if (!ref.mounted || !identical(backend, _backend)) return;
-      _ownNotes[sent.noteId] = sound;
-      _ownNotes.remove(note.noteId);
+      // From now on it has the name that the server gave it.
+      _sounds.remove(note.noteId);
+      _sounds[sent.noteId] = here!;
+      _keeper?.changeSound(note.noteId, name: sent.noteId);
       final answer = Accepted(
         clientId: line.id,
         eventId: sent.eventId,
@@ -1055,15 +1161,25 @@ class Store extends Notifier<StoreData> {
       );
       _waitForCheck(conversationId, sent.eventId, noteWait);
     } on OfflineException {
-      // It goes out again with the next connection.
+      // It goes out again with the next connection. When only this request broke, there is no next one.
+      if (ref.mounted && identical(backend, _backend) && backend.online.value) {
+        _start(
+          'send ${line.id}',
+          uploadAgainAfter,
+          () => unawaited(_uploadNote(conversationId, line)),
+        );
+      }
     } on BackendException {
       if (ref.mounted && identical(backend, _backend)) _fail(line.id);
+    } finally {
+      if (ref.mounted && identical(backend, _backend)) {
+        _uploading.remove(line.id);
+      }
     }
   }
 
   void _sendLine(String conversationId, ChatLine line) {
-    if (line.note case final note?) {
-      if (!hasNote(note.noteId)) return _fail(line.id);
+    if (line.note != null) {
       unawaited(_uploadNote(conversationId, line));
       return;
     }
@@ -1111,4 +1227,14 @@ class Store extends Notifier<StoreData> {
   }
 
   void _stop(String key) => _timers.remove(key)?.cancel();
+}
+
+class _Sound {
+  _Sound(this.now, {required this.told});
+
+  /// Until it is in the file. Without a file it stays here.
+  Uint8List? now;
+
+  /// The server knows that it is on this phone.
+  bool told;
 }

@@ -39,8 +39,14 @@ class NoteRecorder extends Notifier<NoteDraft?> {
   Timer? _timer;
   bool _starting = false;
 
+  /// The microphone is on.
+  bool _listening = false;
+  int _turn = 0;
+  late NoteMicrophone _microphone;
+
   @override
   NoteDraft? build() {
+    _microphone = ref.watch(noteMicrophoneProvider);
     ref
       // The next account must not find it.
       ..watch(accountHereProvider)
@@ -48,13 +54,20 @@ class NoteRecorder extends Notifier<NoteDraft?> {
       ..listen(storeProvider.select((data) => data.call?.number), (_, call) {
         if (call != null) unawaited(stop());
       })
-      ..onDispose(() => _timer?.cancel());
+      ..onDispose(() {
+        _turn++;
+        _timer?.cancel();
+        if (_listening) unawaited(_microphone.cancel());
+        _listening = false;
+      });
     return null;
   }
 
   Future<RecordStart> start(String chatId) async {
     if (_starting || state != null) return RecordStart.failed;
     _starting = true;
+    final turn = _turn;
+    final microphone = _microphone;
     try {
       final phone = ref.read(phoneAccessProvider);
       var access = await phone.state(Access.microphone);
@@ -62,15 +75,13 @@ class NoteRecorder extends Notifier<NoteDraft?> {
         access = await phone.ask(Access.microphone);
       }
       if (access != AccessState.on) return RecordStart.refused;
-      if (!ref.mounted || _inCall) return RecordStart.failed;
-      if (!await ref.read(noteMicrophoneProvider).start()) {
+      if (turn != _turn || _inCall) return RecordStart.failed;
+      if (!await microphone.start()) return RecordStart.failed;
+      if (turn != _turn || _inCall) {
+        await microphone.cancel();
         return RecordStart.failed;
       }
-      if (!ref.mounted) return RecordStart.failed;
-      if (_inCall) {
-        await ref.read(noteMicrophoneProvider).cancel();
-        return RecordStart.failed;
-      }
+      _listening = true;
       state = NoteDraft(chatId);
       final now = ref.read(clockProvider);
       final from = now();
@@ -101,9 +112,10 @@ class NoteRecorder extends Notifier<NoteDraft?> {
       return;
     }
     _timer!.cancel();
-    final sound = await ref.read(noteMicrophoneProvider).stop();
+    _listening = false;
+    final sound = await _microphone.stop();
     if (!ref.mounted || !identical(state, draft)) return;
-    state = draft.longEnough
+    state = draft.longEnough && sound != null
         ? NoteDraft(draft.chatId, length: draft.length, sound: sound)
         : null;
   }
@@ -113,7 +125,8 @@ class NoteRecorder extends Notifier<NoteDraft?> {
     if (draft == null) return;
     _timer?.cancel();
     state = null;
-    if (draft.recording) await ref.read(noteMicrophoneProvider).cancel();
+    _listening = false;
+    if (draft.recording) await _microphone.cancel();
   }
 
   Future<void> send() async {

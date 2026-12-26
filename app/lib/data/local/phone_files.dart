@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:drift/isolate.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -37,6 +38,10 @@ class PhoneFiles {
   final Future<Directory> Function() _place;
   final Future<void> Function(String path) _keepOut;
   PhoneDatabase? _open;
+
+  /// The database that is open now. For tests.
+  @visibleForTesting
+  PhoneDatabase? get nowOpen => _open;
   Future<void> _leaving = Future.value();
 
   Future<Directory> get _folder async =>

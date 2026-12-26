@@ -217,8 +217,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       });
     }
     final gone = data.gone.contains(chat.accountId);
-    final noteFailed = ref.watch(
-      notePlayerProvider.select((play) => play.failed),
+    final noteProblem = ref.watch(
+      notePlayerProvider.select((play) => play.problem),
     );
     return Scaffold(
       backgroundColor: EdrakColours.bgChat,
@@ -238,14 +238,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               ),
             ),
             if (data.loaded && !data.online) const OfflineLine(),
-            if (_failed || noteFailed)
+            if (_failed || noteProblem != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: EdrakSnackbar(
-                  Texts.noConnection,
+                  noteProblem == NoteProblem.other
+                      ? Texts.wentWrong
+                      : Texts.noConnection,
                   action: Texts.ok,
                   onAction: () {
-                    if (noteFailed) {
+                    if (noteProblem != null) {
                       ref.read(notePlayerProvider.notifier).stop();
                     }
                     setState(() => _failed = false);
@@ -427,7 +429,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ? null
           : () => player.toggle(
               VoiceNote(noteId: _draft, durationS: draft.seconds),
-              here: true,
+              sound: draft.sound,
             ),
       onSend: draft.longEnough
           ? () {

@@ -11,6 +11,8 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from email.parser import BytesParser
+from email.policy import HTTP
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +26,7 @@ from edrak_server.logging import set_up_logs
 from edrak_server.main import create_app
 from edrak_server.services.crypto import invite_hash, new_invite
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx import Request, Response
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 from referencing import Registry, Resource
@@ -273,16 +275,28 @@ def _as_in_the_contract(path: str) -> str:
     return next((one for one in _PATHS if re.fullmatch(re.sub(r"\{\w+\}", "[0-9a-f-]{36}", one), path)), path)
 
 
+def _fields(request: Request, asked: bytes) -> dict:
+    kind = request.headers["content-type"]
+    if not kind.startswith("multipart/"):
+        return json.loads(asked)
+    parts = BytesParser(policy=HTTP).parsebytes(f"Content-Type: {kind}\r\n\r\n".encode() + asked).iter_parts()
+    fields = {one.get_param("name", header="content-disposition"): one.get_payload(decode=True) for one in parts}
+    assert fields.pop("audio")
+    return {name: float(value) if name == "duration_s" else value.decode() for name, value in fields.items()}
+
+
 def _fits_the_contract(answer: Response) -> None:
     """Every answer in these tests has the shape that the app expects (contracts/phone_protocol.schema.json)."""
     answer.read()
-    body = answer.json() if answer.content else None
+    # A sound is no JSON.
+    is_sound = answer.headers.get("content-type") == "audio/mp4"
+    body = answer.json() if answer.content and not is_sound else None
     if answer.is_success:
         asked = answer.request.read()
         body = {
             "method": answer.request.method,
             "path": _as_in_the_contract(answer.request.url.path),
-            "request": json.loads(asked) if asked else None,
+            "request": _fields(answer.request, asked) if asked else None,
             "answer": body,
         }
     problem = best_match((_EXCHANGE if answer.is_success else _ERROR).iter_errors(body))
@@ -308,7 +322,9 @@ def logs() -> Iterator[io.StringIO]:
 
 
 @pytest.fixture
-def server(database: str) -> Iterator[Server]:
-    settings = Settings(database_url=database, requests_at_once=10_000, sign_ins_at_once=10_000)
+def server(database: str, tmp_path: Path) -> Iterator[Server]:
+    settings = Settings(
+        database_url=database, requests_at_once=10_000, sign_ins_at_once=10_000, note_dir=str(tmp_path / "notes")
+    )
     with TestClient(create_app(settings)) as client:
         yield Server(client)

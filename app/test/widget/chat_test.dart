@@ -13,6 +13,7 @@ import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chat/standing.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/note_speaker.dart';
 import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +38,7 @@ Future<OpenApp> openChat(
   Future<bool> Function(Uri address)? openLink,
   PhoneAccess? access,
   NoteMicrophone? microphone,
+  NoteSpeaker? speaker,
   bool pilot = false,
 }) async {
   final app = await OpenApp.start(
@@ -49,6 +51,7 @@ Future<OpenApp> openChat(
     openLink: openLink,
     access: access,
     microphone: microphone,
+    speaker: speaker,
     pilot: pilot,
   );
   final id = idOf(script);
