@@ -200,6 +200,13 @@ class Calls:
         know yet that the other one has answered still ends the call."""
         return (await self._change(me, call_id, lambda call: _by_hand(call, me))).state
 
+    async def end_all(self, me: uuid.UUID) -> None:
+        """Somebody whose account is closed is in no call any more."""
+        async with self._sessions() as db:
+            mine = list(await db.scalars(select(m.Call.call_id).where(m.Call.state != "ended", _in_call(me))))
+        for call_id in mine:
+            await self.leave(me, call_id)
+
     async def decline(self, me: uuid.UUID, call_id: uuid.UUID) -> str:
         """Only before both have accepted. A phone that a push has woken can do this and nothing else."""
 
@@ -313,6 +320,9 @@ class Calls:
         for call_id in [call_id for call_id, one in self._running.items() if one.look_at <= now]:
             try:
                 await self.look(call_id)
+            except ApiError:
+                # It is not there any more: its account was deleted.
+                self._running.pop(call_id, None)
             except Exception as error:
                 # The database is away. It is tried again in a second.
                 log("call_not_checked", level=logging.ERROR, error=error, call_id=call_id)
@@ -339,6 +349,9 @@ class Calls:
 
     async def _look_into_the_room(self, call_id: uuid.UUID, seen: _Running, now: datetime) -> None:
         state = seen.state
+        if await self._is_closed(seen.people):
+            await self._over(call_id, state, "hung_up", now)
+            return
         try:
             inside = len(await self._rooms.inside(call_id))
         except NoRooms:
@@ -365,6 +378,12 @@ class Calls:
             if now >= since + _LOST_TIME:
                 # It was over when the sound stopped, not when nobody waited any more.
                 await self._over(call_id, state, "failed", since)
+
+    async def _is_closed(self, people: tuple[uuid.UUID, uuid.UUID]) -> bool:
+        """The team can close an account in the middle of a call, with a program of its own."""
+        async with self._sessions() as db:
+            closed = m.AccountRow.account_id.in_(people), m.AccountRow.status != "active"
+            return bool(await db.scalar(select(exists().where(*closed))))
 
     # --- What all of them share ---
 

@@ -1203,8 +1203,12 @@ class Store extends Notifier<StoreData> {
     _loading = true;
     await Future.wait([
       _ask(_backend.contacts, (people) {
+        // Whoever deleted their account is not in this answer. Their name stays with the chat on this phone.
         state = state.copyWith(
-          people: {for (final person in people) person.accountId: person},
+          people: {
+            ...state.people,
+            for (final person in people) person.accountId: person,
+          },
         );
       }),
       _ask(_backend.conversations, (conversations) {

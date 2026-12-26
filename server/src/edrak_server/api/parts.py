@@ -21,6 +21,7 @@ from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.calls import Calls
+from edrak_server.services.deletion import Deletion
 from edrak_server.services.email import Mailer
 from edrak_server.services.feedback import Feedbacks
 from edrak_server.services.google import Google
@@ -89,6 +90,9 @@ class Services:
             self.listeners,
             self.worker,
             lambda: self.now(),
+        )
+        self.deletion = Deletion(
+            self.sessions, settings, self.queue, self.notes, self.calls.end_all, self.live.news_for
         )
         # Somebody who calls again and again would be a way to wake a person at night.
         self.call_limit = RateLimit(settings.calls_per_hour / 60, settings.calls_at_once)

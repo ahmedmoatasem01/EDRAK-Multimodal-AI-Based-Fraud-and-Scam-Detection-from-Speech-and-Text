@@ -90,6 +90,13 @@ class HandBackend implements Backend {
   @override
   Future<void> noteReceived(String noteId) async => _note('received $noteId');
 
+  /// The people of this account, as the server knows them. Null: no answer.
+  List<Contact>? people;
+
+  @override
+  Future<List<Contact>> contacts() async =>
+      people ?? (throw const OfflineException());
+
   /// The other requests get no answer.
   @override
   dynamic noSuchMethod(Invocation invocation) => throw const OfflineException();

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.services import crypto
+from edrak_server.services.deletion import account_hash
 from edrak_server.services.tokens import sign_out_everywhere
 
 _SITE = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
@@ -99,7 +100,7 @@ class Team:
 
     def _write_down(self, db: AsyncSession, command: str, target: uuid.UUID | None, now: datetime) -> None:
         # A hash, because this list lives longer than the account.
-        hashed = None if target is None else crypto.keyed_hash(self._settings.hash_key, "account", str(target))
+        hashed = None if target is None else account_hash(self._settings, target)
         db.add(m.AdminAction(member=self._member, command=command, target_hash=hashed, at=now))
 
 
