@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
+from edrak_ai.interfaces import Transcript
 from edrak_ai.registry import Slots
 
 from .card_builder import CardBuilder, Contact, Prepared, Said, contact_facts
@@ -165,8 +166,8 @@ class Engine:
             reading, shown = replace(reading, certain=certain, refs=refs), card | {"masks": []}
         tracked = state.tracker.step(card, reading.certain, reading.refs)
         decision, level_before = state.policy.decide(shown, reading.certain, state.tracker, tracked)
-        if event.said.channel in ("voice_note", "call_segment") and event.said.transcript is None:
-            # The rules take silence for checked. Here nobody listened (rule R10).
+        if event.said.channel in ("voice_note", "call_segment") and _is_unheard(event.said.transcript):
+            # The rules take it for silence, which is checked (rule R10).
             decision["checked"] = decision["checked"] and card["sender_role"] == "U"
         if latest if latest is not None else revision == 0:
             state.previous = card
@@ -384,6 +385,11 @@ def _marks(event: Prepared, card: Json, state: PersonState, tracked: Sequence[Js
             place = event.place_of(slot["object_type"])
             found += [[slot["slot_id"], *place]] if place else []
     return found
+
+
+def _is_unheard(heard: Transcript | None) -> bool:
+    """Nobody listened, or there was a voice and no word of it was recognised, as with another language."""
+    return heard is None or (not heard.words and heard.speech_ratio > 0)
 
 
 def _remember_what_is_asked(person: Person, events: Sequence[Prepared]) -> None:

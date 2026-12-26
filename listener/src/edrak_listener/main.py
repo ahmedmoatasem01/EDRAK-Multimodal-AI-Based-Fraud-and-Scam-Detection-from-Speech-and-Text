@@ -141,10 +141,10 @@ class Listener:
                 raise RuntimeError
             async with self._one_note:
                 begin, count = time.time() + self._ahead, 0
-                for part in parts_of(await asyncio.to_thread(sound_of, note)):
+                for offset, part in parts_of(await asyncio.to_thread(sound_of, note)):
                     heard = await asyncio.to_thread(self._notes.recognise, part)
                     count += 1
-                    self._out.put_nowait(segments.of_note(note_id, count, heard, begin))
+                    self._out.put_nowait(segments.of_note(note_id, count, heard, begin, offset))
             done["parts"] = count
         except Exception as error:
             log("note_not_heard", error=error, note_id=note_id)

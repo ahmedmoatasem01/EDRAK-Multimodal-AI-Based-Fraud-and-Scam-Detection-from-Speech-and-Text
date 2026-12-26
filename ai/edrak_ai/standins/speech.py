@@ -5,7 +5,10 @@ With nothing typed they recognise nothing, which the app shows as "Not checked".
 
 from __future__ import annotations
 
+import numpy as np
+
 from edrak_ai.interfaces import LiveSegment, LiveStream, SlotKind, Transcript, Word
+from edrak_ai.models.speech import RATE, Heard
 
 SECONDS_PER_WORD = 0.4
 NAME = "typed-words"
@@ -76,3 +79,18 @@ class TypedLiveRecogniser:
 
     def start(self, speaker: str) -> LiveStream:
         return _TypedStream(speaker, self._waiting.setdefault(speaker, []))
+
+
+class FixedWords:
+    """A speech model that always hears the same words, spread over the sound (task 9.3). Only for trying the way."""
+
+    name = "fixed-words"
+    version = "1"
+    kind: SlotKind = "stand-in"
+
+    def __init__(self, text: str = "send me the code now") -> None:
+        self._words = text.split()
+
+    def transcribe(self, sound: np.ndarray) -> Heard:
+        step = len(sound) / RATE / len(self._words)
+        return Heard([Word(w, n * step, (n + 1) * step, 0.9) for n, w in enumerate(self._words)])

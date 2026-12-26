@@ -9,6 +9,7 @@ A message that is too long is read in several pieces that overlap, so that nothi
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,6 +54,20 @@ _DOING = {
 }
 
 
+_HIDDEN = re.compile(r"(<[A-Z_]+_\d+>)")
+
+
+def _written(card: Json) -> str:
+    """Typed text as it is. Speech in small letters and without signs, because every recogniser sets them differently
+    (design 9.3, A4.7). `<OTP_1>` stays as it is."""
+    text = card["text"]["masked"]
+    if card["text"]["source"] != "asr":
+        return text
+    parts = _HIDDEN.split(text)
+    parts[::2] = [re.sub(r"[^\w\s']|_", "", re.sub(r"[-\u2013/]", " ", one.lower())) for one in parts[::2]]
+    return "".join(parts)
+
+
 @dataclass(frozen=True)
 class Tags:
     """Each one is a special token of the tokenizer."""
@@ -92,7 +107,7 @@ class TextInput:
         tags = self._tags
         before = [tags["begin"], *self._open(open_requests), *self._previous(previous)]
         before += [tags["current"], self._speaker(card)]
-        words = self._ids(card["text"]["masked"])
+        words = self._ids(_written(card))
         room = self._max - len(before) - 1
         starts = range(0, max(len(words) - OVERLAP, 1), room - OVERLAP)
         return [[*before, *words[start : start + room], tags["end"]] for start in starts]
@@ -112,7 +127,7 @@ class TextInput:
         """Its end, which is nearest to this message."""
         if card is None or not card["text"]["language"]["supported"]:
             return []
-        ids = self._ids(card["text"]["masked"])[-(MOST_FOR_PREVIOUS - 2) :]
+        ids = self._ids(_written(card))[-(MOST_FOR_PREVIOUS - 2) :]
         return [self._tags["previous"], self._speaker(card), *ids] if ids else []
 
     def _speaker(self, card: Json) -> int:
