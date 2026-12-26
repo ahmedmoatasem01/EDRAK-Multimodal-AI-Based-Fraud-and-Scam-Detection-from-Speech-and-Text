@@ -1,0 +1,35 @@
+name: goldens
+
+# Makes the pictures of the picture tests on Linux and hands them over as a
+# download. Nothing is committed here: a person looks at them first
+# (README.md, "Picture tests").
+on:
+  workflow_dispatch:
+  push:
+    branches: ["pictures/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    name: Make the pictures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.4
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test --update-goldens test/goldens/gallery_test.dart
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: app/test/goldens/pictures
+          if-no-files-found: error
+          retention-days: 14

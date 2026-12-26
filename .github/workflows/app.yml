@@ -30,6 +30,14 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test
+      # What a changed picture looks like now, before, and where they differ.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture-differences
+          path: app/test/goldens/failures
+          if-no-files-found: ignore
+          retention-days: 7
 
   android:
     name: Android build

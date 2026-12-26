@@ -86,6 +86,13 @@ If a call connects but has no sound, Docker is blocking the audio. Stop that par
 | Style | `uv run ruff check .` and `uv run ruff format --check .` | main folder |
 | Copied files and folders | `python tools/check_copies.py` and `python tools/check_tree.py` | main folder |
 
+Picture tests: every state of the gallery has a picture. Linux makes and compares them, so on Windows they are skipped.
+After a change of the look:
+1. Push the branch a second time under the name `pictures/<anything>`. The workflow `goldens` makes the pictures and offers them as the download `pictures`.
+2. Look at them, put them into `app/test/goldens/pictures/`, and commit them.
+
+To see every part beside the approved picture, on any computer: `EDRAK_SHEET=1 flutter test test/goldens/sheet_test.dart`, then open `app/build/gallery/`.
+
 The database test is skipped unless `EDRAK_TEST_DATABASE_URL` is set (see `.env.example`). CI always runs it.
 
 ## Signing and Firebase
