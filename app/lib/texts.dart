@@ -104,6 +104,15 @@ abstract final class Texts {
   static String voiceNote({required bool marked}) => marked
       ? 'Voice note. EDRAK marked the part with the request.'
       : 'Voice note';
+  static const protectionOn = 'Protection is on';
+  static const someChecksOff = 'Some checks are off';
+  static const protectionOff = 'Protection is off';
+  static const voiceNotes = 'Voice notes';
+  static const on = 'On';
+  static const basicChecks = 'Basic checks';
+  static const recent = 'Recent';
+  static const noWarnings = 'No warnings. Good.';
+  static const caution = 'Caution';
   static const doTheseNow = 'Do these now.';
   static String progress(int done, int of) => '$done of $of';
   static String report(String name) => 'Report $name';

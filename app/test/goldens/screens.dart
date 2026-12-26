@@ -1,6 +1,7 @@
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/data/models/decision.dart';
+import 'package:edrak/data/models/parts.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
@@ -8,6 +9,7 @@ import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
+import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +150,41 @@ final screenStates = <ScreenState>[
   ScreenState(
     'screen_call_warning_hidden',
     (_) => withData(warnedCall(hidden: true), const CallScreen()),
+  ),
+  ScreenState(
+    'screen_shield',
+    (_) => _inFrame(EdrakTab.shield, shieldOfThePicture(), const ShieldPage()),
+    approved: '07_shield',
+  ),
+  ScreenState(
+    'screen_shield_some_off',
+    (_) => _inFrame(
+      EdrakTab.shield,
+      shieldOfThePicture(
+        parts: const Parts(
+          chats: PartState.on,
+          links: PartState.on,
+          voiceNotes: PartState.basic,
+        ),
+      ),
+      const ShieldPage(),
+    ),
+  ),
+  ScreenState(
+    'screen_shield_off',
+    (_) => _inFrame(
+      EdrakTab.shield,
+      shieldOfThePicture(online: false, empty: true),
+      const ShieldPage(),
+    ),
+  ),
+  ScreenState(
+    'screen_shield_empty',
+    (_) => _inFrame(
+      EdrakTab.shield,
+      shieldOfThePicture(empty: true),
+      const ShieldPage(),
+    ),
   ),
   ScreenState(
     'screen_help_now',

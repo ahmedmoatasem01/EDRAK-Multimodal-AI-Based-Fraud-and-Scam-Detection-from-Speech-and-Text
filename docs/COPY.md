@@ -173,7 +173,8 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 
 | Place | Text |
 |---|---|
-| The "!" on a picture | Warning |
+| The "!" on a picture, and an orange row of Shield | Warning |
+| A yellow row of Shield | Caution |
 | The seal beside a name | Verified |
 | Warning card, the cross | Hide warning |
 | Help now, the cross | Close |

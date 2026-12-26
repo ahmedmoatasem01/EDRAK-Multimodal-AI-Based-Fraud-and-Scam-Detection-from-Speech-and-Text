@@ -251,6 +251,52 @@ StoreData helpedChat([
   ),
 );
 
+/// Shield of `07_shield.png`.
+StoreData shieldOfThePicture({
+  Parts parts = const Parts(
+    chats: PartState.on,
+    links: PartState.on,
+    voiceNotes: PartState.on,
+    calls: PartState.on,
+  ),
+  bool empty = false,
+  bool online = true,
+}) {
+  final prize = person('prize', 'Prize Center', saved: false);
+  return chatsOfThePicture.copyWith(
+    online: online,
+    parts: parts,
+    people: {...chatsOfThePicture.people, 'prize': prize},
+    chats: {
+      ...chatsOfThePicture.chats,
+      'chat-prize': const Chat('chat-prize', accountId: 'prize'),
+    },
+    alerts: [
+      if (!empty) ...[
+        Alert(warning(at: ago(minute: 41)), seen: true),
+        Alert(
+          warning(
+            at: ago(minute: 38),
+            level: Level.caution,
+            template: 'caution:early_tip',
+            facts: const {'claims_to_be': 'a bank'},
+          ),
+          seen: true,
+        ),
+        Alert(
+          warning(
+            at: ago(days: 1),
+            chat: 'chat-prize',
+            level: Level.caution,
+            template: 'caution:move_channel',
+          ),
+          seen: true,
+        ),
+      ],
+    ],
+  );
+}
+
 CallItem call(
   String id,
   DateTime at, {
