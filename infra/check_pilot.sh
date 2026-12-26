@@ -45,7 +45,8 @@ export EDRAK_BACKUP_KEY=.check/public.asc EDRAK_BACKUP_DIR=.check/backups
 
 "${compose[@]}" up -d --build --wait
 # From inside the network of the machine, because on a laptop with Windows its ports are not reachable from outside.
-docker run --rm -i --network host --entrypoint python edrak-server - < infra/check_pilot.py
+# It reads the packets, so it must be root there.
+docker run --rm -i --network host --user root --cap-add NET_RAW --entrypoint python edrak-server - < infra/check_pilot.py
 "${compose[@]}" exec -T server python -m edrak_server.cli --member Check invites 1 > /dev/null
 
 # --- A backup comes back (task 8.3) ---
