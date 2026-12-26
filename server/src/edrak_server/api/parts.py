@@ -16,6 +16,7 @@ from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.email import Mailer
+from edrak_server.services.tokens import Tokens
 
 
 class Services:
@@ -26,6 +27,7 @@ class Services:
         self.now: Callable[[], datetime] = lambda: datetime.now(UTC)
         self.mailer = Mailer(settings)
         self.accounts = Accounts(self.sessions, settings)
+        self.tokens = Tokens(self.sessions, settings)
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
 

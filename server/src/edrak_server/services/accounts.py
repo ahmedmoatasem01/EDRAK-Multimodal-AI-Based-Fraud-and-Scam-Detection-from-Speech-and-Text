@@ -117,7 +117,7 @@ class Accounts:
         await db.execute(
             update(m.Session)
             .where(m.Session.account_id == account_id, m.Session.revoked_at.is_(None))
-            .values(revoked_at=now)
+            .values(revoked_at=now, revoked_why="other_phone")
         )
         known = {"platform": phone.platform, "app_version": phone.app_version, "active": True}
         await db.execute(

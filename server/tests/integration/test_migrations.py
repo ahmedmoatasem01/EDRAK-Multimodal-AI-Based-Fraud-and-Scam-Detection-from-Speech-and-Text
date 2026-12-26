@@ -5,7 +5,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from edrak_server.db.models import Base
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 PLAN = Path(__file__).resolve().parents[3] / "docs" / "PLAN.md"
@@ -41,6 +41,25 @@ def test_the_migrations_make_what_the_models_say(database):
         return compare_metadata(context, Base.metadata)
 
     assert look(database, differences) == []
+
+
+def definitions(connection) -> set[tuple]:
+    """Every rule and every index, in the words of PostgreSQL. Alembic does not compare the check rules."""
+    rules = "SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid <> 0"
+    indexes = "SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'"
+    rows = [tuple(row) for query in (rules, indexes) for row in connection.execute(text(query))]
+    return {row for row in rows if row[0] in Base.metadata.tables}
+
+
+def test_the_rules_are_the_same_too(database, empty_database):
+    def from_models(connection) -> set[tuple]:
+        Base.metadata.create_all(connection)
+        return definitions(connection)
+
+    migrated, wanted = look(database, definitions), look(empty_database, from_models)
+    assert len(wanted) > 100
+    assert migrated - wanted == set()
+    assert wanted - migrated == set()
 
 
 def test_every_table_of_the_plan_is_there():

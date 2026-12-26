@@ -59,6 +59,8 @@ LEVELS = ("SAFE", "CAUTION", "WARN", "HELP_NOW")
 CHANNELS = ("chat", "voice_note", "call_segment", "call_audio", "call_started", "call_ended")
 CALL_STATES = ("ringing", "answered", "connecting", "connected", "ended")
 END_REASONS = ("hung_up", "declined", "notice_declined", "missed", "busy", "cancelled", "failed")
+# What the phone shows after it was signed out: `signed_out.why` of the contract.
+SIGNED_OUT = ("other_phone", "suspended", "deleted", "expired")
 FEEDBACK = ("dismiss", "report_missed_scam", "mark_false_alarm", "already_did_it", "block_contact", "displayed")
 
 
@@ -150,6 +152,8 @@ class Session(Base):
     __tablename__ = "sessions"
     __table_args__ = (
         ForeignKeyConstraint(["account_id", "device_id"], ["devices.account_id", "devices.device_id"]),
+        _one_of("revoked_why", *SIGNED_OUT, empty=True),
+        CheckConstraint("(revoked_at IS NULL) = (revoked_why IS NULL)", name="revoked_has_reason"),
         Index(None, "account_id"),
     )
 
@@ -163,6 +167,7 @@ class Session(Base):
     created_at: Mapped[datetime] = _now()
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
+    revoked_why: Mapped[str | None]
 
 
 class Contact(Base):
