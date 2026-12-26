@@ -1,0 +1,10 @@
+{
+  "about": "The companies whose names scammers use, with every official site of each. These are the made-up names of the golden set. The team replaces them with about 30 Egyptian banks, wallets and companies (docs/PLAN.md, 3B). `key` is what a display name or a text must hold to speak of the company.",
+  "brands": [
+    { "name": "Horizon Bank", "key": "horizon", "sites": ["horizonbank.example"] },
+    { "name": "QuickPost Express", "key": "quickpost", "sites": ["quickpost.example"] },
+    { "name": "National Digital Services", "key": "digital services", "sites": ["digital-services.example"] },
+    { "name": "FastPay wallet", "key": "fastpay", "sites": ["fastpay.example"] },
+    { "name": "MetroPower Electricity", "key": "metropower", "sites": ["metropower.example"] }
+  ]
+}

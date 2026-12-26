@@ -8,5 +8,6 @@
 **/__pycache__
 **/tests
 **/.env*
-server/data
+server/data/*
+!server/data/protected_brands.json
 data
