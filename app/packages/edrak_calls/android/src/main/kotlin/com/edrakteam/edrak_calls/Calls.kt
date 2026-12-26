@@ -22,6 +22,14 @@ internal class Talking(
     val since: Long?,
 )
 
+internal class Warning(
+    val title: String,
+    val line: String,
+    val sound: Boolean,
+    val vibrate: Boolean,
+    val fill: Boolean,
+)
+
 /** The one call of this phone, for the service, the pages and Dart. Everything here runs on the main thread. */
 internal object Calls {
     /** Longer than this it never rings, whatever gets lost (rule R2). */
@@ -80,6 +88,22 @@ internal object Calls {
         endRinging()
         talking = call
         serve(context, CallService.TALK)
+    }
+
+    /**
+     * The person has to know something now, while they talk (plan, rule R4). [fill]: it is about this call, so its page
+     * may lie over the lock.
+     */
+    fun warn(
+        context: Context,
+        callId: String,
+        what: Warning,
+    ) {
+        if (what.sound) WarningSound.tone()
+        if (what.vibrate) WarningSound.vibrate(context)
+        if (talking?.callId == callId && page?.isSeen != true) {
+            Notes(context).warn(callId, what.title, what.line, what.fill)
+        }
     }
 
     /** The page came or went while it rings. */

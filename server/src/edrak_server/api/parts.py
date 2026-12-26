@@ -85,6 +85,7 @@ class Services:
             self.pushes,
             self.tokens,
             self.listeners,
+            self.worker,
             lambda: self.now(),
         )
         # Somebody who calls again and again would be a way to wake a person at night.
@@ -118,8 +119,9 @@ class Services:
         links = "off" if not works else "on" if self.sites.has_list else "basic"
         hears = real and self.slots.speech_notes.kind == "real" and self.listeners.recogniser != TYPED_WORDS
         notes = "off" if not works or not self.listeners.hears_notes else "on" if hears else "basic"
-        # Calls come with phase 7.
-        return {"chats": chats, "links": links, "voice_notes": notes, "calls": "off"}
+        live = real and self.slots.speech_calls.kind == "real" and self.listeners.recogniser != TYPED_WORDS
+        calls = "off" if not works or not self.listeners.hears_calls else "on" if live else "basic"
+        return {"chats": chats, "links": links, "voice_notes": notes, "calls": calls}
 
     def look_at_the_parts(self) -> None:
         """Something started or stopped. The connected phones hear of a change, the others ask when they come."""

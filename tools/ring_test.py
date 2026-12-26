@@ -30,6 +30,14 @@ from sqlalchemy import update
 from websockets.sync.client import connect
 
 PIN = "1379"
+# The request of an earlier call stays open, and the same one again makes no new sound. So every call has its own.
+ASKS = {
+    "warned_in_front": "Read me the code we sent you",
+    "warned_elsewhere": "Tell me your PIN",
+    "warned_locked": "Tell me your password",
+    "warned_locked_in_a_chat": "Read me your card number",
+    "warned_without_the_right": "Send the money to the safe account",
+}
 
 
 class Google:
@@ -85,6 +93,29 @@ class Server:
     def stop(self) -> None:
         self._web.should_exit = True
         self._thread.join(10)
+
+
+class Listener:
+    """The real listener. `tools/say.py` types what Omar says in the call."""
+
+    def __init__(self) -> None:
+        self._file = ROOT / "app/build/listener.txt"
+        out = open(self._file, "wb")
+        command = [sys.executable, str(ROOT / "tools/say.py")]
+        self._program = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=out, stderr=out)
+
+    def hears(self, person: Person) -> str | None:
+        """The number of this person in the last call."""
+        found = re.findall(rf"In the call: (\d+) is {person.account_id}", self._file.read_text("utf-8"))
+        return found[-1] if found else None
+
+    def says(self, person: Person, text: str, *, final: bool = False) -> None:
+        self._program.stdin.write(f"{self.hears(person)}{'' if final else '?'} {text}\n".encode())
+        self._program.stdin.flush()
+
+    def stop(self) -> None:
+        self._program.kill()
+        self._program.wait()
 
 
 class Ringing(Phone):
@@ -161,6 +192,17 @@ class Ringing(Phone):
         """Whether a ringtone plays now, whoever plays it."""
         found = self.adb("shell", "dumpsys", "audio")
         return bool(re.search(r"state:started attr:AudioAttributes: usage=USAGE_NOTIFICATION_RINGTONE", found))
+
+    def tones(self) -> int:
+        """The number of the last tone of a warning. The voices of a call are no such sound."""
+        found = self.adb("shell", "dumpsys", "audio")
+        kind = r"usage=USAGE_VOICE_COMMUNICATION content=CONTENT_TYPE_SONIFICATION"
+        return max(map(int, re.findall(rf"new player piid:(\d+)[^\n]*{kind}", found)), default=0)
+
+    def shakes(self) -> int:
+        """How many vibrations of EDRAK the phone remembers."""
+        name = "vibrator_manager" if self.adb("shell", "service", "check", "vibrator_manager").count(": found") else ""
+        return self.adb("shell", "dumpsys", name or "vibrator").count(APP)
 
     def picture(self, name: str) -> None:
         folder = ROOT / "app/build/pictures"
@@ -423,6 +465,109 @@ class Test:
         finally:
             phone.adb("shell", "svc", "wifi", "enable")
 
+    # Task 7.9, a warning in the middle of a call (rule R4).
+
+    def _warned(self, before: Callable[[], None], after: Callable[[], None]) -> None:
+        """Omar asks for a code. [before] puts the phone somewhere, [after] looks at it."""
+        phone, listener = self.phone, Listener()
+        ask = f"This is Horizon Bank security. {ASKS[self.case]} now or your card is blocked"
+
+        def meanwhile(call_id: str) -> None:
+            self.check("the listener hears Omar", soon(lambda: listener.hears(self.omar), 10))
+            before()
+            time.sleep(2)
+            tones, shakes = phone.tones(), phone.shakes()
+            listener.says(self.omar, ask)
+            began = time.monotonic()
+            self.check("a tone in the call", soon(lambda: phone.tones() > tones, 6))
+            print(f"       {time.monotonic() - began:.1f} s after the words")
+            self.check("a vibration", soon(lambda: phone.shakes() > shakes, 3))
+            tones = phone.tones()
+            after()
+            listener.says(self.omar, f"{ask}, please", final=True)
+            time.sleep(3)
+            self.check("no second tone, and the final words are silent", phone.tones() == tones)
+            self.check("they still talk", self.state(call_id)[0] == "connected")
+            self.omar.ask("POST", f"/calls/{call_id}/end")
+
+        try:
+            self._talking(meanwhile)
+        finally:
+            listener.stop()
+        phone.adb("shell", "cmd", "statusbar", "collapse")
+
+    def warned_in_front(self) -> None:
+        phone = self.phone
+
+        def after() -> None:
+            self.check("the app knows", soon(lambda: "page: true" in last(phone) and "warned: true" in last(phone), 5))
+            self.check("no line lies over the card", phone.lines() == "running_calls")
+            phone.picture("warned_in_front")
+
+        self._warned(lambda: None, after)
+
+    def warned_elsewhere(self) -> None:
+        phone = self.phone
+
+        def after() -> None:
+            self.check("a line stands there", soon(lambda: "messages" in phone.lines(), 5))
+            phone.picture("warned_elsewhere")
+            self.check("the other app stays", not phone.page_is_seen())
+            # While the clock of the call runs, Android does not say where the line is. It is at the top.
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", phone.adb("shell", "wm", "size"))[-1])
+            phone.adb("shell", "input", "tap", str(width * 2 // 5), str(height // 9))
+            self.check("a tap opens EDRAK", soon(phone.page_is_seen, 8))
+            self.check("with the page of the call", soon(lambda: "page: true" in last(phone), 8))
+            self.check("the line is gone", soon(lambda: phone.lines() == "running_calls", 5))
+
+        self._warned(lambda: phone.adb("shell", "input", "keyevent", "HOME"), after)
+
+    def _over_the_lock(self, name: str) -> None:
+        phone = self.phone
+        self.check("the page of the call lies over the lock", soon(phone.page_is_seen, 10))
+        self.check("the screen is on", soon(phone.is_awake, 5))
+        self.check("still locked", phone.is_locked())
+        time.sleep(1.5)
+        self.check("the app shows the call", "page: true" in last(phone))
+        phone.picture(name)
+
+    def warned_locked(self) -> None:
+        self._warned(self.phone.lock, lambda: self._over_the_lock("warned_locked"))
+        self.check("after the call the lock is there", soon(lambda: not self.phone.page_is_seen(), 8))
+
+    def warned_locked_in_a_chat(self) -> None:
+        """The person looked at the chat, and then locked the phone. No chat may lie over the lock."""
+        phone = self.phone
+
+        def before() -> None:
+            x, y = re.findall(r"RING back at (\d+) (\d+)", phone.said())[-1]
+            phone.adb("shell", "input", "tap", x, y)
+            self.check("the chat", soon(lambda: "page: false" in last(phone), 5))
+            phone.lock()
+
+        self._warned(before, lambda: self._over_the_lock("warned_locked_in_a_chat"))
+        self.check("after the call the lock is there", soon(lambda: not phone.page_is_seen(), 8))
+
+    def warned_without_the_right(self) -> None:
+        phone = self.phone
+
+        def after() -> None:
+            if int(phone.adb("shell", "getprop", "ro.build.version.sdk")) < 34:
+                # There nobody can refuse it.
+                self.check("the page of the call opens", soon(phone.is_awake, 5) and phone.page_is_seen())
+            else:
+                self.check("a line stands there", soon(lambda: "messages" in phone.lines(), 5))
+                self.check("no page opens: the screen stays dark", not phone.is_awake())
+            phone.adb("shell", "input", "keyevent", "WAKEUP")
+            time.sleep(1.5)
+            phone.picture("warned_no_right")
+
+        phone.adb("shell", "appops", "set", APP, "USE_FULL_SCREEN_INTENT", "deny")
+        try:
+            self._warned(phone.lock, after)
+        finally:
+            phone.adb("shell", "appops", "set", APP, "USE_FULL_SCREEN_INTENT", "allow")
+
     def in_front(self) -> None:
         phone = self.phone
         phone.close_app()
@@ -535,7 +680,8 @@ class Test:
 
 
 def last(phone: Phone) -> str:
-    found = re.findall(r"RING (.+)", phone.said())
+    """What the app shows now. Where its buttons are stands in lines of their own."""
+    found = re.findall(r"RING (.*page: .+)", phone.said())
     return found[-1] if found else ""
 
 
@@ -556,6 +702,11 @@ CASES += [
     "late_and_cancelled",
     "tapped",
     "nobody_answers",
+    "warned_in_front",
+    "warned_elsewhere",
+    "warned_locked",
+    "warned_locked_in_a_chat",
+    "warned_without_the_right",
 ]
 
 

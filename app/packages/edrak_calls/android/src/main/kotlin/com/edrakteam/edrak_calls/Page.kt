@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -24,7 +25,13 @@ internal class Page(
     private var cover: View? = null
     private var resumed = false
 
+    /** The page of the call may lie there now. */
+    private var callShows = false
+
     val isInFront get() = resumed && !Calls.isLocked(activity)
+
+    /** Also over the lock. Not with a dark screen. At the ear it only looks dark. */
+    val isSeen get() = resumed && activity.getSystemService(PowerManager::class.java).isInteractive
 
     /** Dart was not there yet. It asks for it. */
     var first: Pair<String, Boolean>? = null
@@ -43,6 +50,10 @@ internal class Page(
         val callId = intent.getStringExtra(CALL) ?: return
         val answer = intent.getBooleanExtra(ANSWER, false)
         intent.removeExtra(CALL)
+        if (intent.getBooleanExtra(WARNED, false)) {
+            if (Calls.talking?.callId == callId) showWarning()
+            return
+        }
         // The page can be opened from outside. Only the call that rings here counts.
         if (Calls.ringing?.callId != callId) return
         comeOverTheLock()
@@ -63,6 +74,12 @@ internal class Page(
         main.postDelayed({ goBehindTheLock() }, WAIT_FOR_DART)
     }
 
+    /** Dart has opened the page of the call, or does it now. What lay there before must not shine through. */
+    private fun showWarning() {
+        comeOverTheLock()
+        if (cover != null && callShows) main.postDelayed({ showCall() }, PAGE_COMES)
+    }
+
     private fun putCover() {
         if (cover != null) return
         cover =
@@ -78,6 +95,7 @@ internal class Page(
     /** The page of the call is there. It stays over the lock for as long as it is open, but wakes no phone. */
     fun showCall() {
         main.removeCallbacksAndMessages(null)
+        callShows = true
         overLock(true, wake = false)
         uncover()
     }
@@ -106,6 +124,7 @@ internal class Page(
     }
 
     private fun goBehindTheLock() {
+        callShows = false
         overLock(false, wake = false)
         uncover()
     }
@@ -133,6 +152,8 @@ internal class Page(
     override fun onActivityResumed(who: Activity) {
         if (who !== activity) return
         resumed = true
+        // Whoever sees the app sees the card.
+        Notes(activity).clearWarning()
         Calls.look(activity)
     }
 
@@ -162,6 +183,7 @@ internal class Page(
     companion object {
         const val CALL = "edrak_call"
         const val ANSWER = "edrak_answer"
+        const val WARNED = "edrak_warned"
 
         @Suppress("DEPRECATION")
         private const val SHOW = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -171,5 +193,8 @@ internal class Page(
 
         /** A closed app needs a while to start. */
         private const val WAIT_FOR_DART = 20_000L
+
+        /** A page of the app moves in that long, `EdrakMotions.settle`. */
+        private const val PAGE_COMES = 700L
     }
 }

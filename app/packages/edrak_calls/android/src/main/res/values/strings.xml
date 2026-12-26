@@ -5,4 +5,5 @@
     <string name="edrak_not_in_contacts">Not in your contacts</string>
     <string name="edrak_calls">Calls</string>
     <string name="edrak_running_call">Call in progress</string>
+    <string name="edrak_messages">Messages</string>
 </resources>

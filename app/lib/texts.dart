@@ -220,6 +220,9 @@ abstract final class Texts {
   static String callerNotSaved(String name) => '$name (not in your contacts)';
   static const pushChannel = 'Messages';
 
+  /// During a call the app itself shows the line of the push about another chat.
+  static const warningElsewhere = 'Check this chat before you reply';
+
   /// On the phone's line during a call. The Android part holds a copy of it, and of three others.
   static const runningCall = 'Call in progress';
   static const letRing = 'Let EDRAK ring';

@@ -134,6 +134,8 @@ flutter build apk --debug --target-platform android-x64 -t integration_test/ring
 uv run python tools/ring_test.py emulator-5554 FIRST SECOND closed_and_locked nobody_answers
 ```
 
+The cases that begin with `warned_` belong to task 7.9: `tools/say.py` runs as the listener, and the other person asks for a code.
+
 `at_the_ear`, `normal_call` and `other_network` belong to task 7.7. No emulator has an earpiece or a headset, so this list stays for two real
 phones, on each of them, during one call:
 
@@ -144,6 +146,8 @@ phones, on each of them, during one call:
 5. A normal phone call comes in. Declined, the call goes on. Answered, the call of EDRAK ends on both phones.
 6. Switch the Wi-Fi off, and on again. The page may show "Reconnecting", and the voices come back.
 7. Lock the phone, wait a minute, unlock it. The voices never stop.
+8. A warning (`tools/say.py`): the tone is heard at the ear and in a headset, the phone vibrates, and the other person hears no tone, also with
+   the loudspeaker. The same with another app open, and with the phone locked.
 
 ### Voice notes and calls with typed words
 

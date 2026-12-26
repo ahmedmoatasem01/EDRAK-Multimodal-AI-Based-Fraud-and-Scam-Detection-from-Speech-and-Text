@@ -16,9 +16,11 @@ import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/platform/call_audio.dart';
 import 'package:edrak/platform/note_microphone.dart';
 import 'package:edrak/platform/warning_signal.dart';
+import 'package:edrak/texts.dart';
 
 /// Whether an account is on this phone. After signing out the store is empty and does not connect, also while the last
 /// page still moves away. Every sign-in switches it on.
@@ -980,7 +982,7 @@ class Store extends Notifier<StoreData> {
   }
 
   /// Not for something old, as after a long break: the card stands there anyway. The other person must not hear it, so
-  /// there is no sound while the microphone is on. The tone inside a call comes with the calls (rule R4).
+  /// there is no sound while a voice note is recorded. A call has a tone of its own (rule R4).
   void _signal(Decision decision) {
     final ui = decision.ui;
     if (decision.level.index < Level.warn.index || !(ui.sound || ui.vibrate)) {
@@ -988,13 +990,23 @@ class Store extends Notifier<StoreData> {
     }
     final now = ref.read(clockProvider)().add(_ahead);
     if (now.difference(decision.decidedAt) > signalTime) return;
-    final heard =
-        ref.read(noteMicrophoneProvider).listens || !(state.call?.over ?? true);
-    unawaited(
-      ref
-          .read(warningSignalProvider)
-          .give(sound: ui.sound && !heard, vibrate: ui.vibrate),
-    );
+    final signal = ref.read(warningSignalProvider);
+    if (state.call case CurrentCall(over: false, :final callId?)) {
+      final here = state.call?.conversationId == decision.conversationId;
+      unawaited(
+        signal.giveInCall(
+          callId,
+          title: here ? Texts.hangUp : Texts.warningElsewhere,
+          line: here ? Texts.theyWant(askOf(decision).thing) : '',
+          sound: ui.sound,
+          vibrate: ui.vibrate,
+          fill: here && ui.fullScreen,
+        ),
+      );
+      return;
+    }
+    final heard = ref.read(noteMicrophoneProvider).listens;
+    unawaited(signal.give(sound: ui.sound && !heard, vibrate: ui.vibrate));
   }
 
   void _warnInCall(Decision decision, {required bool news}) {

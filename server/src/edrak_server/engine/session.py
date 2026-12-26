@@ -108,6 +108,30 @@ class Engine:
             _remember_what_is_asked(other, events)
         return outcomes
 
+    def hear(
+        self,
+        said: Said,
+        sender: Person,
+        other: Person,
+        *,
+        now: datetime,
+        tail: Tail | None,
+        revisions: Mapping[uuid.UUID | str, int],
+        provisional: bool,
+    ) -> tuple[Prepared, list[Outcome]]:
+        """What somebody says in a call (rule L9). `tail` is the end of what the same person said before.
+
+        [provisional] words may turn out to be wrong. They can open a request and so raise the level. They never close
+        one, and a code in them never starts HELP NOW. The caller keeps the states only for the final words."""
+        event = self.prepare(said, sender, tail)
+        outcomes = [
+            self._for(one, event, now, revisions[one.account_id], None, provisional=provisional, latest=not provisional)
+            for one in (sender, other)
+        ]
+        if not provisional:
+            _remember_what_is_asked(other, [event])
+        return event, outcomes
+
     def prepare(self, said: Said, sender: Person, tail: Tail | None = None) -> Prepared:
         """Masks it in the context of the sender (rule L1): the last message of the other person, and the secrets that
         are still asked from the sender."""
@@ -117,19 +141,34 @@ class Engine:
         known = [link.later(**facts) if (facts := self._site_facts(link)) else link for link in event.links]
         return event.with_links(known, self._builder.brands) if known else event
 
-    def _for(self, person: Person, event: Prepared, now: datetime, revision: int, card_id: str | None) -> Outcome:
+    def _for(
+        self,
+        person: Person,
+        event: Prepared,
+        now: datetime,
+        revision: int,
+        card_id: str | None,
+        *,
+        provisional: bool = False,
+        latest: bool | None = None,
+    ) -> Outcome:
+        """`latest`: it becomes "the card before" for the text model. Without a word a first revision does."""
         state = person.state
         card = self._builder.card(event, person.account_id, person.contact, now=now, revision=revision, card_id=card_id)
         before = copy.deepcopy(state.tracker.slots)
         ended = self._end_idle(state, card)
         waiting = [s for s in state.tracker.slots if s["status"] == "pending"]
         reading = self._reader.read(card, state.previous, copy.deepcopy(waiting))
+        shown = card
+        if provisional:
+            certain, refs = reading.certain | {"updates": []}, reading.refs | {"updates": []}
+            reading, shown = replace(reading, certain=certain, refs=refs), card | {"masks": []}
         tracked = state.tracker.step(card, reading.certain, reading.refs)
-        decision, level_before = state.policy.decide(card, reading.certain, state.tracker, tracked)
+        decision, level_before = state.policy.decide(shown, reading.certain, state.tracker, tracked)
         if event.said.channel in ("voice_note", "call_segment") and event.said.transcript is None:
             # The rules take silence for checked. Here nobody listened (rule R10).
             decision["checked"] = decision["checked"] and card["sender_role"] == "U"
-        if revision == 0:
+        if latest if latest is not None else revision == 0:
             state.previous = card
         places = event.places | {"marks": _marks(event, card, state, tracked)}
         return self._outcome(person, card, places, reading, decision, level_before, tracked, [*before], ended)

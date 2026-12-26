@@ -7,4 +7,21 @@ class TestSignal implements WarningSignal {
   @override
   Future<void> give({required bool sound, required bool vibrate}) async =>
       given.add([if (sound) 'sound', if (vibrate) 'vibrate'].join(' '));
+
+  @override
+  Future<void> giveInCall(
+    String callId, {
+    required String title,
+    required String line,
+    required bool sound,
+    required bool vibrate,
+    required bool fill,
+  }) async => given.add(
+    [
+      '$callId: $title / $line',
+      if (sound) 'tone',
+      if (vibrate) 'vibrate',
+      if (fill) 'fill',
+    ].join(' '),
+  );
 }

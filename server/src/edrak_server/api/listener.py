@@ -5,6 +5,7 @@ import hmac
 import json
 import uuid
 from contextlib import suppress
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from edrak_ai.interfaces import Transcript, Word
@@ -15,6 +16,7 @@ from edrak_server.api.parts import Services
 from edrak_server.logging import log
 from edrak_server.services.listeners import Listener
 from edrak_server.services.live import REPLACED, SILENT, WRONG
+from edrak_server.worker import Spoken
 
 router = APIRouter()
 
@@ -60,6 +62,21 @@ class _Segment(BaseModel, extra="forbid"):
     def transcript(self) -> Transcript:
         words = tuple(Word(one.w, one.start_s, one.end_s, one.conf) for one in self.words)
         return Transcript(words, self.mean_conf if words else None, self.speech_ratio, self.recogniser)
+
+    def spoken(self, now: datetime) -> Spoken:
+        def at(seconds: float) -> datetime:
+            """What it says about the time is never far away."""
+            return datetime.fromtimestamp(min(max(seconds, now.timestamp() - 600), now.timestamp()), UTC)
+
+        return Spoken(
+            call_id=self.call_id,
+            speaker=self.speaker,
+            segment_id=self.segment_id,
+            final=self.final,
+            transcript=self.transcript(),
+            start_at=at(self.start_at),
+            end_at=at(self.end_at),
+        )
 
 
 class _Done(BaseModel, extra="forbid"):
@@ -139,8 +156,12 @@ async def _listen(socket: WebSocket, tools: Services, one: Listener) -> int:
 def _take(tools: Services, one: Listener, message: _Segment | _Done | _Heartbeat) -> None:
     if isinstance(message, _Heartbeat):
         tools.listeners.beat(one, message.calls)
+    elif isinstance(message, _Segment) and message.call_id is not None:
+        chat = tools.calls.chat_of(message.call_id, message.speaker)
+        if chat is not None and tools.worker is not None:
+            tools.worker.heard_in_call(chat, message.spoken(tools.now()))
     elif isinstance(message, _Segment) and message.note_id is not None and message.part is not None:
-        # The parts of a note are only sent when they are final. The engine reads calls from task 7.9 on.
+        # The parts of a note are only sent when they are final.
         if message.final:
             one.part(message.note_id, message.part, message.transcript())
     elif isinstance(message, _Done):

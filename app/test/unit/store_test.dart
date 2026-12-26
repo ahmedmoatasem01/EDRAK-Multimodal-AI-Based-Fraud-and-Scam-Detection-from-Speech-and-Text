@@ -339,6 +339,45 @@ void main() {
       warns(1);
       expect(signal.given, ['vibrate']);
     });
+
+    test('a call has a tone of its own, and lines for a locked phone', () {
+      void call(CallState state) => backend.say(
+        CallUpdate(
+          callId: 'k1',
+          conversationId: 'c',
+          state: state,
+          checked: true,
+          endReason: state == CallState.ended ? EndReason.hungUp : null,
+        ),
+      );
+      void loud(int seq, String chat, {required bool fullScreen}) =>
+          backend.say(
+            decision(
+              seq,
+              Level.warn,
+              checked: null,
+              loud: true,
+              fullScreen: fullScreen,
+              chat: chat,
+              at: now,
+            ),
+          );
+      call(CallState.ringing);
+      call(CallState.connected);
+      loud(1, 'c', fullScreen: true);
+      expect(signal.given, [
+        'k1: Hang up / They want your code. tone vibrate fill',
+      ]);
+      // A warning about somebody else opens no page over the lock.
+      loud(2, 'd', fullScreen: false);
+      expect(
+        signal.given.last,
+        'k1: Check this chat before you reply /  tone vibrate',
+      );
+      call(CallState.ended);
+      loud(3, 'c', fullScreen: false);
+      expect(signal.given.last, 'sound vibrate');
+    });
   });
 
   byHand('an opened chat gets the decision that this phone missed', (

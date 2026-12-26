@@ -39,7 +39,8 @@ def item(
         content |= {
             "checked": decision["checked"],
             "links": links(card, places, event_id),
-            "marks": marked(card, places, decision, event_id),
+            # A call leaves no words on the phone that could be marked.
+            "marks": [] if card["call_id"] else marked(card, places, decision, event_id),
         }
     if card["note_id"]:
         content |= {"note_id": card["note_id"], "part": card["part"]}

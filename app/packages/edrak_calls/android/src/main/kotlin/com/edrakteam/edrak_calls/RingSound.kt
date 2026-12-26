@@ -11,6 +11,13 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
+internal fun vibratorOf(context: Context): Vibrator =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.getSystemService(VibratorManager::class.java).defaultVibrator
+    } else {
+        context.getSystemService(Vibrator::class.java)
+    }
+
 /** The ringing while the page of the app is in front, where a notification would only be in the way. */
 internal class RingSound(
     private val context: Context,
@@ -42,12 +49,7 @@ internal class RingSound(
     }
 
     private fun vibrate() {
-        val vibrator =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                context.getSystemService(VibratorManager::class.java).defaultVibrator
-            } else {
-                context.getSystemService(Vibrator::class.java)
-            }
+        val vibrator = vibratorOf(context)
         shakes = vibrator
         val effect = VibrationEffect.createWaveform(Notes.PATTERN, 0)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
