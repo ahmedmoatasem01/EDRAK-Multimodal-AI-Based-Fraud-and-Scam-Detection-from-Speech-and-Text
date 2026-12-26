@@ -86,11 +86,17 @@ If a call connects but has no sound, Docker is blocking the audio. Stop that par
 |---|---|---|
 | App | `flutter analyze` and `flutter test` | `app/` |
 | App on a phone or emulator | `flutter test integration_test/start_test.dart -d <device>` | `app/` |
+| Speed of the app, on a phone that hangs on the cable | See below | `app/` |
 | Server, listener, AI | `uv run pytest` | main folder |
 | Style | `uv run ruff check .` and `uv run ruff format --check .` | main folder |
 | Example messages, after a change of the protocol | `uv run python tools/make_fixtures.py` | main folder |
 | Dart models, after a change in `lib/data/models` | `dart run build_runner build` | `app/` |
 | Copied files and folders | `python tools/check_copies.py` and `python tools/check_tree.py` | main folder |
+
+Speed (task 3.5), about one minute after the build. The phone is unlocked, not in battery saving, and nothing else runs on it:
+`flutter drive --profile --driver=integration_test/speed_driver.dart --target=integration_test/speed_test.dart --dart-define-from-file=config/dev.json --dart-define=SPEED_COUNTS=true -d <device>`
+It fails when 1 % of the frames or more are late. The numbers are in `app/build/integration_response_data.json`. On an emulator leave out
+`SPEED_COUNTS`: it only shows that the test runs.
 
 Picture tests: every state of the gallery has a picture. Linux makes and compares them, so on Windows they are skipped.
 After a change of the look:

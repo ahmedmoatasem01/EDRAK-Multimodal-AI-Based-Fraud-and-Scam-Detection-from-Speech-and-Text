@@ -2,7 +2,6 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
-import 'package:edrak/features/shell/times.dart';
 
 /// One thing in the list of a chat.
 sealed class ChatEntry {
@@ -54,35 +53,47 @@ class TypingEntry extends ChatEntry {
 /// What the list of a chat shows, from the oldest to the newest.
 List<ChatEntry> entriesOf(Chat chat) {
   final entries = <ChatEntry>[];
-  DateTime? before;
+  // The next midnight. To ask for the day of each of 5,000 messages takes longer than a frame.
+  DateTime? tomorrow;
   Decision? said;
   for (final line in chat.lines) {
     // A phone with a wrong clock can send an older time later. The day never goes back.
-    if (before == null || daysBetween(before, line.at) > 0) {
+    if (tomorrow == null || !line.at.isBefore(tomorrow)) {
       entries.add(DayEntry(line.at));
-      before = line.at;
+      final day = line.at.toLocal();
+      tomorrow = DateTime(day.year, day.month, day.day + 1);
     }
     entries.add(LineEntry(line));
     final decision = chat.facts[line.eventId];
     if (decision == null) continue;
-    // The same caution under every message would be noise.
-    if (said == null || !saysTheSame(said, decision)) {
-      _addCaution(entries, decision);
-    }
+    _addCaution(entries, decision, said);
     said = decision;
   }
   // Time or feedback can bring a caution without a message.
   final current = chat.current;
-  if (current != null && (said == null || !saysTheSame(said, current))) {
-    _addCaution(entries, current);
-  }
+  if (current != null) _addCaution(entries, current, said);
   if (chat.typing) entries.add(const TypingEntry());
   return entries;
 }
 
-void _addCaution(List<ChatEntry> entries, Decision decision) {
-  final text = decision.level == Level.caution
-      ? cautionText(decision.reason)
-      : null;
+/// Finds the place of a key. Most often it is asked for the newest ones; only for the others all keys are written down.
+int? Function(String key) placesOf(List<ChatEntry> entries) {
+  late final all = {
+    for (final (place, entry) in entries.indexed) entry.key: place,
+  };
+  return (key) {
+    for (var i = entries.length - 1; i >= 0 && i > entries.length - 40; i--) {
+      if (entries[i].key == key) return i;
+    }
+    return all[key];
+  };
+}
+
+void _addCaution(List<ChatEntry> entries, Decision decision, Decision? said) {
+  // Asked first: to build the texts of 5,000 decisions takes longer than a frame.
+  if (decision.level != Level.caution) return;
+  // The same caution under every message would be noise.
+  if (said != null && saysTheSame(said, decision)) return;
+  final text = cautionText(decision.reason);
   if (text != null) entries.add(CautionEntry(text, decision));
 }

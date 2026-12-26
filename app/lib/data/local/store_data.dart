@@ -113,10 +113,27 @@ class Chat {
 
   /// The words or the seconds of [line] that EDRAK marked. A later decision can mark an earlier message.
   List<Mark> marksOf(ChatLine line) => [
-    for (final decision in [...facts.values, ?current])
-      for (final mark in decision.marks ?? const <Mark>[])
+    ...?(_marks[facts] ??= _marksIn(facts.values))[line.eventId],
+    if (current?.marks case final marks? when !_holds(current!))
+      for (final mark in marks)
         if (mark.eventId == line.eventId) mark,
   ];
+
+  /// By `event_id`, once for each new set of facts. A chat can have 5,000 of them.
+  static final _marks = Expando<Map<String, List<Mark>>>();
+
+  static Map<String, List<Mark>> _marksIn(Iterable<Decision> decisions) {
+    final marks = <String, List<Mark>>{};
+    for (final decision in decisions) {
+      for (final mark in decision.marks ?? const <Mark>[]) {
+        (marks[mark.eventId] ??= []).add(mark);
+      }
+    }
+    return marks;
+  }
+
+  bool _holds(Decision decision) =>
+      identical(facts[decision.eventId], decision);
 
   CheckState checkOf(ChatLine line) {
     final event = line.eventId;

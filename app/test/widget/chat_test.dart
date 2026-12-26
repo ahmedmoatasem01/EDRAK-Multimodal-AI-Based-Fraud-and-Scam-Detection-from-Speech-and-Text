@@ -1,3 +1,5 @@
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store_data.dart';
@@ -18,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../long_chat.dart';
 import '../picture_data.dart';
 import 'open_app.dart';
 
@@ -176,6 +179,77 @@ void main() {
       LineEntry,
       TypingEntry,
     ]);
+  });
+
+  test('a caution stands once, and again only after something else', () {
+    Decision fact(int seq, Level level, [String template = '']) =>
+        warning(seq: seq, event: 'e$seq', level: level, template: template);
+    const tip = 'caution:early_tip';
+    final chat = Chat(
+      'c',
+      lines: [
+        for (var seq = 1; seq <= 5; seq++) line(seq, ago(minute: seq), '$seq'),
+      ],
+      facts: {
+        'e1': fact(1, Level.caution, tip),
+        'e2': fact(2, Level.caution, tip),
+        'e3': fact(3, Level.warn),
+        'e4': fact(4, Level.caution, tip),
+      },
+      current: fact(5, Level.caution, tip),
+    );
+    final entries = entriesOf(chat);
+    expect(
+      [
+        for (final (place, entry) in entries.indexed)
+          if (entry is CautionEntry) place,
+      ],
+      [2, 6],
+    );
+    final places = placesOf(entries);
+    for (final (place, entry) in entries.indexed) {
+      expect(places(entry.key), place);
+    }
+    expect(places('line of nobody'), isNull);
+  });
+
+  test('the newest decision marks its message once, not twice', () {
+    final chat = warnedChat().chats['chat-bank']!;
+    expect(chat.facts[chat.current!.eventId], same(chat.current));
+    final line = chat.lines.singleWhere((line) => line.eventId == 'e4');
+    expect(chat.marksOf(line), hasLength(1));
+  });
+
+  test('a chat of 5,000 messages', () {
+    final chat = longChat().chats['chat-bank']!;
+    final entries = entriesOf(chat);
+    expect(entries.whereType<LineEntry>(), hasLength(5000));
+    expect(entries.whereType<DayEntry>(), hasLength(greaterThan(20)));
+    expect({for (final entry in entries) entry.key}, hasLength(entries.length));
+    DateTime? before;
+    for (final entry in entries.whereType<DayEntry>()) {
+      final day = entry.day.toLocal();
+      if (before != null) {
+        expect(DateTime(day.year, day.month, day.day).isAfter(before), isTrue);
+      }
+      before = DateTime(day.year, day.month, day.day);
+    }
+    final places = placesOf(entries);
+    for (final place in [0, 1, 700, entries.length - 1]) {
+      expect(places(entries[place].key), place);
+    }
+    // The marks of a message are the ones that every decision has for it, and those of the newest.
+    final marked = chat.lines.firstWhere((line) => line.seq == 6);
+    expect(chat.marksOf(marked), hasLength(1));
+    expect(chat.marksOf(chat.lines.first), isEmpty);
+    final more = chat.copyWith(
+      current: warning(
+        seq: 6000,
+        event: 'e5000',
+        marks: const [Mark(eventId: 'e6', start: 0, end: 4)],
+      ),
+    );
+    expect(more.marksOf(marked), hasLength(2));
   });
 
   test('what stands under a name (rule R10)', () {
