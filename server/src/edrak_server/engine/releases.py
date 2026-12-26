@@ -126,12 +126,18 @@ async def active_id(sessions: async_sessionmaker[AsyncSession]) -> str | None:
         return await db.scalar(select(m.Release.release_id).where(m.Release.active))
 
 
-async def put_into_use(sessions: async_sessionmaker[AsyncSession], one: InUse, now: datetime) -> str | None:
-    """Makes it the active one. Gives back the id of the one before. Raises [BadRelease]."""
+_ANY = "any"
+
+
+async def put_into_use(
+    sessions: async_sessionmaker[AsyncSession], one: InUse, now: datetime, *, instead_of: str | None = _ANY
+) -> str | None:
+    """Makes it the active one. Gives back the id of the one before. Raises [BadRelease].
+    [instead_of]: only while this one is active. Another one is a newer choice of the team, and stays."""
     async with sessions.begin() as db:
         await db.execute(select(func.pg_advisory_xact_lock(_ONE_AT_A_TIME)))
         before = await db.scalar(select(m.Release.release_id).where(m.Release.active))
-        if before == one.release_id:
+        if before == one.release_id or instead_of not in (_ANY, before):
             return before
         checked = one.slots.learning.check_release({"release_id": one.release_id, "components": one.components})
         if checked.verdict == "fail":
