@@ -9,6 +9,7 @@ import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/design/widgets/bubble.dart';
 import 'package:edrak/design/widgets/voice_bubble.dart';
 import 'package:edrak/features/call/call_bar.dart';
+import 'package:edrak/features/chat/chat_menus.dart';
 import 'package:edrak/features/chat/link_sheet.dart';
 import 'package:edrak/features/chat/links.dart';
 import 'package:edrak/features/chat/note_player.dart';
@@ -28,7 +29,12 @@ class ChatLineView extends ConsumerWidget {
   final ChatLine line;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
+    onLongPress: messageMenu(context, chat, line),
+    child: _bubble(context, ref),
+  );
+
+  Widget _bubble(BuildContext context, WidgetRef ref) {
     final state = switch (line.state) {
       _ when !line.mine => null,
       LineState.sending => EdrakMessageState.sending,

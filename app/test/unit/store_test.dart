@@ -5,6 +5,7 @@ import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -39,7 +40,12 @@ class HandBackend implements Backend {
     return online.value;
   }
 
-  /// Requests get no answer.
+  final reports = <Report>[];
+
+  @override
+  Future<void> report(Report report) async => reports.add(report);
+
+  /// The other requests get no answer.
   @override
   dynamic noSuchMethod(Invocation invocation) => throw const OfflineException();
 }
@@ -218,6 +224,37 @@ void main() {
       ..say(message(3))
       ..say(message(1));
     expect([for (final line in chatOf(store).lines) line.seq], [1, 3, null]);
+  });
+
+  byHand('a missed scam is feedback, or a report without a decision', (
+    tester,
+    backend,
+    store,
+  ) async {
+    backend.online
+      ..value = false
+      ..value = true;
+    backend
+      ..say(message(1))
+      ..say(message(2))
+      ..say(decision(1, Level.safe));
+    store.reportMissedScam('c', 'e1', clientId: 'x').ignore();
+    final feedback = backend.sent.whereType<SendFeedback>().single;
+    expect(feedback.kind, FeedbackKind.reportMissedScam);
+    expect(feedback.cardId, 'card-e1');
+    expect(backend.reports, isEmpty);
+
+    await store.reportMissedScam('c', 'e2', clientId: 'y');
+    final report = backend.reports.single;
+    expect(report.kind, ReportKind.missedScam);
+    expect((report.clientId, report.eventId), ('y', 'e2'));
+
+    backend.online.value = false;
+    await expectLater(
+      store.reportMissedScam('c', 'e1', clientId: 'z'),
+      throwsA(isA<OfflineException>()),
+    );
+    await tester.pump(const Duration(seconds: 40));
   });
 
   byHand('a late decision never replaces a newer one', (

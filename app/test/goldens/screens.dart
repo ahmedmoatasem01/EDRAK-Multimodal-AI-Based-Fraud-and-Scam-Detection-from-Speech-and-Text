@@ -25,6 +25,8 @@ import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/profile/blocked_page.dart';
 import 'package:edrak/features/profile/privacy_page.dart';
 import 'package:edrak/features/profile/profile_page.dart';
+import 'package:edrak/features/report/missed_scam_page.dart';
+import 'package:edrak/features/report/report_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
@@ -417,6 +419,28 @@ final screenStates = <ScreenState>[
       ]),
       const HelpScreen('chat-bank'),
     ),
+  ),
+  ScreenState(
+    'screen_chat_menu',
+    (_) =>
+        withData(chatOfThePicture(), const _OnRoute(ChatScreen('chat-bank'))),
+    act: (tester) => tester.tap(find.bySemanticsLabel(Texts.more)),
+  ),
+  ScreenState(
+    'screen_report',
+    (_) => withData(
+      chatOfThePicture(),
+      ReportPage(chatOfThePicture().chats['chat-bank']!.accountId!),
+    ),
+    act: (tester) => tester.tap(find.text(Texts.reasonFake)),
+  ),
+  ScreenState(
+    'screen_missed_scam',
+    (_) => withData(chatOfThePicture(), const MissedScamPage('chat-bank')),
+  ),
+  ScreenState(
+    'screen_missed_scam_chats',
+    (_) => withData(chatsOfThePicture, const MissedScamChatsPage()),
   ),
   for (final (name, draft) in [
     ('recording', const NoteDraft('chat-bank', length: Duration(seconds: 7))),

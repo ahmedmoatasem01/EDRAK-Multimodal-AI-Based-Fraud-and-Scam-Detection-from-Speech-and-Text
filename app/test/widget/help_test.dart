@@ -2,10 +2,10 @@ import 'package:edrak/data/fake/scripts.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/design/widgets/step_row.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/help/help_ticks.dart';
+import 'package:edrak/features/report/report_page.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,8 +81,8 @@ void main() {
       ]);
 
       await app.tap(find.textContaining('Report '));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(ReportPage), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.back).last);
 
       await app.tap(find.bySemanticsLabel(Texts.close));
       expect(find.byType(HelpScreen), findsNothing);

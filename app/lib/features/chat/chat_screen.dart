@@ -26,6 +26,7 @@ import 'package:edrak/features/call/call_bar.dart';
 import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_header.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
+import 'package:edrak/features/chat/chat_menus.dart';
 import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/chat/note_recorder.dart';
 import 'package:edrak/features/protection/code_guard.dart';
@@ -294,8 +295,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               onCall: gone || (person?.blocked ?? false)
                   ? null
                   : () => _store.startCall(_id),
-              // The menu with "Report" comes with task 2.20.
-              onMore: () => _openPerson(person),
+              onMore: () {
+                if (person == null) return;
+                showChatMenu(
+                  context,
+                  chat: chat,
+                  person: person,
+                  onBlock: gone
+                      ? null
+                      : () => unawaited(
+                          person.blocked ? _unblock(person) : _block(person),
+                        ),
+                ).ignore();
+              },
             ),
             const CallBar(margin: EdgeInsets.fromLTRB(12, 8, 12, 0)),
           ],

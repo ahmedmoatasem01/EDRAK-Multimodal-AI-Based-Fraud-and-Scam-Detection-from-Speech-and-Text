@@ -105,7 +105,11 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                               icon: EdrakIcons.flag,
                               kind: EdrakPillKind.plain,
                               wide: false,
-                              onTap: () => context.push(Routes.report),
+                              onTap: () => context.push(
+                                person == null
+                                    ? Routes.missedScam(id)
+                                    : Routes.report(person.accountId),
+                              ),
                             ),
                           ),
                         ],

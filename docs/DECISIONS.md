@@ -150,3 +150,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.19 | A note shorter than one second cannot be sent | That is a tap by accident |
 | 2026-12-25 | 2.19 | `crypto` 3.0.8 is now named in `pubspec.yaml` | The protocol wants the SHA-256 of a note. The package was here already, through others |
 | 2026-12-25 | 2.19 | One new icon, a square for "Stop" | The approved icons have none |
+| 2026-12-25 | 2.20 | From the menu of a chat and from Shield the person also chooses the message, among the newest 20 of the other person. New texts: "Which chat?", "Which message?", "No messages to report." | The protocol reports one message, not a chat. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.20 | The menu of a message has "Copy" too, and my own messages only have "Copy". The menu of a chat also has "Block" | A menu with one line looks broken, and my own words are not a scam against me. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.20 | The placeholder page `LaterScreen` is deleted | Every page it stood for exists now |

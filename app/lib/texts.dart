@@ -243,6 +243,13 @@ abstract final class Texts {
   static String progress(int done, int of) => '$done of $of';
   static String report(String name) => 'Report $name';
   static const reportScam = 'Report a scam';
+  static const whichChat = 'Which chat?';
+  static const whichMessage = 'Which message?';
+  static const nothingToReport = 'No messages to report.';
+  static const reasonScam = "It's a scam";
+  static const reasonFake = 'Fake identity';
+  static const reasonAbuse = 'Abuse';
+  static const reasonOther = 'Something else';
   static const numberOnCard = 'Use the number on your card';
   static const close = 'Close';
   static String stepDone(int number) => 'Mark step $number as done';

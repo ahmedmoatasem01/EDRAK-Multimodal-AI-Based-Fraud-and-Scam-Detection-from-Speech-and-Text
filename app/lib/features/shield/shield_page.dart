@@ -116,7 +116,7 @@ class _ShieldPageState extends ConsumerState<ShieldPage>
               icon: EdrakIcons.flag,
               kind: EdrakPillKind.secondary,
               small: true,
-              onTap: () => context.push(Routes.report),
+              onTap: () => context.push(Routes.missedScams),
             ),
           ),
         ),

@@ -12,12 +12,14 @@ class EdrakCheckRow extends StatelessWidget {
     this.text, {
     required this.checked,
     required this.onChanged,
+    this.maxLines,
     super.key,
   });
 
   final String text;
   final bool checked;
   final ValueChanged<bool>? onChanged;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +57,14 @@ class EdrakCheckRow extends StatelessWidget {
                   : null,
             ),
             const SizedBox(width: EdrakSpace.s12),
-            Expanded(child: Text(text, style: EdrakType.body400)),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: maxLines,
+                overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                style: EdrakType.body400,
+              ),
+            ),
           ],
         ),
       ),
