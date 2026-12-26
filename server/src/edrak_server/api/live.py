@@ -10,6 +10,7 @@ import json
 import time
 import uuid
 from contextlib import suppress
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -20,6 +21,7 @@ from edrak_server.api.parts import AppVersion, Services, Token
 from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit
 from edrak_server.logging import log
+from edrak_server.services.feedback import UnknownDecision
 from edrak_server.services.live import SILENT, TOO_LARGE, WRONG, Connection, error_message, refusal
 from edrak_server.services.messages import Refused, plain_text
 from edrak_server.services.ticks import status
@@ -64,6 +66,17 @@ class _Typing(BaseModel, extra="forbid"):
     type: Literal["typing"]
     conversation_id: uuid.UUID
     on: bool
+
+
+class _Feedback(BaseModel, extra="forbid"):
+    type: Literal["feedback"]
+    client_id: uuid.UUID
+    card_id: Annotated[str, StringConstraints(max_length=200)]
+    revision: Annotated[int, Field(ge=0, lt=2**31)]
+    slot_id: Annotated[str, StringConstraints(max_length=20)] | None
+    kind: Literal["displayed", "dismiss", "already_did_it", "mark_false_alarm", "report_missed_scam", "block_contact"]
+    # By the clock of the phone, in seconds.
+    at: Annotated[float, Field(ge=1_500_000_000, le=5_000_000_000)]
 
 
 class _Gone(Exception):
@@ -237,8 +250,9 @@ class _Talk:
                 await self._was_read(connection, message)
             case {"type": "typing"}:
                 await self._writes(connection, message)
+            case {"type": "feedback"}:
+                await self._feedback(connection, message)
             case _:
-                # `feedback` comes with task 6.10.
                 connection.send(error_message("bad_request"))
 
     async def _message(self, connection: Connection, message: dict) -> None:
@@ -268,6 +282,24 @@ class _Talk:
             }
         )
         self._tools.announce(answer, body.conversation_id)
+
+    async def _feedback(self, connection: Connection, message: dict) -> None:
+        try:
+            body = _Feedback.model_validate(message)
+            await self._tools.feedbacks.save(
+                connection.who.account_id,
+                client_id=body.client_id,
+                card_id=body.card_id,
+                revision=body.revision,
+                slot_id=body.slot_id,
+                kind=body.kind,
+                at=datetime.fromtimestamp(body.at, UTC),
+                now=self._tools.now(),
+            )
+        except (ValidationError, UnknownDecision):
+            connection.send(error_message("bad_request"))
+            return
+        connection.send({"type": "feedback.saved", "client_id": str(body.client_id)})
 
     async def _saved(self, connection: Connection, message: dict) -> None:
         try:

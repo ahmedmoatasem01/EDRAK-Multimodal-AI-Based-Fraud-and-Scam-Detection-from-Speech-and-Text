@@ -123,3 +123,41 @@ def test_a_note_that_nobody_heard_is_not_checked():
     _, outcomes = engine.analyse(said, *people, now=golden.START)
     assert {one.viewer: one.decision["checked"] for one in outcomes} == {"O": True, "U": False}
     assert not golden.problems("card", outcomes[1].card)
+
+
+def test_i_already_did_it_as_in_the_approved_chats():
+    """The sample chats of the app hold what the rules decide after this button. The live engine decides the same."""
+    seen = 0
+    for conversation in golden.CONVERSATIONS:
+        for event, _, outcomes in golden.replay(conversation):
+            one = outcomes["U"]
+            for slot in one.state.tracker.slots:
+                if slot["status"] != "pending" or slot["level"] == "SAFE":
+                    continue
+                seen += 1
+                at = golden.time_of(event)
+                person = Person("U", again(one.state), golden.contact_of(conversation["setup"], at))
+                engine = Engine(Slots(), golden.BRANDS)
+                got = engine.already_did_it(person, slot["slot_id"], now=at, revision=1).decision
+                expected = _if_done(again(one.state), slot["slot_id"], one.card)
+                for name in ("level", "reason", "help", "slots", "ui"):
+                    assert got[name] == expected[name], (
+                        conversation["id"],
+                        event["seq"],
+                        name,
+                        got[name],
+                        expected[name],
+                    )
+                assert not golden.problems("decision", got)
+    assert seen > 30
+
+
+def _if_done(state: PersonState, slot_id: str, card: dict) -> dict:
+    """`if_done` of tools/make_fixtures.py."""
+    done = next(slot for slot in state.tracker.slots if slot["slot_id"] == slot_id)
+    done["status"], done["status_at"] = "done", card["occurred_at"]
+    empty = card | {"channel": "chat", "sender_role": "O", "links": [], "masks": [], "speech": None}
+    empty["card_id"] = f"{card['card_id']}-done"
+    empty["text"] = {"masked": "", "language": {"tag": "und", "supported": False}, "source": "none"}
+    read = {"read": False, "tactics": {}, "mentions": [], "marketing": 0.0}
+    return state.policy.decide(empty, read, state.tracker, [])[0]
