@@ -115,7 +115,7 @@ services:
       TURN_DOMAIN: ${TURN_DOMAIN:?}
       ACME_EMAIL: ${ACME_EMAIL:?}
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - "${EDRAK_CADDYFILE:-./caddy/Caddyfile}:/etc/caddy/Caddyfile:ro"
       # The certificates. Without them every start would ask for new ones, and there is a limit.
       - caddy:/data
     depends_on:
