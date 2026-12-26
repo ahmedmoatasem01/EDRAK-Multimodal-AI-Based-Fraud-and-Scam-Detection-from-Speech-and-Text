@@ -59,6 +59,18 @@ async def open_session(
     return _access(settings, session, now), f"{session.session_id}.{secret}"
 
 
+async def sign_out_everywhere(db: AsyncSession, account_id: uuid.UUID, why: str, now: datetime) -> None:
+    """Every phone of the account. They get no more pushes."""
+    await db.execute(
+        update(m.Session)
+        .where(m.Session.account_id == account_id, m.Session.revoked_at.is_(None))
+        .values(revoked_at=now, revoked_why=why)
+    )
+    await db.execute(
+        update(m.Device).where(m.Device.account_id == account_id).values(active=False, push_token=None, voip_token=None)
+    )
+
+
 class Tokens:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], settings: Settings) -> None:
         self._sessions = sessions
