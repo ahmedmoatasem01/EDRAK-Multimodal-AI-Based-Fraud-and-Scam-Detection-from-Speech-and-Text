@@ -30,8 +30,7 @@ void main() {
       size: size,
       text: text,
     );
-    await app.until(() => app.data.call?.state == CallState.connected);
-    await app.wait();
+    await app.answer();
     return app;
   }
 

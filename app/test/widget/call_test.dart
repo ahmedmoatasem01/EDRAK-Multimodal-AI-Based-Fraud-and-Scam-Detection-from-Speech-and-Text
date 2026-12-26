@@ -30,6 +30,20 @@ void main() {
       await app.toTheEnd();
       await app.tap(find.bySemanticsLabel(Texts.call));
       expect(find.byType(CallScreen), findsOneWidget);
+      // Nobody rings before the notice is accepted.
+      expect(find.text(Texts.noticeChecked), findsOneWidget);
+      expect(app.data.call!.callId, isNull);
+      await app.tap(find.text(Texts.decline));
+      expect(find.byType(CallScreen), findsNothing);
+      expect(app.data.call, isNull);
+      await app.tap(find.bySemanticsLabel(Texts.call));
+      await app.tap(find.bySemanticsLabel(Texts.backToChat));
+      expect(find.byType(CallScreen), findsNothing);
+      expect(app.data.call, isNull);
+      expect(app.data.calls, isEmpty);
+
+      await app.tap(find.bySemanticsLabel(Texts.call));
+      await app.tap(find.text(Texts.accept));
       expect(find.text(Texts.ringing), findsOneWidget);
       expect(find.byType(EdrakStatusChip), findsNothing);
       await app.until(() => app.data.call!.state == CallState.connecting);
@@ -71,8 +85,17 @@ void main() {
         text: text,
       );
       await app.until(() => find.byType(CallScreen).evaluate().isNotEmpty);
+      await app.wait();
+      expect(find.text(Texts.ringing), findsOneWidget);
+      expect(find.text(Texts.noticeChecked), findsOneWidget);
+      expect(find.byType(EdrakStatusChip), findsNothing);
+      await app.tap(find.bySemanticsLabel(Texts.answer));
+      expect(find.text(Texts.noticeChecked), findsOneWidget);
+      expect(app.data.call!.state, CallState.answered);
+      await app.tap(find.text(Texts.accept));
       await app.until(() => app.data.call!.state == CallState.connected);
       await app.wait();
+      expect(find.text(Texts.noticeChecked), findsNothing);
       // From the list the arrow opens the chat, and back from there is the list with the bar.
       await app.tap(find.bySemanticsLabel(Texts.backToChat));
       expect(find.byType(ChatScreen), findsOneWidget);
@@ -90,6 +113,14 @@ void main() {
 
   testWidgets('a call that nobody checks says so', (tester) async {
     final app = await openChat(tester, Script.notChecking);
+    await app.until(() => app.data.call != null);
+    await app.wait();
+    expect(find.text(Texts.noticeNotChecked), findsOneWidget);
+    await app.tap(find.bySemanticsLabel(Texts.answer));
+    // There is nothing to agree to.
+    expect(find.text(Texts.accept), findsNothing);
+    expect(find.text(Texts.noticeChecked), findsNothing);
+    await app.tap(find.text(Texts.continueOn));
     await app.until(() => app.data.call?.state == CallState.connected);
     await app.wait();
     expect(find.text(Texts.notChecked), findsWidgets);
@@ -106,7 +137,8 @@ void main() {
     final app = await openChat(tester, Script.normalChat);
     await app.toTheEnd();
     final store = app.container.read(storeProvider.notifier);
-    store.startCall(idOf(Script.normalChat)).ignore();
+    store.startCall(idOf(Script.normalChat));
+    store.acceptNotice().ignore();
     await tester.pump(const Duration(milliseconds: 20));
     store.endCall();
     await app.wait(const Duration(seconds: 6));
@@ -121,6 +153,7 @@ void main() {
     final app = await openChat(tester, Script.offline);
     await app.until(() => !app.data.online);
     await app.tap(find.bySemanticsLabel(Texts.call));
+    await app.acceptNotice();
     expect(find.text(Texts.noConnection), findsOneWidget);
     await app.wait(const Duration(seconds: 2));
     expect(find.byType(CallScreen), findsNothing);
@@ -131,12 +164,11 @@ void main() {
   testWidgets('a call that ended during a break also ends on the server', (
     tester,
   ) async {
-    final app = await openChat(tester, Script.offline);
-    // The script has two breaks. This call starts between them.
-    await app.until(() => !app.data.online);
-    await app.until(() => app.data.online);
+    final app = await openChat(tester, Script.normalChat);
+    await app.toTheEnd();
     await app.tap(find.bySemanticsLabel(Texts.call));
-    await app.until(() => !app.data.online);
+    await app.acceptNotice();
+    app.backend.breakFor(const Duration(seconds: 8));
     await app.tap(find.bySemanticsLabel(Texts.endCall));
     await app.callIsOver();
     expect(app.data.online, isFalse);
@@ -146,6 +178,110 @@ void main() {
     expect(app.data.calls, hasLength(1));
     expect(find.byType(CallScreen), findsNothing);
     await app.toTheEnd();
+    await app.close();
+  });
+
+  /// The call of a script rings on the page.
+  Future<OpenApp> rings(WidgetTester tester) async {
+    final app = await OpenApp.start(tester, script: Script.bankScamCall);
+    await app.until(() => app.data.call != null);
+    await app.wait();
+    return app;
+  }
+
+  for (final (title, press, why)
+      in <(String, List<Finder> Function(), EndReason)>[
+        (
+          'declined while it rings',
+          () => [find.bySemanticsLabel(Texts.decline)],
+          EndReason.declined,
+        ),
+        (
+          'the notice declined',
+          () => [find.bySemanticsLabel(Texts.answer), find.text(Texts.decline)],
+          EndReason.noticeDeclined,
+        ),
+      ]) {
+    testWidgets(title, (tester) async {
+      final app = await rings(tester);
+      for (final button in press()) {
+        await app.tap(button);
+      }
+      expect(find.text(Texts.callEnded), findsOneWidget);
+      await app.callIsOver();
+      expect(find.byType(CallScreen), findsNothing);
+      expect(app.data.calls.single.endReason, why);
+      await app.toTheEnd();
+      await app.close();
+    });
+  }
+
+  testWidgets('nobody answers: the page goes away by itself', (tester) async {
+    final app = await rings(tester);
+    await app.until(() => app.data.call!.over, seconds: 60);
+    await app.callIsOver();
+    expect(find.byType(CallScreen), findsNothing);
+    expect(app.data.calls.single.endReason, EndReason.missed);
+    await app.toTheEnd();
+    await app.close();
+  });
+
+  testWidgets('away from the notice, the bar leads back to it', (tester) async {
+    final app = await rings(tester);
+    await app.tap(find.bySemanticsLabel(Texts.answer));
+    await app.tap(find.bySemanticsLabel(Texts.backToChat));
+    expect(find.byType(ChatScreen), findsOneWidget);
+    await app.tap(find.byType(CallBar));
+    expect(find.text(Texts.accept), findsOneWidget);
+    expect(app.data.call!.state, CallState.answered);
+    await app.tap(find.text(Texts.decline));
+    await app.callIsOver();
+    await app.close();
+  });
+
+  testWidgets(
+    'a break in a call: Reconnecting, then the notice for 5 seconds',
+    (tester) async {
+      final app = await openChat(tester, Script.normalChat);
+      await app.toTheEnd();
+      await app.tap(find.bySemanticsLabel(Texts.call));
+      await app.acceptNotice();
+      await app.until(() => app.data.call!.state == CallState.connected);
+      await app.wait();
+      expect(find.text(Texts.protected), findsOneWidget);
+      app.backend.breakFor(const Duration(seconds: 8));
+      await app.wait(const Duration(milliseconds: 300));
+      expect(find.text(Texts.reconnecting), findsOneWidget);
+      // Nobody can say now that a part checks.
+      expect(find.text(Texts.protected), findsNothing);
+      expect(find.text(Texts.notChecked), findsOneWidget);
+      await app.until(() => app.data.online);
+      await app.wait();
+      expect(find.text(Texts.reconnecting), findsNothing);
+      expect(find.text(Texts.noticeChecked), findsOneWidget);
+      expect(find.text(Texts.accept), findsNothing);
+      await app.wait(const Duration(seconds: 5));
+      expect(find.text(Texts.noticeChecked), findsNothing);
+      await app.tap(find.bySemanticsLabel(Texts.endCall));
+      await app.callIsOver();
+      await app.toTheEnd();
+      await app.close();
+    },
+  );
+
+  testWidgets('somebody calls while I read the notice: their call shows', (
+    tester,
+  ) async {
+    final app = await OpenApp.start(tester, script: Script.bankScamCall);
+    app.container
+        .read(storeProvider.notifier)
+        .startCall(idOf(Script.bankScamCall));
+    await tester.pump();
+    expect(app.data.call!.notStarted, isTrue);
+    await app.until(() => app.data.call!.incoming);
+    await app.wait();
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(find.bySemanticsLabel(Texts.answer), findsOneWidget);
     await app.close();
   });
 
@@ -174,6 +310,8 @@ void main() {
       CallState state, {
       EndReason? end,
       bool incoming = false,
+      bool reconnecting = false,
+      bool noticeOk = true,
       String? id = 'c',
       DateTime? connectedAt,
     }) => callLineOf(
@@ -185,8 +323,13 @@ void main() {
         state: state,
         endReason: end,
         connectedAt: connectedAt,
+        noticeOk: noticeOk,
+        reconnecting: reconnecting,
       ),
     );
+    expect(line(CallState.ringing, id: null, noticeOk: false), isNull);
+    expect(line(CallState.answered, incoming: true, noticeOk: false), isNull);
+    expect(line(CallState.connected, reconnecting: true), Texts.reconnecting);
     expect(line(CallState.ringing, id: null), Texts.calling);
     expect(line(CallState.ringing), Texts.ringing);
     expect(line(CallState.answered), Texts.connecting);

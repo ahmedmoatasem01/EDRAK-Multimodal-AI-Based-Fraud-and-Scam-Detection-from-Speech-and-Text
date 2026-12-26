@@ -230,14 +230,15 @@ class FakeBackend implements Backend {
         _decide(chat, step, inCall: call);
       }
       final offlineFor = first ? script.breaks[index] : null;
-      if (offlineFor != null) _breakFor(offlineFor);
+      if (offlineFor != null) breakFor(offlineFor);
     }
   }
 
   static Duration _seconds(num seconds) =>
       Duration(milliseconds: (seconds * 1000).round());
 
-  void _breakFor(Duration time) {
+  /// The connection breaks now. The scripts and the tests use it.
+  void breakFor(Duration time) {
     _broken = true;
     _online.value = false;
     _after(time, _connect);

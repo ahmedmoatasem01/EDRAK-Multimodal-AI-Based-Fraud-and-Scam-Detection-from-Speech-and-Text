@@ -139,8 +139,12 @@ void main() {
           ..listen(storeProvider, (_, _) {})
           ..listen(scriptedPersonProvider, (_, _) {});
         final backend = container.read(backendProvider) as FakeBackend;
+        final store = container.read(storeProvider.notifier);
         for (var i = 0; i < 2400 && !backend.finished.value; i++) {
           await tester.pump(const Duration(milliseconds: 100));
+          store
+            ..answerCall().ignore()
+            ..acceptNotice().ignore();
         }
         expect(backend.finished.value, isTrue);
         await tester.pump(const Duration(seconds: 15));

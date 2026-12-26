@@ -52,22 +52,80 @@ class EdrakCallDock extends StatelessWidget {
             on: muted,
             onTap: onMute,
           ),
+          EdrakEndButton(onTap: onEnd, warned: warned),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The round red button that ends or declines a call.
+class EdrakEndButton extends StatelessWidget {
+  const EdrakEndButton({
+    required this.onTap,
+    this.label = Texts.endCall,
+    this.warned = false,
+    super.key,
+  });
+
+  final VoidCallback onTap;
+  final String label;
+  final bool warned;
+
+  @override
+  Widget build(BuildContext context) => EdrakPress(
+    onTap: onTap,
+    label: label,
+    child: EdrakRing(
+      active: warned,
+      colour: EdrakColours.cwPulse,
+      spread: 16,
+      // After the card and its own ring have the first look.
+      wait: const Duration(seconds: 1),
+      child: const _Round(
+        colour: EdrakColours.end,
+        child: EdrakIcon(
+          EdrakIcons.endCall,
+          size: 26,
+          color: EdrakColours.cwEndInk,
+        ),
+      ),
+    ),
+  );
+}
+
+/// The two buttons while somebody calls. No approved picture shows them: they use the parts of [EdrakCallDock].
+class EdrakRingDock extends StatelessWidget {
+  const EdrakRingDock({
+    required this.onDecline,
+    required this.onAnswer,
+    super.key,
+  });
+
+  final VoidCallback onDecline;
+  final VoidCallback onAnswer;
+
+  @override
+  Widget build(BuildContext context) => EdrakGlass(
+    radius: 40,
+    floating: false,
+    ground: EdrakColours.dock,
+    line: EdrakColours.dockLine,
+    child: Padding(
+      padding: const EdgeInsets.all(EdrakSpace.s10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          EdrakEndButton(onTap: onDecline, label: Texts.decline),
           EdrakPress(
-            onTap: onEnd,
-            label: Texts.endCall,
-            child: EdrakRing(
-              active: warned,
-              colour: EdrakColours.cwPulse,
-              spread: 16,
-              // After the card and its own ring have the first look.
-              wait: const Duration(seconds: 1),
-              child: const _Round(
-                colour: EdrakColours.end,
-                child: EdrakIcon(
-                  EdrakIcons.endCall,
-                  size: 26,
-                  color: EdrakColours.cwEndInk,
-                ),
+            onTap: onAnswer,
+            label: Texts.answer,
+            child: const _Round(
+              colour: EdrakColours.accent,
+              child: EdrakIcon(
+                EdrakIcons.phone,
+                size: 26,
+                color: EdrakColours.accentInk,
               ),
             ),
           ),

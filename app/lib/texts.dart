@@ -188,6 +188,13 @@ abstract final class Texts {
       "people's phones stay.";
   static const delete = 'Delete';
   static const cancel = 'Cancel';
+  static const noticeChecked =
+      'EDRAK checks this call for scams. The audio is not recorded.';
+  static const noticeNotChecked = 'This call is not checked for scams.';
+  static const accept = 'Accept';
+  static const decline = 'Decline';
+  static const answer = 'Answer';
+  static const reconnecting = 'Reconnecting';
   static const pushCall = 'EDRAK call';
   static const letRing = 'Let EDRAK ring';
   static const notificationsWhy = 'Notifications, so calls can ring';

@@ -41,6 +41,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 2.14 | Done | "New chat", "New call" and "Add by email". Every button is pressed at 390 and 360 wide, with 100 % and 200 % text, on all ten scripts, also an unknown email and no connection. No approved picture exists | 2026-12-25 |
 | 2.15 | Done | The page of a person: save, rename and remove the name, message, call, block, unblock, report, the seal and the official sites, a deleted account. Every button is pressed at 390 and 360 wide, with 100 % and 200 % text; it opens on every script with a conversation. "Report" still leads to the page of task 2.20. No approved picture exists | 2026-12-25 |
 | 2.16 | Done | My profile: name, the bank's number, calls and notifications, blocked people, privacy, about with the licences, sign out, delete my account. Every button is pressed at 390 and 360 wide, with 100 % and 200 % text; it opens on all ten scripts; signing out and deleting leave nothing of the account on the phone. No approved picture exists | 2026-12-25 |
+| 2.17 | Done | The notice of rule R3 before my own call rings and after answering one; ringing in and out, connecting, reconnecting, "Not checked", ended. Tests press every button (decline, answer, accept, continue, hang up) and follow every way a call can end: declined, notice declined, missed, cancelled, hung up, lost connection. No approved picture exists. The audio itself comes in phase 3 | 2026-12-25 |
 
 ## Waiting for the team
 

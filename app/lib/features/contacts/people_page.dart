@@ -49,7 +49,7 @@ Future<void> goToPerson(
   if (forCall) {
     // Back to the lists. The page of the call opens by itself.
     context.go(Routes.calls);
-    await store.startCall(chat);
+    store.startCall(chat);
   } else {
     context
       ..go(Routes.chats)

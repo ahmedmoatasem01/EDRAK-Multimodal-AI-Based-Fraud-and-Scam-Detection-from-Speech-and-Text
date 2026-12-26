@@ -1,3 +1,4 @@
+import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/fake_backend.dart';
 import 'package:edrak/data/fake/scripts.dart';
@@ -402,6 +403,67 @@ final screenStates = <ScreenState>[
         HelpItem(action: null, objectType: ObjectType.card),
       ]),
       const HelpScreen('chat-bank'),
+    ),
+  ),
+  ScreenState(
+    'screen_call_rings',
+    (_) => withData(
+      callOfThePicture(
+        change: (_) => const CurrentCall(
+          number: 1,
+          callId: 'call',
+          conversationId: 'chat-bank',
+          incoming: true,
+          state: CallState.ringing,
+        ),
+      ),
+      const CallScreen(),
+    ),
+  ),
+  ScreenState(
+    'screen_call_notice',
+    (_) => withData(
+      callOfThePicture(
+        change: (_) => const CurrentCall(
+          number: 1,
+          callId: 'call',
+          conversationId: 'chat-bank',
+          incoming: true,
+          state: CallState.answered,
+        ),
+      ),
+      const CallScreen(),
+    ),
+  ),
+  ScreenState(
+    'screen_call_notice_not_checked',
+    (_) => withData(
+      callOfThePicture(
+        calls: PartState.basic,
+        change: (_) => const CurrentCall(
+          number: 1,
+          callId: 'call',
+          conversationId: 'chat-bank',
+          incoming: true,
+          state: CallState.answered,
+        ),
+      ),
+      const CallScreen(),
+    ),
+  ),
+  ScreenState(
+    'screen_call_reconnecting',
+    (_) => withData(
+      callOfThePicture(change: (call) => call.copyWith(reconnecting: true))
+          .copyWith(online: false),
+      const CallScreen(),
+    ),
+  ),
+  ScreenState(
+    'screen_call_notice_again',
+    (_) => withData(
+      callOfThePicture(change: (call) => call.copyWith(noticeAgain: true)),
+      const CallScreen(),
     ),
   ),
   ScreenState(
