@@ -68,7 +68,7 @@ A new account needs an invite: `uv run python -m edrak_server.cli --member NAME 
 sign-in lands in Mailpit, http://localhost:8025. The address in the file is the laptop as an Android emulator sees it. For a real phone
 write the laptop's Wi-Fi address there and start the server with `--host 0.0.0.0`; do not commit that change.
 
-The test with two phones (task 4.9) uses one emulator, two new invites, and takes about a minute after the build:
+The test with two phones (tasks 4.9 and 5.5) uses one emulator, two new invites, and takes about a minute after the build:
 
 ```
 flutter test integration_test/two_phones_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND -d <device>

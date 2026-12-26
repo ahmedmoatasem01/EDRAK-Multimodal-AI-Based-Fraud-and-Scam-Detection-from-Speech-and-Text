@@ -2,11 +2,13 @@ import 'package:edrak/app.dart';
 import 'package:edrak/config.dart';
 import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/phone_files.dart';
+import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/server_backend.dart';
 import 'package:edrak/design/widgets/check_row.dart';
+import 'package:edrak/design/widgets/typing_dots.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/system/system_page.dart';
@@ -20,7 +22,8 @@ import 'package:uuid/uuid.dart';
 
 import 'mailbox.dart';
 
-/// Task 4.9: two phones find each other through the real server. README, "The app with the real server".
+/// Tasks 4.9 and 5.5: two phones find each other through the real server, and write to each other. README, "The app with
+/// the real server".
 ///
 /// Nour's phone is this one, with every page and button. Mona's phone is the same connection without pages. The codes
 /// come out of Mailpit, as a person would read them.
@@ -90,13 +93,18 @@ void main() {
 
     // The app as `main` starts it, with what the phone remembers.
     ProviderContainer? running;
-    Future<void> openApp() async {
+    Future<void> closeApp() async {
       await tester.pumpWidget(const SizedBox());
       if (running case final before?) {
         final files = before.read(phoneFilesProvider);
         before.dispose();
         await files.close();
       }
+      running = null;
+    }
+
+    Future<void> openApp() async {
+      await closeApp();
       final container = running = ProviderContainer();
       final start = await firstPage(container.read(onPhoneProvider));
       await tester.pumpWidget(
@@ -184,10 +192,77 @@ void main() {
     final chat = await mona.openConversation(nour.accountId);
     expect(chat.accountId, nour.accountId);
 
-    // The app was closed. It opens with the chats, and still knows Mona.
+    // They write to each other. Mona's phone says what it has and what she read.
+    final got = <MessageItem>[];
+    var readByNour = 0;
+    mona.messages.listen((one) {
+      switch (one) {
+        case MessageItem():
+          got.add(one);
+          mona.send(Ack(itemIds: [one.itemId]));
+        case ChatStatus(:final readUpTo):
+          readByNour = readUpTo;
+        default:
+          break;
+      }
+    });
+    mona.start();
+    Future<void> happens(bool Function() what) async {
+      for (var i = 0; i < 150 && !what(); i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(what(), isTrue);
+    }
+
+    void monaSays(String text) => expect(
+      mona.send(
+        SendMessage(
+          clientId: const Uuid().v4(),
+          conversationId: chat.conversationId,
+          text: text,
+        ),
+      ),
+      isTrue,
+    );
+
+    // The tick is a part of its message, and "Not checked" can stand behind it.
+    final sentTick = find.bySemanticsLabel(RegExp('\\b${Texts.sent}\\b'));
+    final readTick = find.bySemanticsLabel(RegExp('\\b${Texts.read}\\b'));
+    await happens(() => mona.online.value);
+    await type('Hello Mona, it is me');
+    await tap(find.bySemanticsLabel(Texts.send));
+    await until(sentTick);
+    await happens(() => got.isNotEmpty);
+    expect(got.single.text, 'Hello Mona, it is me');
+    // One tick until she read it, then two.
+    expect(readTick, findsNothing);
+    mona.send(Read(conversationId: chat.conversationId, upToSeq: got.last.seq));
+    await until(readTick);
+    expect(sentTick, findsNothing);
+    mona.send(SendTyping(conversationId: chat.conversationId, on: true));
+    await until(find.byType(EdrakTypingDots));
+    monaSays('And here is Mona');
+    await until(find.text('And here is Mona'));
+    expect(find.byType(EdrakTypingDots), findsNothing);
+    // The page is open, so it is read.
+    await happens(() => readByNour == 2);
+
+    // The app is closed while she writes. It opens with the chats, still knows her, and gets what came meanwhile.
+    await closeApp();
+    monaSays('Are you there?');
+    monaSays('Call me later');
     await openApp();
     await until(find.byType(ChatsPage));
     expect(find.byType(WelcomeScreen), findsNothing);
+    await until(find.textContaining('Call me later'));
+    expect(readByNour, 2);
+    await tap(find.textContaining('Call me later'));
+    await until(find.text('Hello Mona, it is me'));
+    expect(readTick, findsOneWidget);
+    await until(find.text('Are you there?'));
+    await happens(() => readByNour == 4);
+    await openApp();
+    await until(find.byType(ChatsPage));
     await tap(find.bySemanticsLabel(Texts.newChat));
     await until(find.text('My sister'));
 

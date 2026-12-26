@@ -125,6 +125,8 @@ class Live:
 
     def __init__(self, socket: WebSocketTestSession) -> None:
         self.socket = socket
+        # How far the others got. It comes at any moment, so it is kept here and read with `status`.
+        self._statuses: list[dict] = []
 
     def send(self, message: dict) -> None:
         problem = best_match(_SENT.iter_errors(message))
@@ -132,6 +134,21 @@ class Live:
         self.socket.send_json(message)
 
     def next(self) -> dict:
+        while (message := self._any())["type"] == "status":
+            self._statuses.append(message)
+        return message
+
+    def status(self) -> tuple[str, int, int]:
+        """The next one: the chat, how far it was delivered, how far it was read."""
+        found = self._statuses.pop(0) if self._statuses else self._any()
+        assert found["type"] == "status", found
+        return found["conversation_id"], found["delivered_up_to"], found["read_up_to"]
+
+    def no_status(self) -> None:
+        assert self.ping() == {"type": "pong"}
+        assert self._statuses == []
+
+    def _any(self) -> dict:
         message = self.socket.receive_json()
         problem = best_match(_RECEIVED.iter_errors(message))
         assert problem is None, f"{message['type']}: {problem.message}"
