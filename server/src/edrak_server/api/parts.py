@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from edrak_ai.registry import Slots
+from edrak_ai.standins.speech import NAME as TYPED_WORDS
 from fastapi import Depends, Request
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -36,7 +37,7 @@ from edrak_server.services.queue import Queue
 from edrak_server.services.sites import Question, Sites
 from edrak_server.services.ticks import Ticks
 from edrak_server.services.tokens import Tokens, Who
-from edrak_server.worker import Worker
+from edrak_server.worker import News, Worker
 
 
 class Services:
@@ -56,10 +57,13 @@ class Services:
         self.notes = Notes(self.sessions, settings)
         self.queue = Queue(self.sessions, settings)
         self.slots = Slots()
-        self.listeners = Listeners(settings.note_wait_s)
+        self.listeners = Listeners(settings.note_wait_s, changed=self.look_at_the_parts)
         key = Path(settings.safe_browsing_file).read_text("utf-8").strip() if settings.safe_browsing_file else ""
         self.sites = Sites(now=lambda: self.now(), ages=settings.site_age == "on", key=key)
-        self.worker = self._worker() if settings.checking == "on" else None
+        self.worker: Worker | None = None
+        if settings.checking == "on":
+            self.worker = self._worker()
+        self._parts = self.parts()
         self.messages = Messages(self.sessions, self.queue, checked=self.worker is not None)
         self.feedbacks = Feedbacks(self.sessions, self.worker, self.live.news_for)
         self.note_limit = RateLimit(settings.notes_per_hour / 60, settings.notes_per_hour)
@@ -80,9 +84,32 @@ class Services:
             now=lambda: self.now(),
             hear=self.listeners.hear,
             sites=self.sites,
-            tell=self.live.news_for,
+            tell=self._decided,
+            changed=self.look_at_the_parts,
             with_rules=settings.environment == "dev",
         )
+
+    def parts(self) -> dict[str, str]:
+        """What is checked right now, and by what (rule R10). `basic` is a stand-in or a part of the checks."""
+        works = self.worker is not None and self.worker.works
+        real = self.slots.text.kind == "real"
+        chats = "off" if not works else "on" if real else "basic"
+        links = "off" if not works else "on" if self.sites.has_list else "basic"
+        hears = real and self.slots.speech_notes.kind == "real" and self.listeners.recogniser != TYPED_WORDS
+        notes = "off" if not works or not self.listeners.hears_notes else "on" if hears else "basic"
+        # Calls come with phase 7.
+        return {"chats": chats, "links": links, "voice_notes": notes, "calls": "off"}
+
+    def look_at_the_parts(self) -> None:
+        """Something started or stopped. The connected phones hear of a change, the others ask when they come."""
+        before, self._parts = self._parts, self.parts()
+        if self._parts != before:
+            self.live.send_to_all({"type": "parts", "parts": self._parts})
+
+    def _decided(self, news: News) -> None:
+        self.live.news_for(news.account_id)
+        if news.loud:
+            self.pushes.warning_for(news.account_id, news.conversation_id, news.event_id)
 
     def announce(self, sent: Accepted, conversation_id: uuid.UUID) -> None:
         """A message is stored. Whoever gets it hears of it, one way or the other, and the engine looks at it."""

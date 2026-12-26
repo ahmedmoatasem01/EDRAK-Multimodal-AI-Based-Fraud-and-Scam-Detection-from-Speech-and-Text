@@ -103,6 +103,10 @@ class Live:
         connection.send(message)
         return connection.code is None
 
+    def send_to_all(self, message: dict) -> None:
+        for account_id in list(self._here):
+            self.send(account_id, message)
+
     def news_for(self, account_id: uuid.UUID) -> None:
         """Something new waits in the queue. A phone that is not connected gets it later."""
         connection = self._here.get(account_id)

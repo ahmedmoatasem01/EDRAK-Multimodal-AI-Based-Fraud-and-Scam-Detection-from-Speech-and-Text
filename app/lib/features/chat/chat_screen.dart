@@ -85,6 +85,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _recorder = ref.read(noteRecorderProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _text.addListener(_onText);
+    ref.listenManual(
+      storeProvider.select((data) => data.online),
+      (_, online) => online ? unawaited(_store.lookAt(_id)) : null,
+      fireImmediately: true,
+    );
   }
 
   @override

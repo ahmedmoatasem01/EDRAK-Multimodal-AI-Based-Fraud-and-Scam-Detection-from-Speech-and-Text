@@ -8,10 +8,13 @@ import 'package:edrak/data/models/phone_message.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/warning_signal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../hand_backend.dart';
+import '../test_signal.dart';
 
 void main() {
   void byHand(
@@ -267,6 +270,97 @@ void main() {
     expect(chatOf(store).hidden, isFalse);
   });
 
+  group('the sound of a warning', () {
+    final now = DateTime.utc(2026, 5, 1, 12);
+    late HandBackend backend;
+    late TestSignal signal;
+    late ProviderContainer phone;
+    late _Microphone microphone;
+
+    setUp(() {
+      backend = HandBackend();
+      signal = TestSignal();
+      microphone = _Microphone();
+      phone = ProviderContainer(
+        overrides: [
+          backendProvider.overrideWithValue(backend),
+          clockProvider.overrideWithValue(() => now),
+          warningSignalProvider.overrideWithValue(signal),
+          noteMicrophoneProvider.overrideWithValue(microphone),
+        ],
+      )..listen(storeProvider, (_, _) {});
+    });
+    tearDown(() => phone.dispose());
+
+    void warns(int seq, {Level level = Level.warn, int ago = 0}) => backend.say(
+      decision(
+        seq,
+        level,
+        checked: null,
+        loud: true,
+        at: now.subtract(Duration(seconds: ago)),
+      ),
+    );
+
+    test('only when the server asks for it, and only for a warning', () {
+      warns(1, level: Level.caution);
+      backend.say(decision(2, Level.warn, checked: null, at: now));
+      expect(signal.given, isEmpty);
+      warns(3);
+      expect(signal.given, ['sound vibrate']);
+    });
+
+    test('not for an old one, by the clock of the server', () {
+      warns(1, ago: 31);
+      expect(signal.given, isEmpty);
+      warns(2, ago: 29);
+      expect(signal.given, hasLength(1));
+      // This phone is ten minutes behind.
+      backend.say(
+        Ready(
+          accountId: 'me',
+          serverTime: now.add(const Duration(minutes: 10)),
+        ),
+      );
+      warns(3);
+      expect(signal.given, hasLength(1));
+      warns(4, ago: -595);
+      expect(signal.given, hasLength(2));
+    });
+
+    test('not for one that is not the newest', () {
+      backend.say(decision(5, Level.safe, checked: null, at: now));
+      warns(4);
+      expect(signal.given, isEmpty);
+    });
+
+    test('nobody else hears it while a voice note is recorded', () {
+      microphone.listens = true;
+      warns(1);
+      expect(signal.given, ['vibrate']);
+    });
+  });
+
+  byHand('an opened chat gets the decision that this phone missed', (
+    tester,
+    backend,
+    store,
+  ) async {
+    await store.lookAt('c');
+    expect(store.state.chats, isEmpty);
+    backend.newest['c'] = decision(7, Level.warn).decision;
+    await store.lookAt('c');
+    expect(chatOf(store).level, Level.warn);
+    expect(store.state.alerts, hasLength(1));
+    // The same one, on its way in the queue, changes nothing.
+    backend.say(decision(7, Level.warn));
+    expect(store.state.alerts, hasLength(1));
+    // An older answer neither.
+    backend.newest['c'] = decision(6, Level.safe).decision;
+    await store.lookAt('c');
+    expect(chatOf(store).level, Level.warn);
+  });
+
   byHand('Shield gets one row for each new warning', (
     tester,
     backend,
@@ -381,4 +475,12 @@ void main() {
     backend.online.value = false;
     expect(store.state.checking.chats, PartState.off);
   });
+}
+
+class _Microphone implements NoteMicrophone {
+  @override
+  bool listens = false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

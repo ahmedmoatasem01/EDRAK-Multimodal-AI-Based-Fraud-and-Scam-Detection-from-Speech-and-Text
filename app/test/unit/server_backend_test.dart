@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:edrak/data/models/rest.dart';
@@ -10,6 +11,7 @@ import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../hand_backend.dart';
 import '../memory_server.dart';
 import '../still_store.dart';
 
@@ -203,6 +205,18 @@ void main() {
             ),
       ),
     );
+  });
+
+  test('the newest decision of a chat, or none', () async {
+    await signIn();
+    const path = '/v1/conversations/c/protection';
+    server.special[path] = (200, 'null');
+    expect(await backend.protection('c'), isNull);
+    server.special[path] = (
+      200,
+      jsonEncode(decision(3, Level.warn).decision.toJson()),
+    );
+    expect((await backend.protection('c'))?.level, Level.warn);
   });
 
   test('an email never stands in an address', () async {

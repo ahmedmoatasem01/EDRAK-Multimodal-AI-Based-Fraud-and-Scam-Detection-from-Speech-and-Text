@@ -58,7 +58,8 @@ uv run uvicorn edrak_server.main:app --reload
 ### The app with the real server
 
 `config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts,
-messages and voice notes work. Warnings come with phase 6 and calls with phase 7. The sound of voice notes waits in `data/notes`,
+messages, voice notes and warnings work. Calls come with phase 7. Until the real models are there, Shield says "Basic checks"
+(rule R10). The sound of voice notes waits in `data/notes`,
 encrypted.
 
 ```
@@ -73,6 +74,13 @@ The test with two phones (tasks 4.9 and 5.5) uses one emulator, two new invites,
 
 ```
 flutter test integration_test/two_phones_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND -d <device>
+```
+
+The test of the warnings (task 6.12) works the same way: a bank scam typed on the second phone must warn only the first one, within 1.5
+seconds. With `--dart-define=EDRAK_TEST_PICTURE_SECONDS=5` each page stands still for pictures:
+
+```
+flutter test integration_test/warning_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST,SECOND -d <device>
 ```
 
 The test with breaks (task 5.1) needs one new invite, an emulator, and port 8000 free, because it starts and stops the server

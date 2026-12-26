@@ -27,3 +27,11 @@ abstract final class ApplePush {
   /// Takes the lines of EDRAK off the screen.
   static Future<void> clear() => _channel.invokeMethod<void>('clear');
 }
+
+/// The sound and the vibration of a warning on an iPhone. The other side is `WarningPart.swift`.
+abstract final class AppleWarning {
+  static const _channel = MethodChannel('edrak_calls/warning');
+
+  static Future<void> give({required bool sound, required bool vibrate}) =>
+      _channel.invokeMethod<void>('give', {'sound': sound, 'vibrate': vibrate});
+}

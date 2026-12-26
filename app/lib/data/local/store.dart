@@ -16,6 +16,8 @@ import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/warning_signal.dart';
 
 /// Whether an account is on this phone. After signing out the store is empty and does not connect, also while the last
 /// page still moves away. Every sign-in switches it on.
@@ -42,6 +44,9 @@ class Store extends Notifier<StoreData> {
   /// Without a decision for this long, a message says "Not checked" (rule R10).
   static const textWait = Duration(seconds: 10);
   static const noteWait = Duration(seconds: 30);
+
+  /// An older warning makes no sound any more.
+  static const signalTime = Duration(seconds: 30);
 
   /// When a voice note could not be sent although there is a connection.
   static const uploadAgainAfter = Duration(seconds: 5);
@@ -76,6 +81,9 @@ class Store extends Notifier<StoreData> {
   /// The server does not know yet that these ended.
   final _callsToEnd = <String>{};
   int _callNumber = 0;
+
+  /// How far the clock of the server is ahead of this phone (rule R6).
+  Duration _ahead = Duration.zero;
 
   @override
   StoreData build() {
@@ -798,7 +806,9 @@ class Store extends Notifier<StoreData> {
         state = state.copyWith(signedOut: why);
       case CallUpdate():
         _onCallUpdate(message);
-      case Ready() || Pong() || ServerError():
+      case Ready(:final serverTime):
+        _ahead = serverTime.difference(ref.read(clockProvider)());
+      case Pong() || ServerError():
         break;
     }
   }
@@ -903,13 +913,34 @@ class Store extends Notifier<StoreData> {
         hidden: chat.hidden && !news,
       );
     });
-    if (newest) _warnInCall(decision, news: news);
+    if (newest) {
+      _warnInCall(decision, news: news);
+      _signal(decision);
+    }
     if (decision.checked != null) _stop('check ${decision.eventId}');
     if (newest &&
         decision.level != Level.safe &&
         !state.alerts.any((alert) => _isKnown(alert.decision, decision))) {
       state = state.copyWith(alerts: [Alert(decision), ...state.alerts]);
     }
+  }
+
+  /// Not for something old, as after a long break: the card stands there anyway. The other person must not hear it, so
+  /// there is no sound while the microphone is on. The tone inside a call comes with the calls (rule R4).
+  void _signal(Decision decision) {
+    final ui = decision.ui;
+    if (decision.level.index < Level.warn.index || !(ui.sound || ui.vibrate)) {
+      return;
+    }
+    final now = ref.read(clockProvider)().add(_ahead);
+    if (now.difference(decision.decidedAt) > signalTime) return;
+    final heard =
+        ref.read(noteMicrophoneProvider).listens || !(state.call?.over ?? true);
+    unawaited(
+      ref
+          .read(warningSignalProvider)
+          .give(sound: ui.sound && !heard, vibrate: ui.vibrate),
+    );
   }
 
   void _warnInCall(Decision decision, {required bool news}) {
@@ -948,6 +979,13 @@ class Store extends Notifier<StoreData> {
       row.reason?.facts['object_type'] == now.reason?.facts['object_type'] &&
       // What was handed over is a list.
       '${row.reason?.facts['objects']}' == '${now.reason?.facts['objects']}';
+
+  /// A chat is open. The server is asked for its newest decision, because this phone can have missed it: decisions wait
+  /// for a phone only for a while, and a new phone starts without them.
+  Future<void> lookAt(String conversationId) => _ask(
+    () => _backend.protection(conversationId),
+    (decision) => decision == null ? null : _onDecision(decision),
+  );
 
   void _onCallUpdate(CallUpdate update) {
     if (_endedCalls.contains(update.callId)) return;

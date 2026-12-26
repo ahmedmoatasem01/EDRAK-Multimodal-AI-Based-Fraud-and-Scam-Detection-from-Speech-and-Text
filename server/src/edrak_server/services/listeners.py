@@ -73,16 +73,24 @@ class Listener:
 class Listeners:
     """The one that is connected now. A new one takes the place of the old one."""
 
-    def __init__(self, wait_s: float) -> None:
+    def __init__(self, wait_s: float, changed: Callable[[], None] = lambda: None) -> None:
+        """[changed]: another one is here, or none."""
         self._wait_s = wait_s
+        self._changed = changed
         self._here: Listener | None = None
 
     @property
     def hears_notes(self) -> bool:
         return self._here is not None and self._here.notes
 
+    @property
+    def recogniser(self) -> str | None:
+        """The speech model that hears now."""
+        return self._here.recogniser if self._here is not None else None
+
     def enter(self, one: Listener) -> None:
         before, self._here = self._here, one
+        self._changed()
         if before is not None:
             before.gone()
             before.replaced.set()
@@ -91,6 +99,7 @@ class Listeners:
         one.gone()
         if self._here is one:
             self._here = None
+            self._changed()
 
     async def hear(self, note_id: uuid.UUID, event_id: uuid.UUID, sound: bytes) -> Sequence[Transcript] | None:
         """The words of a voice note, part by part. None when nobody listens, or not in time."""
