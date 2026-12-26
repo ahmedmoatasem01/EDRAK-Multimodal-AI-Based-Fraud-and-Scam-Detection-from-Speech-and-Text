@@ -10,7 +10,9 @@ import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/platform/warning_signal.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -328,6 +330,76 @@ void main() {
     expect(chatOf(store).hidden, isFalse);
   });
 
+  testWidgets('a new message has a line while nobody looks at the app', (
+    tester,
+  ) async {
+    final backend = HandBackend();
+    final pushes = _Pushes();
+    // The message with this number is sent in this minute.
+    var now = DateTime.utc(2026, 1, 1, 0, 1, 2);
+    final phone = ProviderContainer(
+      overrides: [
+        backendProvider.overrideWithValue(backend),
+        pushesProvider.overrideWithValue(pushes),
+        clockProvider.overrideWithValue(() => now),
+      ],
+    );
+    final store = phone.read(storeProvider.notifier);
+    void comes(int seq) {
+      now = DateTime.utc(2026, 1, 1, 0, seq, 2);
+      backend.say(message(seq));
+    }
+
+    void app(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    app([AppLifecycleState.resumed]);
+    comes(1);
+    // The bar of the phone lies over the app, which can still be seen.
+    app([AppLifecycleState.inactive]);
+    comes(2);
+    expect(pushes.shown, isEmpty);
+
+    app([AppLifecycleState.hidden, AppLifecycleState.paused]);
+    comes(3);
+    expect(pushes.shown, ['c']);
+    // The same one again after a break of the connection.
+    comes(3);
+    expect(pushes.shown, ['c']);
+
+    // The line of a warning that nobody saw stays, until the chat was read.
+    backend.say(decision(3, Level.warn));
+    comes(4);
+    expect(pushes.shown, ['c', 'c warned']);
+    store.markSeen('c');
+    comes(5);
+    expect(pushes.shown, ['c', 'c warned', 'c']);
+
+    // It waited at the server, which sent a push by then.
+    now = DateTime.utc(2026, 1, 1, 0, 6, 11);
+    backend.say(message(6));
+    expect(pushes.shown, hasLength(3));
+
+    app([AppLifecycleState.hidden, AppLifecycleState.inactive]);
+    app([AppLifecycleState.resumed]);
+    comes(7);
+    expect(pushes.shown, hasLength(3));
+    phone.dispose();
+    await tester.pump();
+  });
+
+  test('many messages of a chat at once are one sound', () {
+    final start = DateTime.utc(2026);
+    DateTime after(int seconds) => start.add(Duration(seconds: seconds));
+    final sound = OneSound();
+    expect(sound.mayShow('a', start), isTrue);
+    expect(sound.mayShow('a', after(9)), isFalse);
+    expect(sound.mayShow('b', after(9)), isTrue);
+    expect(sound.mayShow('a', after(10)), isTrue);
+    // The person looked at the app, and its lines are gone.
+    sound.clear();
+    expect(sound.mayShow('a', after(11)), isTrue);
+  });
+
   group('the sound of a warning', () {
     final now = DateTime.utc(2026, 5, 1, 12);
     late HandBackend backend;
@@ -596,4 +668,12 @@ class _Microphone implements NoteMicrophone {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Pushes extends NoPushes {
+  final shown = <String>[];
+
+  @override
+  Future<void> show(String conversationId, {required bool warned}) async =>
+      shown.add(warned ? '$conversationId warned' : conversationId);
 }

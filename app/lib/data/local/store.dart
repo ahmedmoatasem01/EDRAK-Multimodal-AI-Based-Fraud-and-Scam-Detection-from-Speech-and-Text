@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -19,6 +20,7 @@ import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/platform/call_audio.dart';
 import 'package:edrak/platform/note_microphone.dart';
+import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/platform/warning_signal.dart';
 import 'package:edrak/texts.dart';
 
@@ -50,6 +52,9 @@ class Store extends Notifier<StoreData> {
 
   /// An older warning makes no sound any more.
   static const signalTime = Duration(seconds: 30);
+
+  /// A message that is older when it comes had a push already (`push_after_s` of the server).
+  static const pushTime = Duration(seconds: 10);
 
   /// When a voice note could not be sent although there is a connection.
   static const uploadAgainAfter = Duration(seconds: 5);
@@ -335,9 +340,9 @@ class Store extends Notifier<StoreData> {
   void showWarning(String conversationId) =>
       _change(conversationId, (chat) => chat.copyWith(hidden: false));
 
-  /// Blocks at once on the screen, and takes it back when the server cannot be reached. Then the answer is false.
+  /// Blocks at once on the screen. When the server cannot be reached or says no, it takes that back and throws.
   /// [from] is the warning that led to it.
-  Future<bool> block(String accountId, {Decision? from}) => _setBlocked(
+  Future<void> block(String accountId, {Decision? from}) => _setBlocked(
     accountId,
     blocked: true,
     ask: () => _backend.block(
@@ -346,13 +351,13 @@ class Store extends Notifier<StoreData> {
     ),
   );
 
-  Future<bool> unblock(String accountId) => _setBlocked(
+  Future<void> unblock(String accountId) => _setBlocked(
     accountId,
     blocked: false,
     ask: () => _backend.unblock(accountId),
   );
 
-  Future<bool> _setBlocked(
+  Future<void> _setBlocked(
     String accountId, {
     required bool blocked,
     required Future<void> Function() ask,
@@ -361,13 +366,11 @@ class Store extends Notifier<StoreData> {
     _showBlocked(accountId, blocked: blocked);
     try {
       await ask();
-      return true;
-    } on Exception catch (error) {
-      if (error is! OfflineException && error is! BackendException) rethrow;
+    } on Exception {
       if (ref.mounted && identical(backend, _backend)) {
         _showBlocked(accountId, blocked: !blocked);
       }
-      return false;
+      rethrow;
     }
   }
 
@@ -942,6 +945,24 @@ class Store extends Notifier<StoreData> {
       item.note == null ? textWait : noteWait,
     );
     if (item.note != null) unawaited(_fetchAll());
+    _tellPhone(item);
+  }
+
+  /// The connection stays open during a call, also when the app is not on the screen. Then the server sends no push, and
+  /// the app itself says that there is a new message.
+  void _tellPhone(MessageItem item) {
+    final app = WidgetsBinding.instance.lifecycleState;
+    if (app != AppLifecycleState.hidden && app != AppLifecycleState.paused) {
+      return;
+    }
+    final now = ref.read(clockProvider)().add(_ahead);
+    if (now.difference(item.sentAt) > pushTime) return;
+    final chat = state.chats[item.conversationId]!;
+    unawaited(
+      ref
+          .read(pushesProvider)
+          .show(item.conversationId, warned: chat.warnsUnseen),
+    );
   }
 
   void _onAccepted(Accepted answer) {

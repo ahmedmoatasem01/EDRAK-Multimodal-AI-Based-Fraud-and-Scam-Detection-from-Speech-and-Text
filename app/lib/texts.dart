@@ -215,6 +215,7 @@ abstract final class Texts {
   static const reportIt = 'Report';
   static const thanksSaved = 'Thanks. Saved.';
   static const pushCall = 'EDRAK call';
+  static const pushMessage = 'New message';
 
   /// Apple's own page of a call has one line for a name.
   static String callerNotSaved(String name) => '$name (not in your contacts)';

@@ -56,6 +56,7 @@ class OpenApp {
     bool pilot = false,
     Pushes? pushes,
     CallPhone? calls,
+    FakeBackend? backend,
   }) async {
     tester.view
       ..physicalSize = size
@@ -71,6 +72,7 @@ class OpenApp {
             phone ?? MemoryPhone({'permissions_seen': '1'}),
           ),
           pilotProvider.overrideWithValue(pilot),
+          if (backend != null) backendProvider.overrideWithValue(backend),
           if (pushes != null) pushesProvider.overrideWithValue(pushes),
           if (calls != null) callPhoneProvider.overrideWithValue(calls),
           versionProvider.overrideWith((_) => '0.1.0'),

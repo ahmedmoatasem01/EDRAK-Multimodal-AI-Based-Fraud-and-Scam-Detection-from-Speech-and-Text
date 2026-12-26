@@ -184,7 +184,7 @@ They are approved together with their screens at the stop after task 2.22.
 | A person whose name is empty | No name |
 | A list that takes long to come | This takes longer than usual. |
 | System pages | Update EDRAK to go on / You signed in on another phone / Not you? Sign in here again. That signs the other phone out. / This account is suspended / Your account was deleted / Please sign in again / OK |
-| Push, and the line about another chat during a call | New message / Check this chat before you reply / Missed call / EDRAK call |
+| Push, and the lines about a chat that the app shows itself during a call | New message / Check this chat before you reply / Missed call / EDRAK call |
 | The line of the phone about a warning in the call, when EDRAK is not on the screen | Hang up / They want {thing}. |
 | Apple's call page, somebody who is not in the contacts | {name} (not in your contacts) |
 | Settings of an Android phone, the kinds of notifications | Messages / Calls / Call in progress |

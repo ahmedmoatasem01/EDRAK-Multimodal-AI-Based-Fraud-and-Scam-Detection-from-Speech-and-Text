@@ -29,6 +29,7 @@ import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/chat/chat_menus.dart';
 import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/chat/note_recorder.dart';
+import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/protection/code_guard.dart';
 import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/features/protection/warning_place.dart';
@@ -75,7 +76,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   Timer? _undo;
 
   /// A request that did not reach the server.
-  bool _failed = false;
+  String? _problem;
 
   String get _id => widget.conversationId;
 
@@ -146,19 +147,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     unawaited(_recorder.cancel());
     _undo?.cancel();
     setState(() {
-      _failed = false;
+      _problem = null;
       _undo = Timer(_undoTime, () => setState(() => _undo = null));
     });
-    if (await _store.block(person.accountId, from: from) || !mounted) return;
-    _endUndo();
-    setState(() => _failed = true);
+    try {
+      await _store.block(person.accountId, from: from);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      _endUndo();
+      setState(() => _problem = problemText(error));
+    }
   }
 
   Future<void> _unblock(Contact person) async {
     _endUndo();
-    setState(() => _failed = false);
-    if (await _store.unblock(person.accountId) || !mounted) return;
-    setState(() => _failed = true);
+    setState(() => _problem = null);
+    try {
+      await _store.unblock(person.accountId);
+    } on Exception catch (error) {
+      if (mounted) setState(() => _problem = problemText(error));
+    }
   }
 
   void _endUndo() {
@@ -243,19 +251,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               ),
             ),
             if (data.loaded && !data.online) const OfflineLine(),
-            if (_failed || noteProblem != null)
+            if (_problem != null || noteProblem != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: EdrakSnackbar(
-                  noteProblem == NoteProblem.other
-                      ? Texts.wentWrong
-                      : Texts.noConnection,
+                  switch (noteProblem) {
+                    NoteProblem.other => Texts.wentWrong,
+                    null => _problem!,
+                    _ => Texts.noConnection,
+                  },
                   action: Texts.ok,
                   onAction: () {
                     if (noteProblem != null) {
                       ref.read(notePlayerProvider.notifier).stop();
                     }
-                    setState(() => _failed = false);
+                    setState(() => _problem = null);
                   },
                 ),
               ),

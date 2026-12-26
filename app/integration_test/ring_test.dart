@@ -6,6 +6,7 @@ import 'package:edrak/data/local/phone_files.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/call/call_screen.dart';
+import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/widgets.dart';
@@ -68,10 +69,12 @@ void main() {
       }
       final call = data.call;
       final page = find.byType(CallScreen).evaluate().isNotEmpty;
+      final chat = find.byType(ChatScreen).evaluate().isNotEmpty;
       final now = call == null
           ? 'RING no call, page: $page'
           : 'RING ${call.state.name}, page: $page, '
-                'notice: ${call.noticeOpen}, warned: ${call.warning != null}';
+                'notice: ${call.noticeOpen}, warned: ${call.warning != null}, '
+                'chat: $chat';
       if (now != said) {
         said = now;
         // ignore: avoid_print

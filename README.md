@@ -145,7 +145,8 @@ uv run python tools/ring_test.py emulator-5554 FIRST SECOND closed_and_locked no
 `twenty_calls` (task 7.10) takes about 15 minutes: ten calls on the Wi-Fi and ten on the mobile network of the emulator, with the app open,
 closed, and closed on a locked phone.
 
-The cases that begin with `warned_` belong to task 7.9: `tools/say.py` runs as the listener, and the other person asks for a code.
+The cases that begin with `warned_` belong to task 7.9: `tools/say.py` runs as the listener, and the other person asks for a code. In the
+cases that begin with `message_` the other person writes during the call, while EDRAK is not on the screen.
 
 `at_the_ear`, `normal_call` and `other_network` belong to task 7.7. No emulator has an earpiece or a headset, so this list stays for two real
 phones, on each of them, during one call:
