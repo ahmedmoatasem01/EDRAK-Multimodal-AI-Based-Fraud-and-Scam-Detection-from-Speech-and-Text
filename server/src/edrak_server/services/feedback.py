@@ -3,6 +3,7 @@
 Only ids and the time are stored. Nothing learns from it by itself: every row is quarantined (contract I8).
 """
 
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import datetime
@@ -12,7 +13,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.db import models as m
-from edrak_server.worker import Worker
+from edrak_server.logging import log
+from edrak_server.worker import EngineBroken, Worker
 
 
 class UnknownDecision(Exception):
@@ -71,7 +73,13 @@ class Feedbacks:
             if kind == "displayed" and row.displayed_at is None:
                 row.displayed_at = at
             if kind == "already_did_it" and self._worker is not None:
-                told = await self._worker.already_did_it(db, row.conversation_id, me, slot_id, now)
+                try:
+                    async with db.begin_nested():
+                        told = await self._worker.already_did_it(db, row.conversation_id, me, slot_id, now)
+                except EngineBroken as error:
+                    # What the person said is saved. Their phone shows the steps of Help now by itself.
+                    why, chat = error.__cause__, row.conversation_id
+                    log("engine_broken", level=logging.ERROR, error=why, conversation_id=chat)
         if told:
             self._tell(me)
 
