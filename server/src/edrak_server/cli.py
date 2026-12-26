@@ -1,0 +1,114 @@
+"""The commands of the team. How to use them stands in docs/RUNBOOK.md.
+
+uv run python -m edrak_server.cli --member NAME invites 5
+"""
+
+import argparse
+import asyncio
+import re
+import sys
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy.exc import DBAPIError
+
+from edrak_server.config import Settings, SettingsError, load_settings
+from edrak_server.db.models import AccountRow
+from edrak_server.db.session import make_engine, make_sessions
+from edrak_server.services.team import Refused, Team
+
+_WITH_ACCOUNT = {
+    "show": "show an account",
+    "verify": "mark a verified business and its official sites",
+    "unverify": "take the mark away",
+    "suspend": "close an account and sign its phone out",
+    "restore": "open a suspended account again",
+    "delete": "delete an account for ever",
+}
+
+
+def _member(typed: str) -> str:
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 ._-]{1,39}", typed):
+        raise argparse.ArgumentTypeError("2 to 40 letters")
+    return typed
+
+
+def _number(most: int):
+    def number(typed: str) -> int:
+        if not typed.isdecimal() or not 1 <= int(typed) <= most:
+            raise argparse.ArgumentTypeError(f"a number from 1 to {most}")
+        return int(typed)
+
+    return number
+
+
+def _account_id(typed: str) -> str:
+    """No email here: the terminal keeps every command that was typed."""
+    try:
+        return str(uuid.UUID(typed))
+    except ValueError:
+        raise argparse.ArgumentTypeError("an account id. Leave it out to be asked for the email") from None
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="edrak_server.cli", description="The commands of the EDRAK team.")
+    parser.add_argument("--member", type=_member, required=True, help="your own name. It is written down")
+    commands = parser.add_subparsers(dest="command", required=True)
+    invites = commands.add_parser("invites", help="make invites for new accounts")
+    invites.add_argument("count", type=_number(100))
+    invites.add_argument("--days", type=_number(90), default=14, help="how long they work (14)")
+    for name, text in _WITH_ACCOUNT.items():
+        one = commands.add_parser(name, help=text)
+        one.add_argument("account", type=_account_id, nargs="?", help="its id. Without it the email is asked for")
+        if name == "verify":
+            one.add_argument("--sites", nargs="+", required=True, help="the official sites, such as bank.com.eg")
+    return parser
+
+
+def _describe(account: AccountRow) -> str:
+    lines = [
+        f"account   {account.account_id}",
+        f"name      {account.display_name}",
+        f"status    {account.status}",
+        f"verified  {'yes: ' + ', '.join(account.official_domains) if account.verified_business else 'no'}",
+    ]
+    return "\n".join(lines)
+
+
+async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
+    now = datetime.now(UTC)
+    engine = make_engine(settings)
+    try:
+        team = Team(make_sessions(engine), settings, given.member)
+        if given.command == "invites":
+            return "\n".join(await team.make_invites(given.count, given.days, now))
+        who = given.account or ask("Email of the account: ")
+        if given.command == "verify":
+            return _describe(await team.verify(who, given.sites, now))
+        if given.command == "delete":
+            print(_describe(await team.show(who, now)))
+            if ask("This cannot be taken back. Type DELETE to go on: ") != "DELETE":
+                raise Refused("Nothing was deleted.")
+        return _describe(await getattr(team, given.command)(who, now))
+    finally:
+        await engine.dispose()
+
+
+def main(arguments: list[str] | None = None, *, settings: Settings | None = None, ask=input) -> int:
+    given = _parser().parse_args(arguments)
+    # The console of Windows cannot write every letter, and a name can hold any.
+    sys.stdout.reconfigure(errors="backslashreplace")
+    try:
+        print(asyncio.run(_run(settings or load_settings(), given, ask)))
+    except (Refused, SettingsError) as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    except (DBAPIError, OSError) as error:
+        # Not its text: a database repeats values in it.
+        print(f"The database did not answer as expected ({type(error).__name__}).", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

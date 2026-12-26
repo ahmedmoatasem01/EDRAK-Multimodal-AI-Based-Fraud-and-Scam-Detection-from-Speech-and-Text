@@ -195,3 +195,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 4.7 | 30 searches an hour for each account, then "Too many tries. Wait {n} minutes." | Enough to add a whole family. It is too slow to go through a list of addresses. Task 8.4 tunes it |
 | 2026-12-25 | 4.7 | Opening a chat does not show it to the other person. It appears there with the first message | Otherwise somebody could put their name into the list of a stranger without writing anything |
 | 2026-12-25 | 4.7 | A block that names a warning is remembered as feedback only when this person got that warning about that chat | Otherwise a phone could write feedback about other people's warnings |
+| 2026-12-25 | 4.8 | The commands ask for the email and refuse one that is typed into the command | The terminal saves every command in a file, and an email must not stand there |
+| 2026-12-25 | 4.8 | An official site must be a name that a company can own: `bank.com.eg`, not `www.bank.com.eg`, `com.eg` or `github.io` | With a shared ending as "official", every scam page under it would look real |
+| 2026-12-25 | 4.8 | `show`, `unverify` and `restore` exist too | The plan names four commands. A mistake must be possible to take back |
