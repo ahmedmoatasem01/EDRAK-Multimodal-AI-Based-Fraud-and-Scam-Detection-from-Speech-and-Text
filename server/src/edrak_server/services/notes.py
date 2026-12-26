@@ -65,8 +65,15 @@ class Notes:
                     m.VoiceNote.note_id == note_id, m.VoiceNote.expires_at > now
                 )
             )
-        if file_ref is None:
-            return None
+        return None if file_ref is None else await self._open(note_id, file_ref)
+
+    async def for_the_engine(self, event_id: uuid.UUID) -> bytes | None:
+        """The sound of this event, in memory only. None when it is not there any more."""
+        async with self._sessions() as db:
+            row = await db.scalar(select(m.VoiceNote).where(m.VoiceNote.event_id == event_id))
+        return None if row is None else await self._open(row.note_id, row.file_ref)
+
+    async def _open(self, note_id: uuid.UUID, file_ref: str) -> bytes | None:
         try:
             closed = await asyncio.to_thread((self._folder / file_ref).read_bytes)
             return self._box.open(closed, _place(note_id))

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from edrak_server.api import auth, config, health, live, me, notes, people
+from edrak_server.api import auth, config, health, listener, live, me, notes, people
 from edrak_server.api.parts import Services
 from edrak_server.config import Settings, load_settings
 from edrak_server.errors import add_errors
@@ -35,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)
     app.state.services = services
     app.state.slots = services.slots
-    for part in (auth, config, health, live, me, notes, people):
+    for part in (auth, config, health, listener, live, me, notes, people):
         app.include_router(part.router, prefix="/v1")
     add_errors(app)
     app.add_middleware(Guard, settings=settings)
