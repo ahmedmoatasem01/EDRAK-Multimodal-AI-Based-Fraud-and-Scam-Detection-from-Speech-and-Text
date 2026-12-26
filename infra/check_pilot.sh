@@ -28,6 +28,8 @@ export EDRAK_ENV_FILE=.check/env
 compose=(docker compose -p edrak-check --env-file $work/env -f infra/docker-compose.pilot.yml)
 trap '"${compose[@]}" down -v >/dev/null 2>&1; rm -rf $work' EXIT
 
+# When a step fails: what these two said. Every name and key here is made up.
+trap '"${compose[@]}" ps -a; "${compose[@]}" logs --tail 60 caddy livekit' ERR
 "${compose[@]}" up -d --build --wait
 # From inside the network of the machine, because on a laptop with Windows its ports are not reachable from outside.
 docker run --rm -i --network host --entrypoint python edrak-server - < infra/check_pilot.py
