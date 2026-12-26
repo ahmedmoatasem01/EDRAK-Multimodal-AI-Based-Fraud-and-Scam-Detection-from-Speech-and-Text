@@ -51,7 +51,7 @@ class FakeBackend implements Backend {
     displayName: 'Nour Hassan',
     verifiedBusiness: false,
     status: AccountStatus.active,
-    consentVersion: null,
+    consentVersion: '1',
   );
   _Call? _call;
   (Say, String, Completer<int>)? _expected;
@@ -458,12 +458,29 @@ class FakeBackend implements Backend {
     if (!email.startsWith('new')) return false;
     if (invite == null) throw const BackendException('invite_needed');
     if (invite == 'wrong') throw const BackendException('invite_wrong');
-    return true;
+    return _joins();
   });
+
+  /// A new account has no name and has agreed to nothing.
+  bool _joins() {
+    _profile = const Profile(
+      accountId: myAccountId,
+      displayName: '',
+      verifiedBusiness: false,
+      status: AccountStatus.active,
+      consentVersion: null,
+    );
+    return true;
+  }
 
   @override
   Future<bool> signInWithGoogle({required String idToken, String? invite}) =>
-      _answer(() => false);
+      _answer(() {
+        if (!idToken.startsWith('new')) return false;
+        if (invite == null) throw const BackendException('invite_needed');
+        if (invite == 'wrong') throw const BackendException('invite_wrong');
+        return _joins();
+      });
 
   @override
   Future<void> signOut() => _answer(() {});

@@ -567,7 +567,17 @@ void main() {
     });
 
     play('me: name, consent, delete', Script.empty, (play) async {
-      expect((await play.ask(play.backend.profile())).consentVersion, isNull);
+      // Somebody who is known has agreed before, a new account has not.
+      expect((await play.ask(play.backend.profile())).consentVersion, '1');
+      await play.ask(
+        play.backend.verifyEmail(
+          email: 'new@mail.example',
+          code: '123456',
+          invite: 'friend',
+        ),
+      );
+      final me = await play.ask(play.backend.profile());
+      expect((me.consentVersion, me.displayName), (null, ''));
       expect(
         (await play.ask(play.backend.consent('2026-12'))).consentVersion,
         '2026-12',

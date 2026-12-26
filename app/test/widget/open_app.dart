@@ -6,6 +6,7 @@ import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/features/help/bank_number.dart';
+import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +37,7 @@ class OpenApp {
     double text = 1,
     OnPhone? phone,
     Future<bool> Function(String number)? dial,
+    Future<String?> Function()? google,
   }) async {
     tester.view
       ..physicalSize = size
@@ -49,6 +51,7 @@ class OpenApp {
           clockProvider.overrideWithValue(tester.binding.clock.now),
           onPhoneProvider.overrideWithValue(phone ?? MemoryPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),
+          if (google != null) googleTokenProvider.overrideWithValue(google),
         ],
         child: const EdrakApp(),
       ),

@@ -8,6 +8,8 @@ import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/gallery/dev_menu_screen.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
+import 'package:edrak/features/join/join_page.dart';
+import 'package:edrak/features/join/sign_in_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_page.dart';
@@ -15,6 +17,9 @@ import 'package:edrak/features/welcome/welcome_page.dart';
 /// The addresses of the pages inside the app. The user never sees them.
 abstract final class Routes {
   static const welcome = '/';
+  static const signIn = '/sign-in';
+  static const join = '/join';
+  static const name = '/join/name';
   static const chats = '/chats';
   static const calls = '/calls';
   static const shield = '/shield';
@@ -35,6 +40,13 @@ abstract final class Routes {
 GoRouter edrakRouter() => GoRouter(
   routes: [
     GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomePage()),
+    GoRoute(
+      path: Routes.signIn,
+      // In the memory only: a sign-in of Google that still needs an invite.
+      builder: (_, state) => SignInPage(googleToken: state.extra as String?),
+    ),
+    GoRoute(path: Routes.join, builder: (_, _) => const JoinPage()),
+    GoRoute(path: Routes.name, builder: (_, _) => const JoinPage(agreed: true)),
     StatefulShellRoute(
       builder: (_, _, pages) => ShellScreen(pages),
       navigatorContainerBuilder: (_, pages, children) =>
