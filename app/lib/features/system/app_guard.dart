@@ -8,10 +8,11 @@ import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/data/push_address.dart';
 import 'package:edrak/features/profile/about_page.dart';
 import 'package:edrak/features/profile/leave_account.dart';
 import 'package:edrak/features/system/versions.dart';
-import 'package:edrak/platform/push_taps.dart';
+import 'package:edrak/platform/pushes.dart';
 import 'package:edrak/router.dart';
 
 /// What can change the page from outside, whichever page is open: the server signs this phone out, the app is too old,
@@ -39,9 +40,9 @@ class _AppGuardState extends ConsumerState<AppGuard> {
   void initState() {
     super.initState();
     widget.router.routerDelegate.addListener(_plan);
-    final taps = ref.read(pushTapsProvider);
-    _taps = taps.later.listen(_want);
-    unawaited(taps.first().then(_want));
+    final pushes = ref.read(pushesProvider);
+    _taps = pushes.later.listen(_want);
+    unawaited(pushes.first().then(_want));
   }
 
   @override
@@ -145,7 +146,8 @@ class _AppGuardState extends ConsumerState<AppGuard> {
         _data = data;
         _plan();
       }, weak: true)
-      ..listen(versionProvider, (_, _) => _plan());
+      ..listen(versionProvider, (_, _) => _plan())
+      ..listen(pushAddressProvider, (_, _) {});
     return widget.child;
   }
 }

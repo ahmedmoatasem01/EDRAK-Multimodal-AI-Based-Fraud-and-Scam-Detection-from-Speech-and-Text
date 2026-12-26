@@ -46,6 +46,12 @@ class ServerBackend implements Backend {
   /// From then on a break is only a break.
   static const steadyAfter = Duration(seconds: 10);
 
+  /// So long an app that left the screen waits for the answers to what it sent.
+  static const lastAnswers = Duration(seconds: 10);
+
+  /// So long an app that is back may need to connect before anybody reads "No connection".
+  static const comeBack = Duration(seconds: 3);
+
   /// Whose sign-in this is. It stays after the sign-in ended, so that the same person finds the chats again.
   static const accountKey = 'account_id';
   static const _refreshKey = 'refresh_token';
@@ -91,6 +97,14 @@ class ServerBackend implements Backend {
   bool _shaky = false;
   Timer? _steady;
 
+  /// The app is not on the screen. See [rest].
+  bool _resting = false;
+  Timer? _letGo;
+  Timer? _patience;
+
+  /// Messages of this phone that the server has not answered yet.
+  final _unanswered = <String>{};
+
   /// Whether somebody signed in on this phone and did not sign out.
   static Future<bool> signedIn(OnPhone phone) async =>
       await phone.read(_refreshKey) != null;
@@ -112,6 +126,13 @@ class ServerBackend implements Backend {
 
   /// The app is in front again, or the network may be back: does not wait for the next try.
   void wake() {
+    _letGo?.cancel();
+    if (_resting) {
+      _resting = false;
+      if (_connection == null && _online.value) {
+        _patience = Timer(comeBack, () => _online.value = false);
+      }
+    }
     _tries = 0;
     _shaky = false;
     if (_connection case final here?) {
@@ -119,6 +140,32 @@ class ServerBackend implements Backend {
     } else {
       unawaited(_connect());
     }
+  }
+
+  /// The app left the screen. It gives the connection up, because the server sends a push only to a phone that is not
+  /// connected, and nobody sees what comes in now. What was just sent still gets its answer.
+  ///
+  /// [online] stays as it is: when the app is back in a moment, nobody reads "No connection" for nothing.
+  void rest() {
+    if (_resting) return;
+    _resting = true;
+    _patience?.cancel();
+    if (_unanswered.isEmpty) return _hangUp();
+    _letGo = Timer(lastAnswers, _hangUp);
+  }
+
+  void _hangUp() {
+    _letGo?.cancel();
+    _retry?.cancel();
+    _steady?.cancel();
+    _shaky = false;
+    _connection?.close();
+    _connection = null;
+  }
+
+  void _answered(String? clientId) {
+    _unanswered.remove(clientId);
+    if (_resting && _unanswered.isEmpty) _hangUp();
   }
 
   Future<void> _connect() async {
@@ -135,7 +182,7 @@ class ServerBackend implements Backend {
 
   Future<void> _open(int turn) async {
     _retry?.cancel();
-    if (!_started || _closed || _out || _connection != null) return;
+    if (!_started || _closed || _out || _resting || _connection != null) return;
     if (await _phone.read(_refreshKey) == null) return;
     final known = _access;
     final Hello hello;
@@ -154,7 +201,7 @@ class ServerBackend implements Backend {
       // Signed out: then the turn is another one. Anything else is trouble of the server.
       return _planNext(turn);
     }
-    if (turn != _turn || _closed) return;
+    if (turn != _turn || _closed || _resting) return;
     var refused = false;
     var ready = false;
     _connection = LiveConnection(
@@ -167,6 +214,9 @@ class ServerBackend implements Backend {
             if (!_shaky) _tries = 0;
             _shaky = true;
             _steady = Timer(steadyAfter, () => _shaky = false);
+            _patience?.cancel();
+            // After a rest it is a new connection too, and the store must hear of it.
+            if (_online.value) _online.value = false;
             _online.value = true;
           case SignedOut():
             unawaited(_signedOut(turn, message));
@@ -178,17 +228,22 @@ class ServerBackend implements Backend {
           default:
             break;
         }
+        // Nobody would see it. Without an answer the server sends it again, and a push.
+        if (_resting && message is ServerItem) return;
         if (!_closed) _messages.add(message);
+        if (message case Accepted(:final clientId)) _answered(clientId);
+        if (message case Rejected(:final clientId)) _answered(clientId);
       },
       onEnd: () {
         _connection = null;
-        _online.value = false;
+        _unanswered.clear();
         _steady?.cancel();
         if (!ready) _shaky = false;
         // Once at once: a token that was made just now and is refused too is no reason to hurry.
         if (refused && known != null) {
           unawaited(_connect());
         } else {
+          _online.value = false;
           _planNext(turn);
         }
       },
@@ -198,6 +253,8 @@ class ServerBackend implements Backend {
   /// Waits a little longer after each failure.
   void _planNext(int turn) {
     if (turn != _turn || _closed) return;
+    _patience?.cancel();
+    if (!_resting) _online.value = false;
     final wait = retryWaits[_tries.clamp(0, retryWaits.length - 1)];
     _tries++;
     _retry?.cancel();
@@ -209,6 +266,9 @@ class ServerBackend implements Backend {
     _connection = null;
     _retry?.cancel();
     _steady?.cancel();
+    _letGo?.cancel();
+    _patience?.cancel();
+    _unanswered.clear();
     _shaky = false;
     _tries = 0;
     if (!_closed) _online.value = false;
@@ -248,7 +308,9 @@ class ServerBackend implements Backend {
       );
       return true;
     }
-    return connection.send(message);
+    final sent = connection.send(message);
+    if (sent && message is SendMessage) _unanswered.add(message.clientId);
+    return sent;
   }
 
   // --- Requests ---

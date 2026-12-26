@@ -26,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cleaning = asyncio.create_task(_clean(services))
         yield
         cleaning.cancel()
+        await services.pushes.close()
         await services.engine.dispose()
 
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)
