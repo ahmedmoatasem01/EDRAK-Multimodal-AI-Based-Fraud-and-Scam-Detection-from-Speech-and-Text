@@ -150,7 +150,7 @@ def make(draft: Path, releases: Path, rule_pack: str, masking_rules: str, look: 
     """Copies the folder `draft` into `releases` under its id, with a complete release.json. `look` gets the slots with
     the real speech model, and raises when something is wrong with them."""
     try:
-        given = json.loads((draft / _ABOUT).read_text("utf-8"))
+        given = json.loads((draft / _ABOUT).read_text("utf-8-sig"))
         parts, cutoffs = {name: given[name] for name in _KINDS}, given["cutoffs"]
         slots = Slots(
             text=_load(draft, parts, "text"),

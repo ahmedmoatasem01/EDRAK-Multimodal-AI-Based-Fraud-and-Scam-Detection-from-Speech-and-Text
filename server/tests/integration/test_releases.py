@@ -84,6 +84,16 @@ def test_a_release_is_found_by_its_content(releases):
     assert Releases(str(releases)).folders() == [name]
 
 
+def test_a_draft_that_was_saved_with_notepad(releases):
+    """It writes an invisible mark at the beginning."""
+    folder = draft(releases.parent / "draft")
+    file = folder / "release.json"
+    file.write_text(file.read_text("utf-8"), "utf-8-sig")
+    assert make_release.main([str(folder), str(releases)]) == 0
+    [name] = [one.name for one in releases.iterdir()]
+    assert Releases(str(releases)).find(name).release_id == name
+
+
 def _change(folder: Path) -> None:
     file = folder / "text/model.onnx"
     file.write_bytes(file.read_bytes()[:-1] + b"x")

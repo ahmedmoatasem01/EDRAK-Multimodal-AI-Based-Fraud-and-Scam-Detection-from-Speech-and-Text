@@ -13,6 +13,7 @@ from edrak_ai.registry import Slots
 from edrak_server.engine.card_builder import Contact, Said
 from edrak_server.engine.links import load_brands
 from edrak_server.engine.reference import edrak_floor as floor
+from edrak_server.engine.releases import InUse
 from edrak_server.engine.session import Engine, Person
 from edrak_server.engine.state import PersonState
 
@@ -122,12 +123,13 @@ def site_facts(event: Json) -> Json | None:
     }
 
 
-def replay(conversation: dict, between=lambda state: state):
-    """Every event with the outcomes of both people. `between` gets each state before each event."""
+def replay(conversation: dict, between=lambda state: state, using: InUse | None = None):
+    """Every event with the outcomes of both people. `between` gets each state before each event. `using`: a release
+    reads, and not the perfect reader."""
     cid = conversation["id"]
     reader, language = GoldenReader(conversation), GoldenLanguage()
     current: dict = {}
-    engine = Engine(Slots(text=reader, language=language), BRANDS, lambda link: site_facts(current))
+    engine = Engine(using or Slots(text=reader, language=language), BRANDS, lambda link: site_facts(current))
     states = {"U": PersonState(), "O": PersonState()}
     revisions: dict[int, int] = {}
     for event in conversation["events"]:

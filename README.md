@@ -220,6 +220,7 @@ If a call connects but has no sound, Docker is blocking the audio. Stop that par
 | The public machine, on this laptop | `bash infra/check_pilot.sh` | main folder |
 | 40 phones at the same time | `uv run python tools/load_test.py` | main folder |
 | Known security holes in the packages, before a release | `uv run python tools/check_packages.py` | main folder |
+| A release of the AI team: how to make, check and use one is in `docs/AI_PLUGIN_GUIDE.md` | `uv run python tools/check_release.py <id>` | main folder |
 | Copied files and folders | `python tools/check_copies.py` and `python tools/check_tree.py` | main folder |
 
 Speed (task 3.5), about one minute after the build. The phone is unlocked, not in battery saving, and nothing else runs on it:

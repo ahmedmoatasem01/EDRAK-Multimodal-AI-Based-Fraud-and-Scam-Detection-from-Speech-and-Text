@@ -21,7 +21,7 @@ from edrak_ai.interfaces import Json
 MOST_FOR_OPEN = 24
 MOST_FOR_PREVIOUS = 40
 OVERLAP = 16
-SHORTEST = 100
+SHORTEST, LONGEST = 100, 128
 
 _THINGS = {
     "MONEY": "money",
@@ -83,8 +83,8 @@ class Tags:
 
 class TextInput:
     def __init__(self, tokenizer_file: Path, tags: Tags, max_tokens: int) -> None:
-        if max_tokens < SHORTEST:
-            raise ValueError(f"max_tokens must be {SHORTEST} or more")
+        if not SHORTEST <= max_tokens <= LONGEST:
+            raise ValueError(f"max_tokens must be from {SHORTEST} to {LONGEST}")
         self._tokenizer = Tokenizer.from_file(tokenizer_file).compile()
         self._tags = {name: self._id_of(tag) for name, tag in vars(tags).items()}
         self._max = max_tokens
