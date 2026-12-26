@@ -7,7 +7,11 @@ requires-python = "==3.12.*"
 dependencies = ["edrak-ai", "edrak-server", "edrak-listener"]
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "ruff==0.17.8"]
+dev = [
+    "onnx==1.24.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
 
 [tool.uv]
 package = false
@@ -26,7 +30,7 @@ edrak-listener = { workspace = true }
 testpaths = ["ai/tests", "server/tests", "listener/tests"]
 addopts = "--import-mode=importlib --strict-markers"
 # What the tests share: `import golden_set`.
-pythonpath = ["server/tests/support"]
+pythonpath = ["server/tests/support", "tools"]
 
 [tool.ruff]
 line-length = 120

@@ -795,7 +795,7 @@ server, and the listener never writes it to a file or a log.
 | Server | Python 3.12, `fastapi` 0.168.4, `uvicorn` 0.58.0, `websockets` 17.4, `python-multipart` 0.0.37, `sqlalchemy` 2.1.10, `alembic` 1.20.1, `asyncpg` 0.32.0, `pydantic` 2.14.4, `livekit-api` 2.1.0, `firebase-admin` 7.8.0, `httpx` 0.28.1 with `h2` 4.4.1 (Apple push needs HTTP/2), `pyjwt` 2.15.1, `cryptography` 51.0.1, `google-auth` 2.63.7, `publicsuffixlist` 1.1.2.20261224, `phonenumbers` 9.0.46, `jsonschema` 4.26.0 |
 | AI package | `onnxruntime` 1.32.0, `tokenizers` 1.0.1, `numpy` 2.5.5 |
 | Listener | `livekit` 1.4.0, `websockets` 17.4 |
-| Development | `uv` 0.14.0, `pytest` 9.2.0, `ruff` 0.17.8 |
+| Development | `uv` 0.14.0, `pytest` 9.2.0, `ruff` 0.17.8, `onnx` 1.24.0 |
 | Services | PostgreSQL 18, LiveKit server 1.14.1, Caddy 2, Mailpit 1.35.1 (development only) |
 
 - Encryption of the phone database: in `app/pubspec.yaml`, under `hooks: user_defines: sqlite3:`, set `source: sqlite3mc`. If the encrypted library
