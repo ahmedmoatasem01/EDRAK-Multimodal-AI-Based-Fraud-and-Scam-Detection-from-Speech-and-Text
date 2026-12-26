@@ -34,7 +34,7 @@ class EdrakWarningCard extends StatelessWidget {
   final VoidCallback onSecond;
   final VoidCallback onHide;
 
-  /// A tap on the text opens the details (task 2.18).
+  /// A tap on the text opens the details.
   final VoidCallback? onDetails;
   final bool inCall;
 

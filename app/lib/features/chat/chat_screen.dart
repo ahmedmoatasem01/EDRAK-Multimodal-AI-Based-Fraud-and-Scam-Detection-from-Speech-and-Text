@@ -27,6 +27,7 @@ import 'package:edrak/features/chat/chat_header.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/protection/code_guard.dart';
+import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/features/protection/warning_place.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/offline_line.dart';
@@ -153,6 +154,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
+  /// "Not a scam" closes the card. The level stays, as after the cross.
+  void _details(Decision decision) => unawaited(
+    showDetails(context, decision, onNotScam: () => _store.hideWarning(_id)),
+  );
+
   void _openPerson(Contact? person) {
     if (person == null) return;
     context.push(Routes.person(person.accountId)).ignore();
@@ -267,7 +273,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             if (person != null) unawaited(_block(person, from: chat.current));
           },
           onHelp: () => context.push(Routes.help(_id)),
-          onDetails: () => context.push(Routes.details),
+          onDetails: () => _details(chat.current!),
         ),
       ),
     );
@@ -311,8 +317,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 child: Center(child: EdrakDayChip(dayName(day, now))),
               ),
               LineEntry(:final line) => ChatLineView(chat: chat, line: line),
-              CautionEntry(:final text) => Center(
-                child: EdrakCautionPill(text),
+              CautionEntry(:final text, :final decision) => Center(
+                child: EdrakCautionPill(
+                  text,
+                  onDetails: () => _details(decision),
+                ),
               ),
               TypingEntry() => const _TypingBubble(),
             },

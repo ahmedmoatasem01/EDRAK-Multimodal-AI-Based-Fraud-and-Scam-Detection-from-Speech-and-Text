@@ -35,13 +35,13 @@ class LineEntry extends ChatEntry {
 
 /// A caution, under the message it came with.
 class CautionEntry extends ChatEntry {
-  const CautionEntry(this.text, this.id);
+  const CautionEntry(this.text, this.decision);
 
   final String text;
-  final String id;
+  final Decision decision;
 
   @override
-  String get key => 'caution $id';
+  String get key => 'caution ${decision.cardId}';
 }
 
 class TypingEntry extends ChatEntry {
@@ -84,5 +84,5 @@ void _addCaution(List<ChatEntry> entries, Decision decision) {
   final text = decision.level == Level.caution
       ? cautionText(decision.reason)
       : null;
-  if (text != null) entries.add(CautionEntry(text, decision.cardId));
+  if (text != null) entries.add(CautionEntry(text, decision));
 }

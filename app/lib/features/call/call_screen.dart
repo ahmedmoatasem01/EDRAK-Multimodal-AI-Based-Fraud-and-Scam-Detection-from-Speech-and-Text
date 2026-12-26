@@ -20,6 +20,7 @@ import 'package:edrak/features/call/call_notice.dart';
 import 'package:edrak/features/call/call_time.dart';
 import 'package:edrak/features/chat/standing.dart';
 import 'package:edrak/features/protection/call_warning.dart';
+import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
@@ -174,7 +175,11 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                     warning,
                     hidden: call.hidden,
                     onHelp: () => context.push(Routes.help(chat.id)),
-                    onDetails: () => context.push(Routes.details),
+                    onDetails: () => showDetails(
+                      context,
+                      warning,
+                      onNotScam: store.hideCallWarning,
+                    ),
                   ),
                 ),
               ),

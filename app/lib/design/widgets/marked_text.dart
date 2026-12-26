@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../motion.dart';
@@ -19,46 +20,114 @@ TextDirection directionOf(String text) {
   return TextDirection.ltr;
 }
 
-/// Splits [text] at [marks]. Marks that do not fit the text are left out.
+/// A part of a text that can be tapped.
+typedef EdrakLink = ({TextRange range, VoidCallback onTap});
+
+/// Splits [text] at [marks] and at [links]. Marks that do not fit the text are left out.
 TextSpan markedSpan(
   String text,
   List<TextRange> marks, {
   required TextStyle style,
   TextStyle mark = const TextStyle(color: EdrakColours.markInk),
+  List<(TextRange, GestureRecognizer)> links = const [],
 }) {
-  final spans = <TextSpan>[];
-  var at = 0;
-  for (final range in [...marks]..sort((a, b) => a.start.compareTo(b.start))) {
-    if (range.start < at || range.end > text.length || range.isCollapsed) {
-      continue;
-    }
-    spans
-      ..add(TextSpan(text: text.substring(at, range.start)))
-      ..add(TextSpan(text: range.textInside(text), style: mark));
-    at = range.end;
+  bool fits(TextRange range) =>
+      range.isValid && !range.isCollapsed && range.end <= text.length;
+  final marked = <TextRange>[];
+  for (final range in [
+    ...marks.where(fits),
+  ]..sort((a, b) => a.start.compareTo(b.start))) {
+    if (marked.isEmpty || range.start >= marked.last.end) marked.add(range);
   }
-  spans.add(TextSpan(text: text.substring(at)));
-  return TextSpan(style: style, children: spans);
+  final tapped = links.where((link) => fits(link.$1)).toList();
+  final cuts = {
+    0,
+    text.length,
+    for (final range in [...marked, for (final link in tapped) link.$1]) ...[
+      range.start,
+      range.end,
+    ],
+  }.toList()..sort();
+  return TextSpan(
+    style: style,
+    children: [
+      for (var i = 1; i < cuts.length; i++)
+        _piece(text, cuts[i - 1], cuts[i], marked, mark, tapped),
+    ],
+  );
+}
+
+TextSpan _piece(
+  String text,
+  int start,
+  int end,
+  List<TextRange> marks,
+  TextStyle mark,
+  List<(TextRange, GestureRecognizer)> links,
+) {
+  bool inside(TextRange range) => range.start <= start && end <= range.end;
+  final marked = marks.any(inside);
+  final link = links.where((link) => inside(link.$1)).firstOrNull;
+  return TextSpan(
+    text: text.substring(start, end),
+    recognizer: link?.$2,
+    // A marked link has the line of the mark already.
+    style: marked
+        ? mark
+        : link == null
+        ? null
+        : const TextStyle(decoration: TextDecoration.underline),
+  );
 }
 
 /// A message with the words that EDRAK marked: orange, with a line that draws
 /// itself once.
-class EdrakMarkedText extends StatelessWidget {
+class EdrakMarkedText extends StatefulWidget {
   const EdrakMarkedText(
     this.text, {
     required this.style,
     this.marks = const [],
+    this.links = const [],
     super.key,
   });
 
   final String text;
   final TextStyle style;
   final List<TextRange> marks;
+  final List<EdrakLink> links;
+
+  @override
+  State<EdrakMarkedText> createState() => _EdrakMarkedTextState();
+}
+
+class _EdrakMarkedTextState extends State<EdrakMarkedText> {
+  /// One for each link, by its place.
+  final _taps = <int, TapGestureRecognizer>{};
+
+  @override
+  void dispose() {
+    for (final tap in _taps.values) {
+      tap.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final EdrakMarkedText(:text, :marks, :links, :style) = widget;
     final direction = directionOf(text);
-    final span = markedSpan(text, marks, style: style);
+    final span = markedSpan(
+      text,
+      marks,
+      style: style,
+      links: [
+        for (final (index, link) in links.indexed)
+          (
+            link.range,
+            (_taps[index] ??= TapGestureRecognizer())..onTap = link.onTap,
+          ),
+      ],
+    );
     final words = Text.rich(span, textDirection: direction);
     if (marks.isEmpty) return words;
     final scaler = MediaQuery.textScalerOf(context);

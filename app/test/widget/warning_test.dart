@@ -9,8 +9,8 @@ import 'package:edrak/design/widgets/warning_card.dart';
 import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/protection/warning_place.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
+import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -59,8 +59,9 @@ void main() {
       await app.wait();
 
       await app.tap(find.text("Don't share the code"));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(DetailsSheet), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await app.wait();
 
       await app.tap(find.bySemanticsLabel(Texts.hideWarning));
       expect(find.byType(EdrakWarningCard), findsNothing);

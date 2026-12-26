@@ -49,6 +49,7 @@ Decision warning({
   List<Slot> slots = const [],
   List<String> badges = const [],
   bool? checked = true,
+  String text = '',
 }) => Decision(
   conversationId: chat,
   eventId: event,
@@ -68,7 +69,7 @@ Decision warning({
     showToOtherParty: false,
   ),
   slots: slots,
-  text: '',
+  text: text,
   checked: checked,
   marks: marks,
   links: links,
@@ -222,6 +223,9 @@ StoreData warnedChat({bool hidden = false, bool blocked = false}) {
         level: Level.warn,
       ),
     ],
+    text:
+        'This account claims to be Horizon Bank but is not verified; it is asking you to share a one-time code. They '
+        'are rushing you. No bank, wallet or friend needs a code, PIN or password that was sent to you.',
   );
   return chatOfThePicture(
     current: now,
@@ -347,6 +351,42 @@ StoreData callOfThePicture({
       voiceNotes: PartState.on,
       calls: calls,
     ),
+  );
+}
+
+/// The bank sends a link.
+StoreData linkChat(LinkRisk risk) {
+  const text =
+      'Confirm your card here: https://horizonbank-verify.example/login';
+  final base = chatOfThePicture();
+  final chat = base.chats['chat-bank']!;
+  final fact = warning(
+    level: risk == LinkRisk.high ? Level.warn : Level.safe,
+    event: 'e2',
+    seq: 2,
+    facts: const {
+      'object_type': 'CARD',
+      'link': {'lookalike_of': 'horizonbank.example', 'domain_age_days': 2},
+    },
+    links: [
+      MessageLink(
+        eventId: 'e2',
+        start: text.indexOf('https'),
+        end: text.length,
+        site: 'horizonbank-verify.example',
+        risk: risk,
+      ),
+    ],
+  );
+  return base.copyWith(
+    chats: {
+      ...base.chats,
+      chat.id: chat.copyWith(
+        lines: [chat.lines.first, line(2, ago(minute: 43), text)],
+        facts: {'e2': fact},
+        current: fact,
+      ),
+    },
   );
 }
 

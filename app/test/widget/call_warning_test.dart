@@ -8,8 +8,8 @@ import 'package:edrak/design/widgets/warning_card.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
+import 'package:edrak/features/protection/details_sheet.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,8 +68,9 @@ void main() {
       await app.tap(find.text(Texts.show));
       expect(find.byType(EdrakWarningCard), findsOneWidget);
       await app.tap(find.text(Texts.hangUp));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(DetailsSheet), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await app.wait();
 
       await app.tap(find.text(Texts.shared));
       expect(find.byType(HelpScreen), findsOneWidget);

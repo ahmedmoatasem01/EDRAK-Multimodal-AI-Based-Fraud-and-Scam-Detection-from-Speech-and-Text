@@ -13,6 +13,8 @@ import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
+import 'package:edrak/features/chat/link_sheet.dart';
+import 'package:edrak/features/chat/links.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/contacts/add_person_page.dart';
 import 'package:edrak/features/contacts/people_page.dart';
@@ -404,6 +406,25 @@ final screenStates = <ScreenState>[
       ]),
       const HelpScreen('chat-bank'),
     ),
+  ),
+  for (final risk in LinkRisk.values)
+    ScreenState(
+      'screen_link_${risk.name}',
+      (_) => withData(linkChat(risk), const _OnRoute(ChatScreen('chat-bank'))),
+      act: (tester) async {
+        final chat = linkChat(risk).chats['chat-bank']!;
+        showLinkSheet(
+          tester.element(find.byType(ChatScreen)),
+          chatId: chat.id,
+          lineId: chat.lines.last.id,
+          link: linksOf(chat, chat.lines.last).single,
+        ).ignore();
+      },
+    ),
+  ScreenState(
+    'screen_details',
+    (_) => withData(warnedChat(), const _OnRoute(ChatScreen('chat-bank'))),
+    act: (tester) => tester.tap(find.text("Don't share the code")),
   ),
   ScreenState(
     'screen_call_rings',

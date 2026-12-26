@@ -35,6 +35,7 @@ class CallWarning extends ConsumerWidget {
       return EdrakWarningPill(
         shortText(decision),
         inCall: true,
+        onDetails: onDetails,
         onShow: helpNow ? onHelp : store.showCallWarning,
       );
     }

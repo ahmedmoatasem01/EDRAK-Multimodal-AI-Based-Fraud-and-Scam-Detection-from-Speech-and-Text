@@ -75,6 +75,13 @@ Future<T?> showEdrakSheet<T>(
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    // With large text a sheet can want the whole screen. A part of the page always stays free: a tap there closes it.
+    constraints: BoxConstraints(
+      maxHeight:
+          MediaQuery.sizeOf(context).height -
+          MediaQuery.viewPaddingOf(context).top -
+          EdrakTouch.minTarget,
+    ),
     backgroundColor: EdrakColours.fade0,
     barrierColor: EdrakShadows.glass.color,
     sheetAnimationStyle: AnimationStyle(

@@ -139,3 +139,9 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.17 | Before my own call is accepted, back and the arrow mean no, and nothing was sent. If somebody calls in that moment, their call shows | The server and the other person know nothing of my call yet |
 | 2026-12-25 | 2.17 | The text of the notice also comes back for five seconds when the speech model starts during a call | The person was told that this call is not checked. From then on it is |
 | 2026-12-25 | 2.17 | The scripts of the fake back end no longer answer calls by themselves; a call nobody answers ends as missed after 45 seconds | There are buttons now |
+| 2026-12-25 | 2.18 | On the warning pill a tap on the text opens the details, and "Show" shows the card or Help now | The plan wants the details from the pill, the design wants "Show". Nothing changes in the look |
+| 2026-12-25 | 2.18 | "Not a scam" closes the card like the cross. The level of the chat stays until the server says something else | The phone never lowers a level itself, and the plan keeps feedback apart from the rules (6.10) |
+| 2026-12-25 | 2.18 | "Thanks. Saved." shows only when the server has saved it. Without a connection the sheet says so | A text must not claim what did not happen |
+| 2026-12-25 | 2.18 | Until the server has answered, the phone finds links itself, only to say "Not checked yet". Links in messages are underlined | A link that cannot be tapped would be copied by hand into a browser. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.18 | "Copies {site}" shows only when the chat has one risky site | The reason of a decision names the copied site but not the link it means |
+| 2026-12-25 | 2.18 | "Open" is white only when no risk was found | At "New or hidden site" and "Not checked yet" opening is not the thing to do. To be approved at the stop after 2.22 |
