@@ -376,3 +376,9 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 9.3 | A long voice note is cut at its quietest moment between second 20 and 30, not always at second 30 | A cut through a word can hide it |
 | 2026-12-26 | 9.3 | The text model gets speech in small letters and without signs, as design 9.3 (A4.7) says | Each recogniser sets them in another way |
 | 2026-12-26 | 9.3 | Known limit: in a call, a stretch with a voice and no recognised word is passed over, and the call still shows that it is checked | One cough would otherwise switch the sign. The team decides when the real model is there: how often it happens is not known yet |
+| 2026-12-26 | 9.4 | A release folder is named after its content, and nothing in it ever changes | So a release id always means the same parts, and going back is exact |
+| 2026-12-26 | 9.4 | Rule packs are code in this repository. A release only names one | Rules that decide about people go through review and through the golden set. A folder of models cannot bring in code |
+| 2026-12-26 | 9.4 | A release with other masking rules than the program is refused | Masking runs before anything is stored. Changing it is a change of the program |
+| 2026-12-26 | 9.4 | When a chosen release turns out to be damaged, the server stays with the one it has and writes that into the database | The database always says what really decides |
+| 2026-12-26 | 9.4 | `release back` goes to the release that this one replaced when it was first used | That order never runs in a circle |
+| 2026-12-26 | 9.4 | The listener loads the speech model from its own copy of the release folder. It connects again only when the speech model changed | A new text model does not interrupt calls |

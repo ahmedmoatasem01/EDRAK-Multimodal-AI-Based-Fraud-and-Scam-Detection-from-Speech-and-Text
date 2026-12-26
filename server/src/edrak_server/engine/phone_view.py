@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Any
 
 from . import marks
-from .reference.edrak_floor import render
 
 Json = dict[str, Any]
 
@@ -21,10 +20,11 @@ def item(
     event_id: uuid.UUID,
     decided_at: datetime,
     *,
+    text: str,
     by_itself: bool,
     with_rules: bool,
 ) -> Json:
-    """[by_itself]: made by time or by the person. Then it says nothing about the message."""
+    """[text]: the full reason. [by_itself]: made by time or by the person. Then it says nothing about the message."""
     content = {
         "conversation_id": card["conversation_id"],
         "event_id": str(event_id),
@@ -33,7 +33,7 @@ def item(
         "decision_seq": decision_seq,
         "decided_at": decided_at.timestamp(),
         **{name: decision[name] for name in _COPIED},
-        "text": render(decision),
+        "text": text,
     }
     if not by_itself:
         content |= {

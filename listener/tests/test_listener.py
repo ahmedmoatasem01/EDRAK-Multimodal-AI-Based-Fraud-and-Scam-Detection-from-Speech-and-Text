@@ -84,7 +84,7 @@ class Server:
 
     async def talk(self, socket) -> None:
         hello = json.loads(await socket.recv())
-        await socket.send(json.dumps({"type": "ready", "server_time": time.time() + AHEAD}))
+        await socket.send(json.dumps({"type": "ready", "server_time": time.time() + AHEAD, "release_id": None}))
         self.told.append(hello)
         self.sockets.append(socket)
         async for line in socket:
@@ -111,7 +111,7 @@ async def listening(live=None, notes=None) -> AsyncIterator[Server]:
     async with serve(server.talk, "127.0.0.1", 0) as door:
         server.port = door.sockets[0].getsockname()[1]
         url = f"ws://127.0.0.1:{server.port}/v1/listener"
-        program = asyncio.create_task(main.listen(url, "key", "test", live, notes))
+        program = asyncio.create_task(main.listen(url, "key", "test", main.Ears(live, notes)))
         await soon(lambda: server.sockets)
         try:
             yield server
@@ -377,8 +377,8 @@ def test_only_with_tls_outside_of_this_computer():
 def test_stand_ins_hear_nothing_by_themselves(monkeypatch):
     given = []
 
-    async def listen(url, key, name, live, notes) -> None:
-        given.extend((live, notes))
+    async def listen(url, key, name, ears) -> None:
+        given.extend((ears.live, ears.notes))
 
     monkeypatch.setenv("EDRAK_LISTENER_KEY", "key")
     monkeypatch.setattr(main, "listen", listen)

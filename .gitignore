@@ -24,6 +24,7 @@ service-account*.json
 *.parquet
 /data/
 /models/
+/releases/
 
 # Made-up keys of infra/check_pilot.sh
 /infra/.check/

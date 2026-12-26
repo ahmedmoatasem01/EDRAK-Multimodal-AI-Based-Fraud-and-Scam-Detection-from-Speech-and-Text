@@ -12,10 +12,11 @@ import os
 import sys
 import time
 import uuid
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from edrak_ai.interfaces import LiveRecogniser, NoteRecogniser
-from edrak_ai.registry import Slots
+from edrak_ai.releases import BadRelease, read
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import WebSocketException
 
@@ -31,13 +32,57 @@ _LONGEST_WAIT_S = 15
 _BIGGEST = 8 * 1024 * 1024
 
 
+class Ears:
+    """The speech model that hears now. With the folder of the releases it is the one of the release that the server
+    uses. Without one nothing hears, and the phones show "Not checked", which is true."""
+
+    def __init__(
+        self,
+        live: LiveRecogniser | None = None,
+        notes: NoteRecogniser | None = None,
+        releases: Path | None = None,
+    ) -> None:
+        self.live, self.notes = live, notes
+        self._releases = releases
+        self._release_id: str | None = None
+        self._speech: dict | None = None
+
+    def follow(self, release_id: str | None) -> bool:
+        """The server uses this release. True: from now on something else hears. It takes a while."""
+        if self._releases is None or release_id == self._release_id:
+            return False
+        self._release_id, before, self._speech = release_id, self._speech, None
+        try:
+            release = read(self._releases / release_id) if release_id else None
+            self._speech = release and release.speech
+            if self._speech == before:
+                return False
+            # First the old model goes: there may be no room for two.
+            self.live = self.notes = None
+            if release is not None:
+                notes, live = release.recognisers()
+                # A stand-in hears nothing by itself.
+                self.notes, self.live = (one if one.kind == "real" else None for one in (notes, live))
+        except Exception as error:
+            self.live = self.notes = self._speech = None
+            log("release_not_loaded", error=error)
+            if isinstance(error, BadRelease):
+                print(error, file=sys.stderr)
+        return before is not None or self.live is not None or self.notes is not None
+
+
+class _SomethingElseHears(Exception):
+    """It says hello again, with the other name."""
+
+
 class Listener:
     """One connection to the server."""
 
-    def __init__(self, socket: ClientConnection, live: LiveRecogniser | None, notes: NoteRecogniser | None) -> None:
+    def __init__(self, socket: ClientConnection, ears: Ears) -> None:
         """Without a recogniser it says so, and gets nothing to hear."""
         self._socket = socket
-        self._live, self._notes = live, notes
+        self._ears = ears
+        self._live, self._notes = ears.live, ears.notes
         self._rooms: dict[uuid.UUID, CallRoom] = {}
         self._out: asyncio.Queue[dict] = asyncio.Queue()
         self._told: list[str] | None = None
@@ -59,6 +104,8 @@ class Listener:
         await self._socket.send(json.dumps(hello))
         ready = json.loads(await self._socket.recv())
         self._ahead = ready["server_time"] - time.time()
+        if await asyncio.to_thread(self._ears.follow, ready["release_id"]):
+            raise _SomethingElseHears
         log("connected")
         try:
             async with asyncio.TaskGroup() as all_of_it:
@@ -158,7 +205,7 @@ def _safe(url: str) -> bool:
     return parts.scheme == "wss" or (parts.scheme == "ws" and parts.hostname in ("127.0.0.1", "localhost", "::1"))
 
 
-async def listen(url: str, key: str, name: str, live: LiveRecogniser | None, notes: NoteRecogniser | None) -> None:
+async def listen(url: str, key: str, name: str, ears: Ears) -> None:
     """For ever. A server that is away is tried again."""
     if not _safe(url):
         raise ValueError("The address of the server must begin with wss://")
@@ -168,7 +215,9 @@ async def listen(url: str, key: str, name: str, live: LiveRecogniser | None, not
         try:
             # Its words must not go through a stranger's computer.
             async with connect(url, max_size=_BIGGEST, proxy=None, open_timeout=10) as socket:
-                await Listener(socket, live, notes).run(key, name)
+                await Listener(socket, ears).run(key, name)
+        except* _SomethingElseHears:
+            wait = 0.1
         except* (OSError, TimeoutError, WebSocketException) as errors:
             log("server_away", error=errors.exceptions[0])
         if time.monotonic() - began > _LONGEST_WAIT_S:
@@ -186,12 +235,10 @@ def main() -> None:
     key, url = key_and_url()
     if not key:
         sys.exit("EDRAK_LISTENER_KEY is not set.")
-    slots = Slots()
-    # A stand-in hears nothing by itself. Then the phones show "Not checked", which is true.
-    live = slots.speech_calls if slots.speech_calls.kind == "real" else None
-    notes = slots.speech_notes if slots.speech_notes.kind == "real" else None
+    folder = os.environ.get("EDRAK_RELEASES_DIR", "")
+    ears = Ears(releases=Path(folder) if folder else None)
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(listen(url, key, f"listener-{uuid.uuid4().hex[:8]}", live, notes))
+        asyncio.run(listen(url, key, f"listener-{uuid.uuid4().hex[:8]}", ears))
 
 
 if __name__ == "__main__":

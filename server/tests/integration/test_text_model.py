@@ -6,8 +6,8 @@ import random_model
 from chat_world import chat_of, decision, says
 from edrak_ai.models.text_onnx import OnnxTextModel
 from edrak_ai.registry import Slots
-from edrak_server.api import parts
 from edrak_server.db import models as m
+from edrak_server.engine import releases
 from edrak_server.engine.card_builder import Contact
 from edrak_server.engine.session import Engine, Person
 from edrak_server.engine.state import PersonState
@@ -21,7 +21,7 @@ def models(tmp_path_factory):
 
 
 def test_a_message_goes_through_the_whole_server(models, start, monkeypatch, logs):
-    monkeypatch.setattr(parts, "Slots", lambda: Slots(text=models[0]))
+    monkeypatch.setattr(releases, "Slots", lambda: Slots(text=models[0]))
     with start() as server:
         sam, mona = server.person("Sam"), server.person("Mona")
         chat = chat_of(server, sam, mona)

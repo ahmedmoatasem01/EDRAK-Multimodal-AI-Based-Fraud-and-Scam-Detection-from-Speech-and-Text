@@ -73,6 +73,9 @@ class Settings:
 
     # Whether the server checks messages at all. Off is for tests of the rest: the phones then say so (rule R10).
     checking: OnOff = "on"
+    # The folder with the releases of the AI team (docs/AI_PLUGIN_GUIDE.md). Empty: only the stand-ins of this program.
+    # The listener has a setting with the same name.
+    releases_dir: str = ""
     # What the listener shows when it connects. It is another program, maybe on another machine.
     listener_key: str = field(default="only-for-a-laptop-listener-key-0", repr=False)
     # So long the server waits for the words of a voice note. After 30 seconds the phone shows "Not checked".
@@ -145,6 +148,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     for name in ("firebase_file", "apns_key_file", "brands_file", "safe_browsing_file"):
         if (path := getattr(settings, name)) and not Path(path).is_file():
             raise SettingsError(f"EDRAK_{name.upper()} names a file that is not there")
+    if settings.releases_dir and not Path(settings.releases_dir).is_dir():
+        raise SettingsError("EDRAK_RELEASES_DIR names a folder that is not there")
     if settings.apns_key_file and not (settings.apns_key_id and settings.apns_team_id):
         raise SettingsError("EDRAK_APNS_KEY_FILE needs EDRAK_APNS_KEY_ID and EDRAK_APNS_TEAM_ID")
     if settings.environment != "dev":

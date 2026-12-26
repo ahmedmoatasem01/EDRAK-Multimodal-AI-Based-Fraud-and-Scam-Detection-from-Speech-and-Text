@@ -18,7 +18,8 @@ from .card_builder import CardBuilder, Contact, Prepared, Said, contact_facts
 from .links import YOUNG_DAYS, Brand, Link, later_on_card
 from .masking import Asked, Tail
 from .reading import Reader, Reading, nothing_read
-from .reference.edrak_floor import RANK, render
+from .reference.edrak_floor import RANK
+from .releases import InUse, built_in
 from .state import PersonState
 
 Json = dict[str, Any]
@@ -47,6 +48,8 @@ class Outcome:
     s1_output: Json | None
     decision: Json
     decision_seq: int
+    # The release that decided.
+    release_id: str
     level_before: str
     text: str
     tracked: Sequence[Json]
@@ -66,9 +69,14 @@ class Outcome:
 
 
 class Engine:
-    def __init__(self, slots: Slots, brands: Sequence[Brand], site_facts: SiteFacts = lambda link: None) -> None:
-        self._builder = CardBuilder(slots.language, brands, slots.links)
-        self._reader = Reader(slots.text)
+    def __init__(
+        self, using: Slots | InUse, brands: Sequence[Brand], site_facts: SiteFacts = lambda link: None
+    ) -> None:
+        """One engine for one release. With only [Slots], everything else is as this program has it."""
+        self.in_use = using if isinstance(using, InUse) else built_in(using)
+        self._builder = CardBuilder(self.in_use.slots.language, brands, self.in_use.slots.links)
+        self._reader = Reader(self.in_use.slots.text, self.in_use.cutoffs)
+        self._rules = self.in_use.rules
         self._site_facts = site_facts
 
     def analyse(
@@ -154,7 +162,7 @@ class Engine:
         latest: bool | None = None,
     ) -> Outcome:
         """`latest`: it becomes "the card before" for the text model. Without a word a first revision does."""
-        state = person.state
+        state = self._state(person)
         card = self._builder.card(event, person.account_id, person.contact, now=now, revision=revision, card_id=card_id)
         before = copy.deepcopy(state.tracker.slots)
         ended = self._end_idle(state, card)
@@ -195,7 +203,7 @@ class Engine:
     def _by_itself(self, person: Person, now: datetime, revision: int, done: str | None) -> Outcome:
         """The tracker and the rules run with an empty event of the other person. The decision belongs to the last card.
         The text model is not asked. `done` is the request that the person carried out."""
-        state = person.state
+        state = self._state(person)
         last = state.previous
         if last is None:
             raise ValueError("nothing was said yet")
@@ -237,7 +245,7 @@ class Engine:
         links = [later_on_card(link, more) for link, more in zip(card["links"], facts, strict=True)]
         if [_seen(link) for link in links] == [_seen(link) for link in card["links"]]:
             return None
-        state = person.state
+        state = self._state(person)
         policy = state.policy
         contact = contact_facts(person.contact, self._builder.brands, now)
         revised = card | {
@@ -295,12 +303,21 @@ class Engine:
             s1_output=None,
             decision=decision,
             decision_seq=decision_seq,
+            release_id=self.in_use.release_id,
             level_before=before["level"],
-            text=render(decision),
+            text=self.text(decision),
             tracked=[],
             requests=[],
             state=state,
         )
+
+    def text(self, decision: Json) -> str:
+        """The full reason, in the words of the rule pack."""
+        return self._rules.render(decision)
+
+    def _state(self, person: Person) -> PersonState:
+        person.state.follow(self._rules)
+        return person.state
 
     def _empty_card(self, person: Person, last: Json, now: datetime, revision: int) -> Json:
         said = Said(
@@ -358,8 +375,9 @@ class Engine:
             s1_output=reading.raw,
             decision=decision,
             decision_seq=state.decision_seq,
+            release_id=self.in_use.release_id,
             level_before=level_before,
-            text=render(decision),
+            text=self.text(decision),
             tracked=tracked,
             requests=[*changed, *ended],
             state=state,

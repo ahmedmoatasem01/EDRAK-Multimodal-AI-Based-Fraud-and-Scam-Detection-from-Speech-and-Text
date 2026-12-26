@@ -176,6 +176,10 @@ of the account's id, never the email. A command that was refused changed nothing
 | The reports about an account are done, and it stays open | `close-reports` |
 | Close an account and sign its phone out. Its reports are done too | `suspend` |
 | Open it again. The person signs in as usual | `restore` |
+| The releases of the AI team that are there, and which one is in use | `releases` |
+| Use another release. The server goes on running, and takes it within a few seconds | `release r-1a2b3c4d5e` |
+| Go back to the one before it | `release back` |
+| Go back to the stand-ins of the program | `release own` |
 | Delete an account for ever. It asks you to type DELETE | `delete` |
 
 **Reports.** Look at them every day; Apple asks for an answer within 24 hours. With `EDRAK_TEAM_EMAIL` in `.env` that mailbox hears that
@@ -184,6 +188,12 @@ EDRAK warned the other person. Nobody in the team can read a message, and the li
 several people, or one and warnings in several chats: `suspend`. Only one report and no warnings: `close-reports`, and look again when
 the next one comes. The phone shows "This account is suspended" within 30 seconds, and nobody can sign in to it. A mistake is taken
 back with `restore`.
+
+**Releases.** A release is one folder with all models, cut-offs and names of the rules (`docs/AI_PLUGIN_GUIDE.md`). Copy it into
+`/var/lib/edrak/releases` on the machine, and into the folder of the listener. The command loads it first and compares every file
+with its SHA-256, so a wrong one changes nothing. Open requests are kept. `https://EDRAK_DOMAIN/v1/health` shows the release that decides
+now. "The one before it" is the one that it replaced when it was first used. While the speech model changes, calls and voice notes show
+"Not checked" for a moment.
 
 **Which account?** The command asks for the email. Do not type an email into the command itself: the terminal keeps every
 command. If you know the account id, it may stand right after the command: `suspend 0cb344bc-…`.

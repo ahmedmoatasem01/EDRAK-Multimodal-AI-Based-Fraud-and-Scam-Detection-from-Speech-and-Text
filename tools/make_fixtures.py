@@ -456,7 +456,9 @@ def rest() -> dict[str, dict]:
                 "parts": {"chats": "basic", "links": "basic", "voice_notes": "off", "calls": "off"},
             },
         ),
-        "health": call("GET", "/health", None, {"status": "ok", "slots": Slots().kinds()}),
+        "health": call(
+            "GET", "/health", None, {"status": "ok", "release_id": "r-0000000000", "slots": Slots().kinds()}
+        ),
         **{f"error.{code}": {"error": {"code": code, "retry_after_s": wait}} for code, wait in codes.items()},
         "error.not_found": {"error": {"code": "not_found", "retry_after_s": 0}},
     }
@@ -516,7 +518,7 @@ def listener() -> dict[str, dict]:
         "note.done.failed": {"type": "note.done", "note_id": note, "failed": True},
         "heartbeat": {"type": "heartbeat", "calls": [call], "clock": at(33)},
         # Server to listener
-        "ready": {"type": "ready", "server_time": at(0)},
+        "ready": {"type": "ready", "server_time": at(0), "release_id": "r-0000000000"},
         "call.join": {
             "type": "call.join",
             "call_id": call,

@@ -63,6 +63,8 @@ services:
       - queue_keys:/var/lib/edrak/keys
       # The files for the pushes. They must be readable for the user 10001.
       - ${EDRAK_KEYS_DIR:-/etc/edrak}:/etc/edrak:ro
+      # The releases of the AI team (docs/AI_PLUGIN_GUIDE.md), readable for the user 10001.
+      - ${EDRAK_RELEASES:-/var/lib/edrak/releases}:/var/lib/edrak/releases:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

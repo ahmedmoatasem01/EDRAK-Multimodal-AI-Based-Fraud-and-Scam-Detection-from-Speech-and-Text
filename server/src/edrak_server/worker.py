@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from edrak_ai.interfaces import Transcript
-from edrak_ai.registry import Slots
+from edrak_ai.releases import BadRelease
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
@@ -29,7 +29,7 @@ from edrak_server.engine import phone_view
 from edrak_server.engine.card_builder import Contact, Prepared, Said, card_id_of
 from edrak_server.engine.masking import Tail
 from edrak_server.engine.reference.edrak_floor import RANK, RECENT_LINK_S
-from edrak_server.engine.releases import put_into_use
+from edrak_server.engine.releases import InUse, Releases, active_id, put_into_use
 from edrak_server.engine.session import Engine, Outcome, Person
 from edrak_server.engine.state import VERSION, PersonState, UnknownState
 from edrak_server.logging import log
@@ -41,6 +41,7 @@ from edrak_server.services.sites import Facts, Question, Sites
 _AGAIN_AFTER_S = 5
 # How often it looks whether something ended by itself. The shortest time in the rules is 48 hours.
 _LOOK_EVERY_S = 30
+_RELEASE_EVERY_S = 3
 
 
 # A model that takes longer than this counts as broken.
@@ -125,8 +126,8 @@ class Worker:
         sessions: async_sessionmaker[AsyncSession],
         queue: Queue,
         notes: Notes,
-        engine: Engine,
-        slots: Slots,
+        releases: Releases,
+        engine_for: Callable[[InUse], Engine],
         *,
         now: Callable[[], datetime],
         hear: Hear,
@@ -135,15 +136,17 @@ class Worker:
         changed: Callable[[], None] = lambda: None,
         with_rules: bool = False,
     ) -> None:
-        """[hear] gives the words of a voice note. [sites] knows more about links, a little later. [changed]: see
+        """[engine_for] makes the engine of a release.
+        [hear] gives the words of a voice note. [sites] knows more about links, a little later. [changed]: see
         [works]. [with_rules]: only in development."""
         self._sessions, self._queue, self._notes = sessions, queue, notes
-        self._engine, self._slots = engine, slots
+        self._releases, self._engine_for = releases, engine_for
+        # Its own release, until it knows which one is active.
+        self._engine = engine_for(releases.own)
         self._hear, self._sites = hear, sites
         self._now, self._tell, self._with_rules = now, tell, with_rules
         self._changed = changed
         self._broken = 0
-        self._release_id = ""
         self._ready = asyncio.Event()
         self._always: list[asyncio.Task[None]] = []
         # One task for each chat in which something waits. True: something came while it worked.
@@ -159,6 +162,11 @@ class Worker:
         """Messages are really checked now (rule R10)."""
         return self._ready.is_set() and self._broken < _BROKEN
 
+    @property
+    def in_use(self) -> InUse:
+        """The release that decides now."""
+        return self._engine.in_use
+
     def _count(self, broken: int) -> None:
         before, self._broken = self.works, broken
         if self.works != before:
@@ -166,7 +174,9 @@ class Worker:
 
     # --- Start and end ---
     def start(self) -> None:
-        self._always = [asyncio.create_task(one) for one in (self._prepare(), self._watch_the_time())]
+        self._always = [
+            asyncio.create_task(one) for one in (self._prepare(), self._watch_the_time(), self._watch_the_release())
+        ]
 
     async def close(self) -> None:
         """Stops at once. What is not finished is done again after the next start."""
@@ -179,7 +189,7 @@ class Worker:
 
     async def _prepare(self) -> None:
         async def work() -> None:
-            self._release_id = await put_into_use(self._sessions, self._slots, self._now())
+            await self._take_the_active_release()
             async with self._sessions() as db:
                 open_chats = select(m.Event.conversation_id).where(m.Event.analysed_at.is_(None)).distinct()
                 waiting = list(await db.scalars(open_chats))
@@ -193,6 +203,48 @@ class Worker:
             log("engine_ready", count=len(waiting))
 
         await _until_it_works(work)
+
+    # --- Releases ---
+    async def _take_the_active_release(self) -> None:
+        """When the server starts. A release that is not there or was changed is not used: then this program goes on
+        with its own one, and the phones see that these are only basic checks."""
+        active, using = await active_id(self._sessions), self._releases.own
+        if active in self._releases.folders():
+            try:
+                using = await asyncio.to_thread(self._releases.find, active)
+            except BadRelease as error:
+                log("release_not_used", level=logging.ERROR, error=error, release_id=active)
+        elif active not in (None, using.release_id):
+            # It can be the own release of an older program.
+            log("release_not_there", level=logging.WARNING, release_id=active)
+        self._use(using)
+        await put_into_use(self._sessions, using, self._now())
+
+    def _use(self, one: InUse) -> None:
+        """From the next message on. What is being checked now ends with the old one, and says so."""
+        self._engine = self._engine_for(one)
+        self._broken = 0
+        self._changed()
+
+    async def _watch_the_release(self) -> None:
+        await self._ready.wait()
+        while True:
+            await asyncio.sleep(_RELEASE_EVERY_S)
+            await _until_it_works(self.look_at_the_release)
+
+    async def look_at_the_release(self) -> None:
+        """The team chose another one (`edrak_server.cli release`)."""
+        active = await active_id(self._sessions)
+        if active is None or active == self.in_use.release_id:
+            return
+        try:
+            # It takes a while. The old one goes on in the meantime.
+            self._use(await asyncio.to_thread(self._releases.find, active))
+            log("release_changed", release_id=active)
+        except BadRelease as error:
+            log("release_not_used", level=logging.ERROR, error=error, release_id=active)
+            # The database says what is really used.
+            await put_into_use(self._sessions, self.in_use, self._now())
 
     # --- One chat after the other, one event after the other ---
     def wake(self, conversation_id: uuid.UUID) -> None:
@@ -367,7 +419,7 @@ class Worker:
         # The tables have no relations in this program, so the order is given here.
         await db.flush()
         if one.s1_output is not None:
-            db.add(m.S1Output(**key, release_id=self._release_id, body=one.s1_output))
+            db.add(m.S1Output(**key, release_id=one.release_id, body=one.s1_output))
         await self._save_decision(db, whose, event.event_id, one, now)
 
     # --- What is said in a call (rule L9) ---
@@ -660,7 +712,7 @@ class Worker:
                 revision=decision["revision"],
                 decision_seq=one.decision_seq,
                 decided_at=now,
-                release_id=self._release_id,
+                release_id=one.release_id,
                 level=decision["level"],
                 checked=None if one.by_itself else decision["checked"],
                 body=decision,
@@ -676,6 +728,7 @@ class Worker:
             one.decision_seq,
             event_id,
             now,
+            text=self._engine.text(decision),
             by_itself=one.by_itself,
             with_rules=self._with_rules,
         )
@@ -813,6 +866,7 @@ class Worker:
             row.decision_seq,
             card.event_id,
             row.decided_at,
+            text=self._engine.text(row.body),
             by_itself=row.checked is None,
             with_rules=self._with_rules,
         )

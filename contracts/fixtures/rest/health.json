@@ -4,6 +4,7 @@
  "request": null,
  "answer": {
   "status": "ok",
+  "release_id": "r-0000000000",
   "slots": {
    "text": "stand-in",
    "speech_notes": "stand-in",

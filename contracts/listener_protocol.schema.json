@@ -260,7 +260,8 @@
       "additionalProperties": false,
       "required": [
         "type",
-        "server_time"
+        "server_time",
+        "release_id"
       ],
       "properties": {
         "type": {
@@ -268,6 +269,13 @@
         },
         "server_time": {
           "$ref": "#/$defs/time"
+        },
+        "release_id": {
+          "description": "The folder of the release that the server uses. Its speech model hears. null: the server's own release, without one.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

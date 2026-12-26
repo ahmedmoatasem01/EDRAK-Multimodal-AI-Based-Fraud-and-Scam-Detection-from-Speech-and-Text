@@ -49,7 +49,7 @@ def door(server) -> Iterator[str]:
 @contextlib.asynccontextmanager
 async def listening(url: str):
     ears = Recogniser(FixedWords(" ".join(WORDS)), LoudVoices())
-    program = asyncio.create_task(main.listen(url, Settings().listener_key, "test", ears, ears))
+    program = asyncio.create_task(main.listen(url, Settings().listener_key, "test", main.Ears(ears, ears)))
     try:
         yield
     finally:

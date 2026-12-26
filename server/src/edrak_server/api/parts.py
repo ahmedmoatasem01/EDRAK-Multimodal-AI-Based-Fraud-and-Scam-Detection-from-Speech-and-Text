@@ -7,8 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from edrak_ai.registry import Slots
-from edrak_ai.standins.speech import NAME as TYPED_WORDS
 from fastapi import Depends, Request
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -16,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from edrak_server.config import Settings
 from edrak_server.db.session import make_engine, make_sessions
 from edrak_server.engine.links import BRANDS_FILE, load_brands
+from edrak_server.engine.releases import InUse, Releases
 from edrak_server.engine.session import Engine
 from edrak_server.errors import ApiError
 from edrak_server.guard import RateLimit, one_place
@@ -65,7 +64,7 @@ class Services:
         self.notes = Notes(self.sessions, settings, self.keys)
         self.queue = Queue(self.sessions, settings, self.keys)
         self.retention = Retention(self.sessions, self.queue, self.notes)
-        self.slots = Slots()
+        self.releases = Releases(settings.releases_dir)
         self.rooms = Rooms(settings)
         self.listeners = Listeners(
             settings.note_wait_s,
@@ -121,27 +120,38 @@ class Services:
             self.sessions,
             self.queue,
             self.notes,
-            Engine(self.slots, brands, lambda link: self.sites.known(Question.about(link))),
-            self.slots,
+            self.releases,
+            lambda one: Engine(one, brands, lambda link: self.sites.known(Question.about(link))),
             now=lambda: self.now(),
             hear=self.listeners.hear,
             sites=self.sites,
             tell=self._decided,
-            changed=self.look_at_the_parts,
+            changed=self._release_changed,
             with_rules=settings.environment == "dev",
         )
 
     def parts(self) -> dict[str, str]:
         """What is checked right now, and by what (rule R10). `basic` is a stand-in or a part of the checks."""
         works = self.worker is not None and self.worker.works
-        real = self.slots.text.kind == "real"
+        slots = self.in_use.slots
+        real = slots.text.kind == "real"
         chats = "off" if not works else "on" if real else "basic"
         links = "off" if not works else "on" if self.sites.has_list else "basic"
-        hears = real and self.slots.speech_notes.kind == "real" and self.listeners.recogniser != TYPED_WORDS
+        # Words that a developer types come under another name.
+        its_own = real and self.listeners.recogniser == slots.speech_notes.name
+        hears = its_own and slots.speech_notes.kind == "real"
         notes = "off" if not works or not self.listeners.hears_notes else "on" if hears else "basic"
-        live = real and self.slots.speech_calls.kind == "real" and self.listeners.recogniser != TYPED_WORDS
+        live = its_own and slots.speech_calls.kind == "real"
         calls = "off" if not works or not self.listeners.hears_calls else "on" if live else "basic"
         return {"chats": chats, "links": links, "voice_notes": notes, "calls": calls}
+
+    @property
+    def in_use(self) -> InUse:
+        return self.worker.in_use if self.worker is not None else self.releases.own
+
+    def _release_changed(self) -> None:
+        self.listeners.use(self.in_use.folder, self.in_use.speech)
+        self.look_at_the_parts()
 
     def look_at_the_parts(self) -> None:
         """Something started or stopped. The connected phones hear of a change, the others ask when they come."""
