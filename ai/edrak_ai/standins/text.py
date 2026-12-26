@@ -12,8 +12,10 @@ class KeywordTextModel:
     """Reads one card at a time. It does not use the card before it or the open requests; a real model does."""
 
     name = "stub-s1-keyword-rules"
+    version = "poc-0.1"
     kind: SlotKind = "stand-in"
 
     def read(self, card: Json, previous: Json | None, open_requests: Sequence[Json]) -> TextReading:
-        output, refs = stub_s1.read_card(card, card["sender_role"])
-        return TextReading(output=output, refs=refs)
+        # Its ids start again at 0 for each version of a card. The engine makes better ones, as for a real model.
+        output, _ = stub_s1.read_card(card, card["sender_role"])
+        return TextReading(output=output)

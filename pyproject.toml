@@ -25,6 +25,8 @@ edrak-listener = { workspace = true }
 # Only these: docs/reference/poc holds a copied test file that must not be collected.
 testpaths = ["ai/tests", "server/tests", "listener/tests"]
 addopts = "--import-mode=importlib --strict-markers"
+# What the tests share: `import golden_set`.
+pythonpath = ["server/tests/support"]
 
 [tool.ruff]
 line-length = 120

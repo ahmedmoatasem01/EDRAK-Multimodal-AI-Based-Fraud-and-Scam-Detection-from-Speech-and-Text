@@ -33,6 +33,8 @@ class TextReading:
 @runtime_checkable
 class TextModel(Protocol):
     name: str
+    # Another version is another release: the engine names both in every release.
+    version: str
     kind: SlotKind
 
     def read(self, card: Json, previous: Json | None, open_requests: Sequence[Json]) -> TextReading:
