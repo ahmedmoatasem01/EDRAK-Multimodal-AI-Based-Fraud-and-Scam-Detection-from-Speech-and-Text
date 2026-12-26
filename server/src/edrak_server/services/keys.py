@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import secrets
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -63,7 +64,9 @@ class QueueKeys:
         newest = max(keys)
         for made_at, path in list(keys.items()):
             if made_at != newest and now - made_at >= GONE_AFTER:
-                _destroy(path)
+                # Another program can be faster.
+                with suppress(FileNotFoundError):
+                    _destroy(path)
                 del keys[made_at]
                 log("queue_key_destroyed")
         boxes = {made_at: Box(_key_in(path)) for made_at, path in sorted(keys.items())}
@@ -73,8 +76,13 @@ class QueueKeys:
     def _read(self) -> dict[datetime, Path]:
         found = {}
         for path in self._folder.iterdir():
+            try:
+                rights = self._folder.stat().st_mode | path.stat().st_mode
+            except FileNotFoundError:
+                # Another program just finished making it, or destroyed it.
+                continue
             # Windows has other rights. There it is only the laptop of a developer.
-            if os.name == "posix" and (self._folder.stat().st_mode | path.stat().st_mode) & 0o077:
+            if os.name == "posix" and rights & 0o077:
                 raise KeysError(
                     "Others can read the keys of the queue. Only the user of the server may: chmod 700, 400."
                 )
