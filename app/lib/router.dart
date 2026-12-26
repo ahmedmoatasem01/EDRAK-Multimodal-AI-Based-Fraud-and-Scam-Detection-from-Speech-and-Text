@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import 'package:edrak/config.dart';
+import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
@@ -70,10 +71,7 @@ GoRouter edrakRouter() => GoRouter(
       path: Routes.chatMenu,
       builder: (_, _) => const LaterScreen('The person', task: '2.15'),
     ),
-    GoRoute(
-      path: Routes.call,
-      builder: (_, _) => const LaterScreen('Call', task: '2.8'),
-    ),
+    GoRoute(path: Routes.call, builder: (_, _) => const CallScreen()),
     GoRoute(
       path: Routes.help(':id'),
       builder: (_, _) => const LaterScreen('Help now', task: '2.10'),

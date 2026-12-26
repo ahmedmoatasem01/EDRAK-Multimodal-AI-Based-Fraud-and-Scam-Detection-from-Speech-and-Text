@@ -157,6 +157,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Call notice | EDRAK checks this call for scams. The audio is not recorded. / Accept / Decline |
 | Call notice, no speech model | This call is not checked for scams. / Continue |
 | Call | Calling / Ringing / Connecting / Reconnecting / Busy / No answer / Declined / Call ended |
+| The bar on other pages while a call runs | Back to the call |
 | Link sheet | {site} / New or hidden site / Copies {site} / Not checked yet / No risk found / Copy / Open |
 | Details sheet | Not a scam / Report / Thanks. Saved. |
 | Report | Report a scam / Report {name} / It's a scam / Fake identity / Abuse / Something else / Send |
@@ -184,4 +185,4 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | Bar over a chat | Back / Call / More |
 | Chat list, the number | {n} unread |
 | Calls list, a row | Call {name} |
-| Call | Speaker / Mute / End call |
+| Call | Back to chat / Speaker / Mute / End call |

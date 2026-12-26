@@ -98,3 +98,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.7 | A tap anywhere on a row calls the person, not only on the round button | Plan 2.7: "tap a person to call" |
 | 2026-12-25 | 2.7 | New texts for calls without a talk: "Declined, {time}", "Busy, {time}", "No answer, {time}" | The picture has only "Missed" and calls with a length. To be approved at the stop after 2.11 |
 | 2026-12-25 | 2.7 | "Missed" is every call to me that was never answered, also when the caller stopped first. A call I declined is not missed | "Missed" should mean that I did not know about it |
+| 2026-12-25 | 2.8 | The bar back to a call stands under the top of every chat and on Chats, Calls and Shield, not only in the chat of that call. New text: "Back to the call" | Otherwise a call could not be reached any more after leaving the chat. There is no picture of the bar. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.8 | "Protected" needs three things at once: the server says that this call is checked, the part Calls is "On" and not "Basic checks", and there is a connection to the server | Rule R10. Without the connection nobody can say that it is still checked |
+| 2026-12-25 | 2.8 | A call page shows its end for 2 seconds and then leaves by itself | Without it, "Busy" or "No answer" could not be read |
+| 2026-12-25 | 2.8 | A call that ends on this phone without a connection is ended on the server as soon as there is one | Rule R2: a call always gets an end |

@@ -43,6 +43,10 @@ final scriptedPersonProvider = Provider<void>((ref) {
     backend,
     write: (conversationId, text) =>
         ref.read(storeProvider.notifier).send(conversationId, text),
+    callsMe: (callId) {
+      final call = ref.read(storeProvider).call;
+      return call?.callId == callId && call!.incoming;
+    },
   );
   ref.onDispose(person.close);
 });

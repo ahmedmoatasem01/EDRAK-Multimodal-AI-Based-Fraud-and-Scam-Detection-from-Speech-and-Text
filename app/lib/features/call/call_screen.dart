@@ -1,0 +1,241 @@
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:edrak/data/local/current_call.dart';
+import 'package:edrak/data/local/store.dart';
+import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/rest.dart';
+import 'package:edrak/data/models/values.dart';
+import 'package:edrak/design/icons.dart';
+import 'package:edrak/design/tokens.dart';
+import 'package:edrak/design/typography.dart';
+import 'package:edrak/design/widgets/call_circles.dart';
+import 'package:edrak/design/widgets/call_dock.dart';
+import 'package:edrak/design/widgets/press.dart';
+import 'package:edrak/design/widgets/status_chip.dart';
+import 'package:edrak/features/call/call_time.dart';
+import 'package:edrak/features/chat/standing.dart';
+import 'package:edrak/features/shell/edges.dart';
+import 'package:edrak/router.dart';
+import 'package:edrak/texts.dart';
+
+/// "Protected" only while the server checks this call with a real speech model, and says so now (rule R10).
+EdrakCallStatus callStatusOf(StoreData data, CurrentCall call) =>
+    call.checked && data.checking.calls == PartState.on
+    ? EdrakCallStatus.protected
+    : EdrakCallStatus.notChecked;
+
+/// What happens while nobody can talk yet, or no longer. Null while they talk.
+String? callLineOf(CurrentCall call) => switch (call.state) {
+  CallState.ringing when call.incoming || call.callId != null => Texts.ringing,
+  CallState.ringing => Texts.calling,
+  CallState.answered || CallState.connecting => Texts.connecting,
+  CallState.connected => null,
+  CallState.ended when call.offline => Texts.noConnection,
+  CallState.ended when call.connectedAt == null && !call.incoming =>
+    switch (call.endReason) {
+      EndReason.busy => Texts.busy,
+      EndReason.missed => Texts.noAnswer,
+      EndReason.declined || EndReason.noticeDeclined => Texts.declined,
+      _ => Texts.callEnded,
+    },
+  CallState.ended => Texts.callEnded,
+};
+
+class CallScreen extends ConsumerStatefulWidget {
+  const CallScreen({super.key});
+
+  @override
+  ConsumerState<CallScreen> createState() => _CallScreenState();
+}
+
+class _CallScreenState extends ConsumerState<CallScreen> {
+  /// Stays on the page while it goes away.
+  CurrentCall? _last;
+
+  void _leave() {
+    if (!mounted || !(ModalRoute.isCurrentOf(context) ?? false)) return;
+    context.canPop() ? context.pop() : context.go(Routes.chats);
+  }
+
+  void _toChat(String conversationId) {
+    final chat = Routes.chat(conversationId);
+    final pages = GoRouter.of(context)
+        .routerDelegate
+        .currentConfiguration
+        .matches;
+    final below = pages.length < 2 ? null : pages[pages.length - 2];
+    if (below?.matchedLocation == chat) {
+      context.pop();
+    } else {
+      context.pushReplacement(chat);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(storeProvider);
+    // Asked here, so that this page also leaves when another page above it closes.
+    final inFront = ModalRoute.isCurrentOf(context) ?? false;
+    if (data.call == null && inFront) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
+    }
+    final call = _last = data.call ?? _last;
+    return Scaffold(
+      backgroundColor: EdrakColours.bgCall,
+      body: call == null ? null : _page(data, call),
+    );
+  }
+
+  Widget _page(StoreData data, CurrentCall call) {
+    final store = ref.read(storeProvider.notifier);
+    final chat = data.chats[call.conversationId] ?? Chat(call.conversationId);
+    final person = data.personOf(chat);
+    return ClipRect(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          topEdge(context) + 1,
+          16,
+          bottomEdge(context, 28),
+        ),
+        child: CustomMultiChildLayout(
+          delegate: _CallLayout(),
+          // The circles are far larger than their place, so everything else is painted after them.
+          children: [
+            LayoutId(
+              id: _Part.person,
+              child: _Person(
+                person: person,
+                call: call,
+                standing: person == null ? null : standingOf(person, chat),
+              ),
+            ),
+            LayoutId(
+              id: _Part.dock,
+              child: EdrakCallDock(
+                speaker: call.speaker,
+                muted: call.muted,
+                onSpeaker: store.switchSpeaker,
+                onMute: store.switchMute,
+                onEnd: store.endCall,
+              ),
+            ),
+            LayoutId(
+              id: _Part.top,
+              child: Row(
+                children: [
+                  Transform.translate(
+                    offset: const Offset(-4, 0),
+                    child: EdrakPress(
+                      onTap: () => _toChat(call.conversationId),
+                      label: Texts.backToChat,
+                      child: const EdrakIcon(
+                        EdrakIcons.down,
+                        size: 24,
+                        color: EdrakColours.ink,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (call.state == CallState.connected)
+                    EdrakStatusChip(callStatusOf(data, call)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum _Part { person, dock, top }
+
+/// The top line, the buttons at the bottom, and the person in the middle of the rest.
+class _CallLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final wide = BoxConstraints.tightFor(width: size.width);
+    final dock = layoutChild(_Part.dock, wide).height;
+    positionChild(_Part.dock, Offset(0, size.height - dock));
+    final top = layoutChild(_Part.top, wide).height;
+    positionChild(_Part.top, Offset.zero);
+    final rest = Size(size.width, max(0, size.height - dock - top));
+    layoutChild(_Part.person, BoxConstraints.tight(rest));
+    positionChild(_Part.person, Offset(0, top));
+  }
+
+  @override
+  bool shouldRelayout(_CallLayout old) => false;
+}
+
+class _Person extends StatelessWidget {
+  const _Person({
+    required this.person,
+    required this.call,
+    required this.standing,
+  });
+
+  final Contact? person;
+  final CurrentCall call;
+  final ({String text, bool careful})? standing;
+
+  @override
+  Widget build(BuildContext context) {
+    final standing = this.standing;
+    final since = call.connectedAt;
+    final line = callLineOf(call);
+    final quiet = EdrakType.buttonSmall500.copyWith(
+      fontWeight: FontWeight.w400,
+      color: EdrakColours.ink2,
+    );
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            clipBehavior: Clip.none,
+            child: EdrakCallCircles(
+              person?.name ?? '',
+              saved: person?.saved ?? true,
+              warned: false,
+            ),
+          ),
+        ),
+        const SizedBox(height: EdrakSpace.s20),
+        Text(
+          person?.name ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: EdrakType.titleScreen600,
+        ),
+        const SizedBox(height: EdrakSpace.s6),
+        Wrap(
+          spacing: EdrakSpace.s10,
+          alignment: WrapAlignment.center,
+          children: [
+            if (standing != null)
+              Text(
+                standing.text,
+                style: quiet.copyWith(
+                  color: standing.careful
+                      ? EdrakColours.cautionText
+                      : EdrakColours.ink2,
+                ),
+              ),
+            if (line != null)
+              Semantics(liveRegion: true, child: Text(line, style: quiet))
+            else if (since != null)
+              CallTime(since, style: quiet),
+          ],
+        ),
+      ],
+    );
+  }
+}

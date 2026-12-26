@@ -6,7 +6,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/theme.dart';
 import 'package:edrak/features/calls/call_row.dart';
 import 'package:edrak/features/calls/calls_page.dart';
-import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -128,14 +128,16 @@ void main() {
       );
       expect(find.text(Texts.noCalls), findsOneWidget);
       await app.toTheEnd();
-      await app.wait();
+      await app.callIsOver();
       final row = find.byType(CallRow);
       expect(row, findsOneWidget);
       expect(app.data.calls.single.warned, isTrue);
       expect(find.textContaining('Warned, '), findsOneWidget);
       await app.tap(row);
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(CallScreen), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.endCall));
+      await app.callIsOver();
+      expect(find.byType(CallsPage), findsOneWidget);
       await app.close();
     });
   }

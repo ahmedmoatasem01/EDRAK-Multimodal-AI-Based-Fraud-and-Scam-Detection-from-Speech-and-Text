@@ -1,5 +1,7 @@
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/local/current_call.dart';
 import 'package:edrak/data/models/decision.dart';
+import 'package:edrak/data/models/parts.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
@@ -251,6 +253,31 @@ CallItem call(
   endReason: end,
   warned: warned,
 );
+
+/// The call of `04_call.png`: "01:12", and "Protected".
+StoreData callOfThePicture({
+  CurrentCall Function(CurrentCall call)? change,
+  PartState calls = PartState.on,
+}) {
+  final call = CurrentCall(
+    number: 1,
+    callId: 'call',
+    conversationId: 'chat-bank',
+    incoming: true,
+    state: CallState.connected,
+    checked: true,
+    connectedAt: pictureTime.subtract(const Duration(seconds: 72)),
+  );
+  return warnedChat(hidden: true).copyWith(
+    call: () => change == null ? call : change(call),
+    parts: Parts(
+      chats: PartState.on,
+      links: PartState.on,
+      voiceNotes: PartState.on,
+      calls: calls,
+    ),
+  );
+}
 
 /// The calls of `02c_calls.png`.
 final StoreData callsOfThePicture = chatsOfThePicture.copyWith(

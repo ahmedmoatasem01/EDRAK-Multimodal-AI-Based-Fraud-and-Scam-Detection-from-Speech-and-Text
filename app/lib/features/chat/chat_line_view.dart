@@ -8,6 +8,7 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/design/widgets/bubble.dart';
 import 'package:edrak/design/widgets/voice_bubble.dart';
+import 'package:edrak/features/call/call_bar.dart';
 import 'package:edrak/features/chat/note_player.dart';
 import 'package:edrak/features/shell/times.dart';
 
@@ -69,7 +70,10 @@ class ChatLineView extends ConsumerWidget {
       notChecked: notChecked,
       playing: play?.playing ?? false,
       played: note.durationS <= 0 ? 0 : seconds / note.durationS,
-      onPlay: () => ref.read(notePlayerProvider.notifier).toggle(note),
+      // Not while a call is running (rule R4).
+      onPlay: CallBar.shows(ref)
+          ? null
+          : () => ref.read(notePlayerProvider.notifier).toggle(note),
       onRetry: again,
     );
   }

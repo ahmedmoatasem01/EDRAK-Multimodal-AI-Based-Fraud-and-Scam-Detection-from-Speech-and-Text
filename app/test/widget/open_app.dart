@@ -72,6 +72,12 @@ class OpenApp {
 
   Future<void> toTheEnd() => until(() => backend.finished.value);
 
+  /// The page of a call shows its end for two seconds.
+  Future<void> callIsOver() async {
+    await until(() => data.call == null);
+    await wait();
+  }
+
   Future<void> tap(Finder what) async {
     await tester.ensureVisible(what);
     await tester.pump();

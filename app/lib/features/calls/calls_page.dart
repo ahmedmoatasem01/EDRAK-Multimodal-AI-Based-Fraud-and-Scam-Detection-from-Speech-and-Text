@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/search.dart';
@@ -14,7 +13,6 @@ import 'package:edrak/features/calls/call_row.dart';
 import 'package:edrak/features/shell/list_head.dart';
 import 'package:edrak/features/shell/offline_line.dart';
 import 'package:edrak/features/shell/shell_page.dart';
-import 'package:edrak/router.dart';
 import 'package:edrak/texts.dart';
 
 enum CallFilter { all, missed, flagged }
@@ -103,7 +101,11 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                 person: person,
                 me: data.me,
                 now: now,
-                onCall: canCall ? () => context.push(Routes.call) : null,
+                onCall: canCall
+                    ? () => ref
+                          .read(storeProvider.notifier)
+                          .startCall(call.conversationId)
+                    : null,
               );
             },
           ),
