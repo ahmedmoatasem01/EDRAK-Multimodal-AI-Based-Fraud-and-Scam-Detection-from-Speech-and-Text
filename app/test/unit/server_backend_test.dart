@@ -240,6 +240,38 @@ void main() {
     await expectLater(backend.report(report), refused('not_found'));
   });
 
+  test('a test payment goes out without what was typed', () async {
+    await signIn();
+    server.special['/v1/sandbox/actions'] = (204, '');
+    await backend.sandboxAction(
+      const SandboxAction(
+        clientId: 'a',
+        conversationId: 'c',
+        kind: SandboxKind.testPayment,
+      ),
+    );
+    expect(server.requests.last.method, 'POST');
+    expect(server.requests.last.body, {
+      'client_id': 'a',
+      'conversation_id': 'c',
+      'kind': 'test_payment',
+    });
+    server.special['/v1/sandbox/actions'] = MemoryServer.error(
+      404,
+      'not_found',
+    );
+    await expectLater(
+      backend.sandboxAction(
+        const SandboxAction(
+          clientId: 'b',
+          conversationId: 'x',
+          kind: SandboxKind.testCode,
+        ),
+      ),
+      refused('not_found'),
+    );
+  });
+
   test('an email never stands in an address', () async {
     await signIn();
     await backend.startEmail('nour@mail.example');

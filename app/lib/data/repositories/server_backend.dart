@@ -515,9 +515,6 @@ class ServerBackend implements Backend {
       ? [for (final one in content) read(_map(one))]
       : throw const BackendException('server_error');
 
-  /// The parts that come with later phases.
-  Future<T> _notYet<T>() async => throw const BackendException('not_yet');
-
   // --- Signing in ---
 
   /// The phone keeps its id, also for the next account.
@@ -750,10 +747,9 @@ class ServerBackend implements Backend {
   @override
   Future<void> report(Report report) => _ask('POST', '/reports', report);
 
-  // --- Later phases ---
-
   @override
-  Future<void> sandboxAction(SandboxAction action) => _notYet();
+  Future<void> sandboxAction(SandboxAction action) =>
+      _ask('POST', '/sandbox/actions', action);
 }
 
 class _TokenRefused implements Exception {

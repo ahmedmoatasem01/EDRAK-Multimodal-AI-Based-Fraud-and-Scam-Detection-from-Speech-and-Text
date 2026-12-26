@@ -42,6 +42,7 @@ from edrak_server.services.messages import Accepted, Messages
 from edrak_server.services.names import plain_name
 from edrak_server.services.notes import Notes
 from edrak_server.services.people import People
+from edrak_server.services.pilot import Sandbox
 from edrak_server.services.profiles import Profiles
 from edrak_server.services.push import Pushes, Sender
 from edrak_server.services.push_apns import Apple
@@ -69,6 +70,7 @@ class Services:
         self.profiles = Profiles(self.sessions)
         self.people = People(self.sessions)
         self.reports = Reports(self.sessions)
+        self.sandbox = Sandbox(self.sessions)
         self.ticks = Ticks(self.sessions)
         self.keys = QueueKeys(Path(settings.queue_key_dir), datetime.now(UTC))
         self.notes = Notes(self.sessions, settings, self.keys)

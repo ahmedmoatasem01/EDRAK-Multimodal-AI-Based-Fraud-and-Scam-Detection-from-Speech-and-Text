@@ -722,7 +722,8 @@ class Store extends Notifier<StoreData> {
       revision: decision.revision,
       slotId: slotId,
       kind: kind,
-      at: ref.read(clockProvider)().toUtc(),
+      // By the clock of the server. The pilot measures how fast a warning comes, and a phone can be seconds wrong.
+      at: ref.read(clockProvider)().add(_ahead).toUtc(),
     );
     _feedback[feedback.clientId] = feedback;
     _backend.send(feedback);

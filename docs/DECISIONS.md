@@ -392,3 +392,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 10.1 | GitHub looks from outside whether the machine is alive | A dead machine cannot send an email. GitHub is there already and free. It can be late by some minutes, which is enough for a pilot |
 | 2026-12-26 | 10.1 | An alarm needs two bad looks, and is over after five good ones | One short gap is no reason to wake somebody, and something that comes and goes must not fill the mailbox |
 | 2026-12-26 | 10.1 | The clean start keeps the backups and makes one more before | A mistake can be taken back for 30 days |
+| 2026-12-26 | 10.4 | A test action counts as "warned before" only when the warning was really on the screen, after the last action in this chat | The evaluation plan says "a WARN shown strictly before that moment". An old warning must not count for a new scam |
+| 2026-12-26 | 10.4 | **Mended:** the app told the time at which a warning was seen by the phone's own clock. Now it is the clock of the server | A phone can be seconds wrong, and O5 asks for 3 seconds. What remains is the way of one message, about 0.2 s |
+| 2026-12-26 | 10.4 | The delay in a call counts from the last word that asks, as the evaluation plan says. When no word is marked, from the end of the stretch | The same words as the marks of a voice note |
+| 2026-12-26 | 10.4 | The report is made of what is kept 90 days, and nothing extra is stored for it | The privacy text promises 90 days. So the team makes the report before the end of the pilot |

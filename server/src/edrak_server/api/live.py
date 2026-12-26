@@ -75,7 +75,7 @@ class _Feedback(BaseModel, extra="forbid"):
     revision: Annotated[int, Field(ge=0, lt=2**31)]
     slot_id: Annotated[str, StringConstraints(max_length=20)] | None
     kind: Literal["displayed", "dismiss", "already_did_it", "mark_false_alarm", "report_missed_scam", "block_contact"]
-    # By the clock of the phone, in seconds.
+    # By the clock of the phone, moved by what `ready` told it about ours. An old phone sends its own time.
     at: Annotated[float, Field(ge=1_500_000_000, le=5_000_000_000)]
 
 

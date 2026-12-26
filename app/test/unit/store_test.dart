@@ -386,6 +386,22 @@ void main() {
       expect(signal.given, hasLength(2));
     });
 
+    test('that it was seen is told by the clock of the server too', () {
+      backend.say(
+        Ready(
+          accountId: 'me',
+          serverTime: now.add(const Duration(minutes: 10)),
+        ),
+      );
+      phone
+          .read(storeProvider.notifier)
+          .feedback(decision(1, Level.warn).decision, FeedbackKind.displayed);
+      expect(
+        backend.sent.whereType<SendFeedback>().single.at,
+        now.add(const Duration(minutes: 10)).toUtc(),
+      );
+    });
+
     test('not for one that is not the newest', () {
       backend.say(decision(5, Level.safe, checked: null, at: now));
       warns(4);

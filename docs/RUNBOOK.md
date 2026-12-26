@@ -223,6 +223,7 @@ of the account's id, never the email. A command that was refused changed nothing
 | Use another release. The server goes on running, and takes it within a few seconds | `release r-1a2b3c4d5e` |
 | Go back to the one before it | `release back` |
 | Go back to the stand-ins of the program | `release own` |
+| The numbers of the pilot for O1, O4 and O5 | `pilot-report --since 2027-03-01` |
 | Delete an account for ever. It asks you to type DELETE | `delete` |
 
 **Reports.** Look at them every day; Apple asks for an answer within 24 hours. With `EDRAK_TEAM_EMAIL` in `.env` that mailbox hears that
@@ -231,6 +232,17 @@ EDRAK warned the other person. Nobody in the team can read a message, and the li
 several people, or one and warnings in several chats: `suspend`. Only one report and no warnings: `close-reports`, and look again when
 the next one comes. The phone shows "This account is suspended" within 30 seconds, and nobody can sign in to it. A mistake is taken
 back with `restore`.
+
+**The report of the pilot** only counts. It holds no text, no name and no id, so it may go into the thesis. `--json` gives it to a program.
+
+- Make it on the last day of the pilot and keep it, and once a week before that. What EDRAK found is deleted after 90 days, and with an account
+  everything about it.
+- For O4 the person who plays the victim opens the test payment (the plus beside the text field in the pilot app) and taps "Pay" or "Send" at the
+  moment that the script says, whatever EDRAK shows. One tap is one acted scam. It counts as warned when a warning was on the screen after the last
+  tap in this chat and before this one.
+- For O5 a call warning is timed from the last word that asks to the moment in which the card is on the screen. The app uses the clock of the
+  server for it, and is right to about 0.2 seconds.
+- Not in the report: crashes of the app, what people understood, and the word error rate. Write them down by hand.
 
 **Releases.** A release is one folder with all models, cut-offs and names of the rules (`docs/AI_PLUGIN_GUIDE.md`). Copy it into
 `/var/lib/edrak/releases` on the machine, and into the folder of the listener. The command loads it first and compares every file
