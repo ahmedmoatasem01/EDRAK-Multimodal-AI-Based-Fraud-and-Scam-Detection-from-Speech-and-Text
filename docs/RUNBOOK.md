@@ -66,7 +66,22 @@ For pushes, put the files of the README ("Signing and Firebase") into `/etc/edra
 ### Keys
 
 - Keep a copy of `.env` in a safe place outside the machine. **Never change these in a running system without a reason:** a new
-  `EDRAK_HASH_KEY` or `EDRAK_TOKEN_KEY` signs everybody out, and with a new `EDRAK_QUEUE_KEY` everything that still waits for a phone is lost.
+  `EDRAK_HASH_KEY` or `EDRAK_TOKEN_KEY` signs everybody out.
+- **The keys of the queue** close messages and voice notes that wait for a phone. The server makes them itself, in a volume that only
+  its own user and only its own container can read. Every 30 days there is a new one, and after 60 days a key is destroyed. They are in
+  no backup, and that is on purpose. So on a new machine, or when the volume is lost, what still waited is lost, and everything else
+  goes on. Never copy them. When somebody else may have read them: `edrak exec server sh -c 'rm -f /var/lib/edrak/keys/*'` and
+  `edrak restart server`; what waits is lost.
+- Who has left the team, or lost a laptop: take their SSH key off the machine the same day, and change `.env` when they had a copy.
+
+### Who can see what
+
+Every command of the team is written to `admin_actions` with the name, the time and a hash of the account's id, and kept for a year. No
+command shows a message. **What remains:** whoever controls the machine (root, or anybody who may use Docker there) can read the keys of
+the queue in the memory of the server, and with them what is waiting at that moment, at most 30 days of messages to phones that were away.
+They could also change the program. Nothing on one machine can prevent that. So only two people of the team get SSH, each with a key of
+their own and a passphrase, no password sign-in, and nobody works there alone without telling the other. Messages that arrived already
+are not on the server, only their masked cards.
 - `POSTGRES_PASSWORD` counts only at the first start. Changing it later also needs `ALTER USER` in the database.
 
 ### Every day

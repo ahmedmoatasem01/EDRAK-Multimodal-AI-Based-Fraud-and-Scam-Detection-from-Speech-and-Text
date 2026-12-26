@@ -335,10 +335,12 @@ def start(database: str, tmp_path: Path) -> Callable[..., Any]:
 
     @contextmanager
     def run(**settings: Any) -> Iterator[Server]:
-        notes = str(tmp_path / "notes")
+        notes, keys = str(tmp_path / "notes"), str(tmp_path / "keys")
         many = {"requests_at_once": 10_000, "sign_ins_at_once": 10_000}
         # No test asks anybody outside.
-        values = {"database_url": database, "note_dir": notes, "site_age": "off"} | many | settings
+        values = (
+            {"database_url": database, "note_dir": notes, "queue_key_dir": keys, "site_age": "off"} | many | settings
+        )
         with TestClient(create_app(Settings(**values))) as client:
             yield Server(client)
 

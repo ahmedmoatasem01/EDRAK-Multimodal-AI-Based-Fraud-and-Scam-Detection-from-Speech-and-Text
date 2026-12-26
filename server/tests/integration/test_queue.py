@@ -9,7 +9,7 @@ import pytest
 from edrak_server.api import live as live_api
 from edrak_server.db import models as m
 from edrak_server.main import _clean
-from edrak_server.services.crypto import Box
+from edrak_server.services.keys import QueueKeys
 from sqlalchemy import select, update
 
 
@@ -234,16 +234,35 @@ def test_what_cannot_be_opened_does_not_hold_up_the_rest(server, two, logs):
     assert logs.getvalue().count("item_unreadable") == 1
 
 
-def test_a_server_with_another_key_leaves_the_items_alone(server, two):
+def test_a_server_with_another_key_leaves_the_items_alone(server, two, tmp_path):
     write(server, two.nour, two.chat, "closed with the old key")
-    old, server.tools.queue._box = server.tools.queue._box, Box("another key of the server, long enough")
+    old, server.tools.queue._keys = server.tools.queue._keys, QueueKeys(tmp_path / "other", server.time)
     write(server, two.nour, two.chat, "with the new key")
     with server.live(two.mona) as phone:
         assert phone.next()["text"] == "with the new key"
         nothing_more(phone)
-    server.tools.queue._box = old
+    server.tools.queue._keys = old
     with server.live(two.mona) as phone:
         assert phone.next()["text"] == "closed with the old key"
+
+
+def test_what_waits_survives_a_new_key(server, two, tmp_path):
+    keys = server.tools.queue._keys = QueueKeys(tmp_path / "other", server.time)
+
+    def later(days: int) -> tuple[dict, dict]:
+        """The access tokens end after 15 minutes."""
+        server.later(days=days)
+        return server.sign_in("nour@mail.example"), server.sign_in("mona@mail.example")
+
+    write(server, two.nour, two.chat, "too old in the end")
+    nour, _ = later(29)
+    write(server, nour, two.chat, "a day before the change")
+    nour, mona = later(3)
+    keys.turn(server.time)
+    write(server, nour, two.chat, "after")
+    assert len({one.key_id for one in rows(server)}) == 2
+    with server.live(mona) as phone:
+        assert [phone.next()["text"] for _ in range(2)] == ["a day before the change", "after"]
 
 
 def test_blocking_removes_what_waits(server, two):

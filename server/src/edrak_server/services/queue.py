@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from edrak_server.config import Settings
 from edrak_server.db import models as m
 from edrak_server.logging import log
-from edrak_server.services.crypto import Box
+from edrak_server.services.keys import QueueKeys
 from edrak_server.services.notes import NewNote
 from edrak_server.services.ticks import Status, move
 
@@ -25,9 +25,8 @@ Kind = Literal["message", "decision", "call", "contact.gone"]
 
 
 class Queue:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], settings: Settings) -> None:
-        self._sessions = sessions
-        self._box = Box(settings.queue_key)
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], settings: Settings, keys: QueueKeys) -> None:
+        self._sessions, self._keys = sessions, keys
         self._time = timedelta(days=settings.queue_days)
 
     def put(
@@ -41,14 +40,15 @@ class Queue:
     ) -> uuid.UUID:
         """In the transaction of the caller. [content] is the item of Appendix C, but without its type, kind and id."""
         item_id = uuid.uuid4()
+        key_id, payload = self._keys.close(json.dumps(content).encode(), _place(item_id, recipient, kind))
         db.add(
             m.QueueItem(
                 item_id=item_id,
                 recipient_account_id=recipient,
                 event_id=event_id,
                 kind=kind,
-                payload=self._box.close(json.dumps(content).encode(), _place(item_id, recipient, kind)),
-                key_id=self._box.key_id,
+                payload=payload,
+                key_id=key_id,
                 created_at=now,
                 expires_at=now + self._time,
             )
@@ -69,7 +69,7 @@ class Queue:
     def read(self, item: m.QueueItem) -> dict:
         """As the phone gets it."""
         place = _place(item.item_id, item.recipient_account_id, item.kind)
-        content = json.loads(self._box.open(item.payload, place))
+        content = json.loads(self._keys.open(item.key_id, item.payload, place))
         return {"type": "item", "kind": item.kind, "item_id": str(item.item_id)} | content
 
     async def waiting(
@@ -87,7 +87,7 @@ class Queue:
                 m.QueueItem.delivered_at.is_(None),
                 m.QueueItem.expires_at > now,
                 # Closed with a key that this server does not have. It may come back.
-                m.QueueItem.key_id == self._box.key_id,
+                m.QueueItem.key_id.in_(self._keys.known),
                 m.QueueItem.item_id.not_in(without),
             )
             .order_by(m.QueueItem.position)

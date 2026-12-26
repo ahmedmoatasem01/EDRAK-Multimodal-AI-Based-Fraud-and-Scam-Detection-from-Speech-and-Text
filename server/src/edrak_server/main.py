@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,7 +10,8 @@ from edrak_server.api.parts import Services
 from edrak_server.config import Settings, load_settings
 from edrak_server.errors import add_errors
 from edrak_server.guard import Guard
-from edrak_server.logging import set_up_logs
+from edrak_server.logging import log, set_up_logs
+from edrak_server.services.keys import KeysError
 
 _CLEAN_EVERY_S = 60 * 60
 
@@ -45,6 +47,11 @@ async def _clean(services: Services) -> None:
         await asyncio.sleep(_CLEAN_EVERY_S)
         await services.deletion.run(services.now())
         await services.retention.clean(services.now())
+        try:
+            # After the cleaning: what an old key closed is gone before the key.
+            await asyncio.to_thread(services.keys.turn, services.now())
+        except (KeysError, OSError) as error:
+            log("queue_keys_not_turned", level=logging.ERROR, error=error)
 
 
 def __getattr__(name: str) -> FastAPI:
