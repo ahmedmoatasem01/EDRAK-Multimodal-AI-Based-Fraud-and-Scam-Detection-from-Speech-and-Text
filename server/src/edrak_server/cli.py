@@ -17,13 +17,14 @@ from edrak_server.config import Settings, SettingsError, load_settings
 from edrak_server.db.models import AccountRow
 from edrak_server.db.session import make_engine, make_sessions
 from edrak_server.services.restored import after_restore, read_list
-from edrak_server.services.team import Refused, Team
+from edrak_server.services.team import Refused, Reported, Team
 
 _WITH_ACCOUNT = {
     "show": "show an account",
     "verify": "mark a verified business and its official sites",
     "unverify": "take the mark away",
-    "suspend": "close an account and sign its phone out",
+    "suspend": "close an account and sign its phone out. Its open reports are done then",
+    "close-reports": "the open reports about an account are done, and it stays open",
     "restore": "open a suspended account again",
     "delete": "delete an account for ever",
 }
@@ -59,6 +60,7 @@ def _parser() -> argparse.ArgumentParser:
     invites = commands.add_parser("invites", help="make invites for new accounts")
     invites.add_argument("count", type=_number(100))
     invites.add_argument("--days", type=_number(90), default=14, help="how long they work (14)")
+    commands.add_parser("reports", help="the open reports, for each account together")
     commands.add_parser("after-restore", help="only for infra/backup/restore.sh")
     for name, text in _WITH_ACCOUNT.items():
         one = commands.add_parser(name, help=text)
@@ -78,6 +80,19 @@ def _describe(account: AccountRow) -> str:
     return "\n".join(lines)
 
 
+def _report(one: Reported) -> str:
+    why = [f"{reason.replace('_', ' ')} {count}" for reason, count in one.reasons.items()]
+    if one.missed:
+        why.append(f"scam messages that were not checked {one.missed}")
+    lines = [
+        _describe(one.account),
+        f"reports   {one.reports} from {one.people} {'person' if one.people == 1 else 'people'}: {', '.join(why)}",
+        f"last      {one.last:%Y-%m-%d %H:%M} UTC",
+        f"warnings  EDRAK warned the other person in {one.warned} of {one.chats} chats",
+    ]
+    return "\n".join(lines)
+
+
 async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
     now = datetime.now(UTC)
     engine = make_engine(settings)
@@ -85,6 +100,8 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
         team = Team(make_sessions(engine), settings, given.member)
         if given.command == "invites":
             return "\n".join(await team.make_invites(given.count, given.days, now))
+        if given.command == "reports":
+            return "\n\n".join(_report(one) for one in await team.reports(now)) or "No open reports."
         if given.command == "after-restore":
             return await _after_restore(settings, team, now)
         who = given.account or ask("Email of the account: ")
@@ -94,7 +111,7 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
             print(_describe(await team.show(who, now)))
             if ask("This cannot be taken back. Type DELETE to go on: ") != "DELETE":
                 raise Refused("Nothing was deleted.")
-        return _describe(await getattr(team, given.command)(who, now))
+        return _describe(await getattr(team, given.command.replace("-", "_"))(who, now))
     finally:
         await engine.dispose()
 

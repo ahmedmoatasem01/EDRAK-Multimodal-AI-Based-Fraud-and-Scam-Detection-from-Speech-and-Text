@@ -726,7 +726,9 @@ class Store extends Notifier<StoreData> {
     );
     _feedback[feedback.clientId] = feedback;
     _backend.send(feedback);
-    return (_saved[feedback.clientId] = Completer()).future;
+    final saved = _saved[feedback.clientId] = Completer();
+    // Nobody waits for most of them, and then a refused one is no error.
+    return saved.future..ignore();
   }
 
   /// The reports end when the server has saved them, and throw when it did not.
@@ -829,8 +831,13 @@ class Store extends Notifier<StoreData> {
         unawaited(_acknowledge(id));
       case Accepted():
         _onAccepted(message);
-      case Rejected(:final clientId):
-        _fail(clientId);
+      case Rejected(:final clientId, :final code):
+        if (_feedback.remove(clientId) == null) {
+          _fail(clientId);
+        } else {
+          // Only a report waits for it. Of the rest nobody needs to know.
+          _saved.remove(clientId)?.completeError(BackendException(code.name));
+        }
       case ChatStatus():
         _change(
           message.conversationId,

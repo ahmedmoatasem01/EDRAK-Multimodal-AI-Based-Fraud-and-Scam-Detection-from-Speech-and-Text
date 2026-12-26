@@ -14,6 +14,28 @@ typedef CallerName = ({String name, bool saved});
 /// page. [rings]: nobody did anything yet, but the phone knows of the call from a push.
 enum CallWish { rings, answered, declined, hungUp, muted, unmuted }
 
+/// Keeps what happens before anybody listens, such as the tap that started the app. One listens at a time, and after a
+/// sign-out the next one.
+class Wishes {
+  Wishes() {
+    // Not while the one who listens is still being built.
+    _out.onListen = () => scheduleMicrotask(() {
+      if (!_out.hasListener) return;
+      final early = [..._early];
+      _early.clear();
+      early.forEach(_out.add);
+    });
+  }
+
+  final _out = StreamController<(CallWish, String)>.broadcast(sync: true);
+  final _early = <(CallWish, String)>[];
+
+  Stream<(CallWish, String)> get stream => _out.stream;
+
+  void add((CallWish, String) wish) =>
+      _out.hasListener ? _out.add(wish) : _early.add(wish);
+}
+
 /// The call as the phone itself sees it: it rings, also when the app is closed, it stays alive while two people talk, and
 /// its page may lie over the lock.
 abstract interface class CallPhone {
@@ -111,7 +133,7 @@ class NoCallPhone implements CallPhone {
 
 class _ThisPhone implements CallPhone {
   // They live as long as the app.
-  final _wishes = StreamController<(CallWish, String)>();
+  final _wishes = Wishes();
   final _sound = ValueNotifier(false);
   final _address = ValueNotifier<String?>(null);
   bool _listens = false;

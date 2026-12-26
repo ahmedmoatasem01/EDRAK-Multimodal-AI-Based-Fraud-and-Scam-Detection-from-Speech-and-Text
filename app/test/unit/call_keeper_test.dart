@@ -21,6 +21,7 @@ void main() {
   late _Server server;
   late TestCallPhone phone;
   late Store store;
+  late AccountHere account;
 
   /// The names come with a connection.
   Future<void> loaded(WidgetTester tester) async {
@@ -43,6 +44,7 @@ void main() {
         );
         app.listen(callKeeperProvider, (_, _) {});
         store = app.read(storeProvider.notifier);
+        account = app.read(accountHereProvider.notifier);
         await loaded(tester);
         phone.did.clear();
         await body(tester);
@@ -81,6 +83,18 @@ void main() {
       'mute k1 true',
       'end k1',
     ]);
+  });
+
+  check('after a sign-out the next person gets their calls', (tester) async {
+    account.change(here: false);
+    await tester.pump(const Duration(milliseconds: 1));
+    phone.given.add((CallWish.answered, 'k1'));
+    account.change(here: true);
+    await tester.pump(const Duration(milliseconds: 1));
+    await loaded(tester);
+    expect(server.expected, ['k1']);
+    phone.given.add((CallWish.rings, 'k2'));
+    expect(server.expected, ['k1', 'k2']);
   });
 
   check('answered on the line of the phone', (tester) async {

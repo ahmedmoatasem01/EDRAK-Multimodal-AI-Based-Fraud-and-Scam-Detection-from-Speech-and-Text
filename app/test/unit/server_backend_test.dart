@@ -219,6 +219,27 @@ void main() {
     expect((await backend.protection('c'))?.level, Level.warn);
   });
 
+  test('a report goes to the team, and a refused one says so', () async {
+    await signIn();
+    const report = Report(
+      clientId: 'a',
+      kind: ReportKind.person,
+      reason: ReportReason.fakeIdentity,
+      accountId: 'b',
+    );
+    server.special['/v1/reports'] = (200, '{"report_id":"r"}');
+    await backend.report(report);
+    expect(server.requests.last.method, 'POST');
+    expect(server.requests.last.body, {
+      'client_id': 'a',
+      'kind': 'person',
+      'reason': 'fake_identity',
+      'account_id': 'b',
+    });
+    server.special['/v1/reports'] = MemoryServer.error(404, 'not_found');
+    await expectLater(backend.report(report), refused('not_found'));
+  });
+
   test('an email never stands in an address', () async {
     await signIn();
     await backend.startEmail('nour@mail.example');

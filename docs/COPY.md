@@ -155,6 +155,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Consent | Before you start / the privacy text below / I am 18 or older / EDRAK may check my messages, voice notes and calls / I agree / Not now |
 | Consent, after "Not now" | EDRAK needs your OK / EDRAK can only protect you when it may check your messages, voice notes and calls. You also have to be 18 or older. Without this you cannot join. / Back / Leave |
 | Your name | Your name / People see this name in chats and calls. / Continue |
+| The email to the team about a report (task 8.5; no user sees it) | Subject: EDRAK: a new report / Somebody reported a person or a message in EDRAK. Look at it within a day: the command is "reports" (docs/RUNBOOK.md). / This email comes once an hour at most, so there can be more than one. |
 | New chat and new call | Add by email / No contacts yet. Add one. |
 | Contact search | Their email / Find / No EDRAK account with this email / Save as / Save / Message / Call |
 | The person | Not in your contacts / Their own name: {name} / Verified business / Official sites / Message / Call / Save as / Save / Remove from contacts / Block / Unblock / Report {name} |

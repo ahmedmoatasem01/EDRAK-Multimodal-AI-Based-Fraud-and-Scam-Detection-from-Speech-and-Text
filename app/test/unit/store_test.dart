@@ -233,6 +233,31 @@ void main() {
     await tester.pump(const Duration(seconds: 40));
   });
 
+  byHand('a report that the server refuses ends, and is not sent again', (
+    tester,
+    backend,
+    store,
+  ) async {
+    backend.online
+      ..value = false
+      ..value = true;
+    backend
+      ..say(message(1))
+      ..say(decision(1, Level.safe));
+    final refused = expectLater(
+      store.reportMissedScam('c', 'e1', clientId: 'x'),
+      throwsA(isA<BackendException>()),
+    );
+    final sent = backend.sent.whereType<SendFeedback>().single;
+    backend.say(Rejected(clientId: sent.clientId, code: RejectCode.badRequest));
+    await refused;
+    backend.online
+      ..value = false
+      ..value = true;
+    expect(backend.sent.whereType<SendFeedback>(), hasLength(1));
+    await tester.pump(const Duration(seconds: 40));
+  });
+
   byHand('a late decision never replaces a newer one', (
     tester,
     backend,
