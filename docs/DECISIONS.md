@@ -122,3 +122,7 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.12 | After every sign-in the app asks for the profile, and opens the consent or the name if one is missing | The app may have been closed in the middle of joining |
 | 2026-12-25 | 2.12 | The app counts the wrong codes itself for "{n} tries left" | The answer `code_wrong` does not carry the number. The server decides |
 | 2026-12-25 | 2.12 | The code field turns Arabic digits into 0 to 9, and the sixth digit sends the code | Arabic keyboards write ٠ to ٩, and the server takes only 0 to 9 |
+| 2026-12-25 | 2.13 | The page comes once on every phone after the sign-in, and again from "My profile" | Permissions belong to the phone, not to the account |
+| 2026-12-25 | 2.13 | "Test ring" is a call notification with the phone's own ringtone for 10 seconds. The ringing over a locked screen comes with 7.4 and has its own channel | Android never lets an app change the sound of a channel. To be approved at the stop after 2.22 |
+| 2026-12-25 | 2.13 | `MainActivity.kt` answers three small questions: the maker, whether full-screen calls are allowed, and the page of the settings for it | No installed package tells them |
+| 2026-12-25 | 2.13 | The help names the menus of Samsung, Xiaomi, Oppo, Realme, Vivo and Infinix as they are generally known | The names differ between versions. Task 7.4 checks them on real phones. To be approved at the stop after 2.22 |

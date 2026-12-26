@@ -160,6 +160,40 @@ abstract final class Texts {
   static const leave = 'Leave';
   static const yourName = 'Your name';
   static const nameSeen = 'People see this name in chats and calls.';
+  static const pushCall = 'EDRAK call';
+  static const letRing = 'Let EDRAK ring';
+  static const notificationsWhy = 'Notifications, so calls can ring';
+  static const microphoneWhy = 'Microphone, for calls and voice notes';
+  static const fullScreenWhy = 'Full-screen calls, so a locked phone can ring';
+  static const noNotifications =
+      'Without notifications, calls do not ring. Warnings stay inside the app.';
+  static const noMicrophone =
+      'Without the microphone, you cannot call or record voice notes.';
+  static const noFullScreen =
+      'Without this, a call on a locked phone may stay unseen.';
+  static const allow = 'Allow';
+  static const settings = 'Settings';
+  static const testRing = 'Test ring';
+  static const stop = 'Stop';
+  static const rings = 'It rings for 10 seconds.';
+  static const noRing = 'Nothing rang. Try again.';
+  static String makerStops(String maker) =>
+      'Some $maker phones stop apps in the background';
+  static const samsungHelp =
+      'In the settings open Battery, then Background usage limits. Add EDRAK '
+      'to the apps that never sleep.';
+  static const xiaomiHelp =
+      'In the app settings turn on Autostart. Under Battery saver choose No '
+      'restrictions. Under Other permissions allow Show on Lock screen.';
+  static const oppoHelp =
+      'In the app settings open Battery usage. Allow background activity and '
+      'auto launch.';
+  static const vivoHelp =
+      'In the app settings open Permissions and turn on Autostart. Under '
+      'Battery allow background use.';
+  static const infinixHelp =
+      'Open Phone Master, then Auto-start. Turn on EDRAK.';
+  static const openSettings = 'Open settings';
   static const doTheseNow = 'Do these now.';
   static String progress(int done, int of) => '$done of $of';
   static String report(String name) => 'Report $name';

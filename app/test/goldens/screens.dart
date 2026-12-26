@@ -17,6 +17,8 @@ import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
+import 'package:edrak/features/onboarding/permissions_page.dart';
+import 'package:edrak/platform/phone_access.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../picture_data.dart';
 import '../still_store.dart';
+import '../test_phone.dart';
 
 /// A whole page in one state. [approved] is its picture in `design/ui_handoff/screens`, if it has one.
 class ScreenState {
@@ -59,6 +62,11 @@ Widget _join(Widget page) => ProviderScope(
     storeProvider.overrideWith(() => StillStore(const StoreData(loaded: true))),
   ],
   child: page,
+);
+
+Widget _access(PhoneAccess phone) => ProviderScope(
+  overrides: [phoneAccessProvider.overrideWithValue(phone)],
+  child: const PermissionsPage(),
 );
 
 Future<void> _press(WidgetTester tester, String text) async {
@@ -120,6 +128,30 @@ final screenStates = <ScreenState>[
     'screen_name',
     (_) => _join(const JoinPage(agreed: true)),
     act: (tester) => _type(tester, 'Nour Hassan'),
+  ),
+  ScreenState('screen_permissions', (_) => _access(TestPhone())),
+  ScreenState(
+    'screen_permissions_refused',
+    (_) => _access(
+      TestPhone(
+        states: {
+          Access.notifications: AccessState.refused,
+          Access.microphone: AccessState.refused,
+          Access.fullScreen: AccessState.ask,
+        },
+        madeBy: 'Xiaomi',
+      ),
+    ),
+  ),
+  ScreenState(
+    'screen_permissions_ringing',
+    (_) => _access(
+      TestPhone(
+        states: {for (final access in Access.values) access: AccessState.on},
+        madeBy: 'samsung',
+      ),
+    ),
+    act: (tester) => _press(tester, Texts.testRing),
   ),
   ScreenState(
     'screen_chats',

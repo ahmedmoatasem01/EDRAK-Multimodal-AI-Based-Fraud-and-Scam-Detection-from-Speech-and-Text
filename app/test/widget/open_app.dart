@@ -8,12 +8,14 @@ import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
+import 'package:edrak/platform/phone_access.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../still_store.dart';
+import '../test_phone.dart';
 
 /// The three sizes every page of phase 2 must work in: the phone of the pictures, a small one, and that with 200 % text.
 const sizes = [
@@ -38,6 +40,7 @@ class OpenApp {
     OnPhone? phone,
     Future<bool> Function(String number)? dial,
     Future<String?> Function()? google,
+    PhoneAccess? access,
   }) async {
     tester.view
       ..physicalSize = size
@@ -49,7 +52,10 @@ class OpenApp {
       ProviderScope(
         overrides: [
           clockProvider.overrideWithValue(tester.binding.clock.now),
-          onPhoneProvider.overrideWithValue(phone ?? MemoryPhone()),
+          onPhoneProvider.overrideWithValue(
+            phone ?? MemoryPhone({'permissions_seen': '1'}),
+          ),
+          phoneAccessProvider.overrideWithValue(access ?? TestPhone()),
           if (dial != null) diallerProvider.overrideWithValue(dial),
           if (google != null) googleTokenProvider.overrideWithValue(google),
         ],
