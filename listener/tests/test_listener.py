@@ -58,6 +58,8 @@ def nothing_is_written(tmp_path, monkeypatch):
     for name in ("TMP", "TEMP", "TMPDIR"):
         monkeypatch.setenv(name, str(tmp_path))
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    # On a new computer Python keeps what it compiled when something is imported late. That is no sound and no word.
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
     _written.clear()
     _watching = True
     yield
@@ -311,6 +313,8 @@ def test_a_call(livekit, capfd, caplog):
                     await soon(lambda: server.last_calls() == [str(call_id)])
                 # One of them has gone.
                 await soon(lambda: server.last_calls() == [])
+                # The end of the sound comes a moment after that.
+                await soon(lambda: ears.finished)
                 assert ears.finished == [str(omar)]
                 await server.sockets[1].send(json.dumps({"type": "call.leave", "call_id": str(call_id)}))
                 await soon(lambda: str(sara) in ears.finished)
