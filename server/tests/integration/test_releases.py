@@ -1,9 +1,11 @@
-"""Tasks 6.4 and 9.4: every decision names its release, and the team can choose another one while the server runs."""
+"""Tasks 6.4, 9.4 and 9.5: every decision names its release, and the team can choose another one while the server
+runs."""
 
 import asyncio
 import json
 import sys
 import types
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -11,14 +13,17 @@ import golden_set as golden
 import make_release
 import pytest
 from chat_world import chat_of, decision, says
+from edrak_ai import releases as folders
+from edrak_ai.models.text_onnx import OnnxTextModel
 from edrak_ai.registry import Slots
 from edrak_ai.releases import BadRelease
+from edrak_server import worker
 from edrak_server.cli import main
 from edrak_server.config import SettingsError, load_settings
 from edrak_server.db import models as m
 from edrak_server.engine import rules
 from edrak_server.engine.reference import edrak_floor
-from edrak_server.engine.releases import Releases, as_contract, built_in, put_into_use
+from edrak_server.engine.releases import Releases, active_id, as_contract, built_in, put_into_use
 from listener_end import listener
 from release_folders import CUTOFFS, draft, release
 from sqlalchemy import select
@@ -340,3 +345,101 @@ def test_a_rule_pack_that_remembers_other_things_is_refused(second_pack):
     second_pack.Policy = Policy
     with pytest.raises(BadRelease, match="remembers other things"):
         rules.pack("universal@2")
+
+
+def test_a_choice_while_the_server_starts_stays(start, releases, monkeypatch):
+    """The server read which one is active, and only then the team chose another one."""
+    name = release(releases, text="random")
+    chosen = Releases(str(releases)).find(name)
+
+    async def read_and_wait(sessions) -> str | None:
+        found = await active_id(sessions)
+        monkeypatch.setattr(worker, "active_id", active_id)
+        await put_into_use(sessions, chosen, datetime.now(UTC))
+        return found
+
+    monkeypatch.setattr(worker, "active_id", read_and_wait)
+    with start(releases_dir=str(releases)) as server:
+        server.client.portal.call(server.tools.worker.idle)
+        server.client.portal.call(server.tools.worker.look_at_the_release)
+        assert in_use(server) == name
+        assert server.tools.worker.in_use.release_id == name
+
+
+# --- A pilot needs a real text model (task 9.5) -----------------------------------------------------------------------
+@pytest.fixture
+def pilot(start, releases):
+    return lambda **more: start(environment="pilot", releases_dir=str(releases), **more)
+
+
+@pytest.fixture
+def real(releases, monkeypatch) -> str:
+    """The model with random numbers, under a name that says it is real."""
+
+    class Real(OnnxTextModel):
+        def __init__(self, folder) -> None:
+            super().__init__(folder)
+            self.kind = "real"
+
+    monkeypatch.setitem(folders.TEXT, "real", Real)
+    folder = draft(releases.parent / "real", text="random")
+    about = json.loads((folder / "release.json").read_text("utf-8"))
+    (folder / "release.json").write_text(json.dumps(about | {"text": {"use": "real", "folder": "text"}}), "utf-8")
+    assert make_release.main([str(folder), str(releases)]) == 0
+    [name] = [one.name for one in releases.glob("r-*")]
+    return name
+
+
+def test_a_pilot_does_not_start_with_a_stand_in(pilot, capsys):
+    with pytest.raises(BadRelease, match="EDRAK_STAND_IN_TEXT"), pilot():
+        pass
+    assert "The server does not start. The text model of r-" in capsys.readouterr().err
+
+
+def test_a_pilot_starts_with_a_stand_in_after_a_clear_yes(pilot):
+    with pilot(stand_in_text="allow") as server:
+        answer = server.client.get("/v1/health").json()
+        assert answer["slots"] == {
+            "text": "stand-in",
+            "speech_notes": "stand-in",
+            "speech_calls": "stand-in",
+            "links": "stand-in",
+            "language": "stand-in",
+            "learning": "stand-in",
+        }
+        server.client.portal.call(server.tools.worker.idle)
+        assert server.client.get("/v1/config").json()["parts"]["chats"] == "basic"
+
+
+def test_a_pilot_starts_with_a_real_model(pilot, real, capsys):
+    with pilot(stand_in_text="allow") as server:
+        server.client.portal.call(server.tools.worker.idle)
+        own, settings = in_use(server), server.tools.settings
+    strict = replace(settings, stand_in_text="refuse")
+    # The team chooses it while no server runs.
+    assert main(["--member", "Ahmed", "release", real], settings=strict) == 0
+    with pilot() as server:
+        answer = server.client.get("/v1/health").json()
+        assert (answer["release_id"], answer["slots"]["text"]) == (real, "real")
+        server.client.portal.call(server.tools.worker.idle)
+        assert server.client.get("/v1/config").json()["parts"]["chats"] == "on"
+        capsys.readouterr()
+        # No way back to a stand-in by accident.
+        for what in ("back", "own", own):
+            assert main(["--member", "Ahmed", "release", what], settings=strict) == 1
+            assert "is a stand-in" in capsys.readouterr().err
+        assert in_use(server) == real
+
+
+def test_a_pilot_whose_real_model_was_damaged_does_not_start(pilot, releases, real):
+    """And it keeps the choice of the team, so that it starts again when the file is back."""
+    with pilot(stand_in_text="allow") as server:
+        assert main(["--member", "Ahmed", "release", real], settings=server.tools.settings) == 0
+    file = releases / real / "text/model.onnx"
+    right = file.read_bytes()
+    _change(releases / real)
+    with pytest.raises(BadRelease, match=r"text/model\.onnx"), pilot():
+        pass
+    file.write_bytes(right)
+    with pilot() as server:
+        assert in_use(server) == real

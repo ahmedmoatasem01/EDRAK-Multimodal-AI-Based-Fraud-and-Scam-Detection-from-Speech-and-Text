@@ -8,6 +8,7 @@ from typing import Literal, get_args
 from urllib.parse import urlsplit
 
 Environment = Literal["dev", "pilot"]
+StandInText = Literal["refuse", "allow"]
 OnOff = Literal["on", "off"]
 MailSecurity = Literal["none", "starttls", "tls"]
 
@@ -76,6 +77,9 @@ class Settings:
     # The folder with the releases of the AI team (docs/AI_PLUGIN_GUIDE.md). Empty: only the stand-ins of this program.
     # The listener has a setting with the same name.
     releases_dir: str = ""
+    # "allow": a pilot server may check with the stand-in text model. It knows a few words only, and the phones show
+    # "Basic checks only". Without this it does not start. On a laptop it always may.
+    stand_in_text: StandInText = "refuse"
     # What the listener shows when it connects. It is another program, maybe on another machine.
     listener_key: str = field(default="only-for-a-laptop-listener-key-0", repr=False)
     # So long the server waits for the words of a voice note. After 30 seconds the phone shows "Not checked".
@@ -126,6 +130,10 @@ def _stays_private(url: str) -> bool:
     """With TLS, or inside this computer."""
     parts = urlsplit(url)
     return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in ("127.0.0.1", "localhost", "::1"))
+
+
+def needs_a_real_model(settings: Settings) -> bool:
+    return settings.environment != "dev" and settings.stand_in_text == "refuse"
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:

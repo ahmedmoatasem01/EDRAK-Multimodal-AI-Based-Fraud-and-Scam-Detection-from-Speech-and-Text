@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.api.parts import Services
-from edrak_server.config import Settings, SettingsError, load_settings
+from edrak_server.config import Settings, SettingsError, load_settings, needs_a_real_model
 from edrak_server.db.models import AccountRow, Release
 from edrak_server.db.session import make_engine, make_sessions
 from edrak_server.engine.releases import Releases, active_id, put_into_use
@@ -148,7 +148,8 @@ async def _release(
     settings: Settings, sessions: async_sessionmaker[AsyncSession], team: Team, wanted: str, now: datetime
 ) -> str:
     """Loads it here first, so that something wrong with it is seen here and not in the running server."""
-    there, active = Releases(settings.releases_dir), await active_id(sessions)
+    there = Releases(settings.releases_dir, only_real_text=needs_a_real_model(settings))
+    active = await active_id(sessions)
     if wanted == "own":
         wanted = there.own.release_id
     elif wanted == "back":

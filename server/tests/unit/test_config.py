@@ -1,5 +1,5 @@
 import pytest
-from edrak_server.config import Settings, SettingsError, load_settings
+from edrak_server.config import Settings, SettingsError, load_settings, needs_a_real_model
 
 DATABASE = "postgresql+asyncpg://edrak:very-secret@db/edrak"
 
@@ -41,6 +41,14 @@ PILOT = {
 
 def test_the_pilot_starts_with_its_own_keys():
     assert load_settings(PILOT).environment == "pilot"
+
+
+def test_only_the_pilot_needs_a_real_text_model():
+    assert not needs_a_real_model(load_settings({}))
+    assert needs_a_real_model(load_settings(PILOT))
+    assert not needs_a_real_model(load_settings(PILOT | {"EDRAK_STAND_IN_TEXT": "allow"}))
+    with pytest.raises(SettingsError, match="EDRAK_STAND_IN_TEXT must be one of: refuse, allow"):
+        load_settings(PILOT | {"EDRAK_STAND_IN_TEXT": "yes"})
 
 
 @pytest.mark.parametrize("name", [name for name in PILOT if name != "EDRAK_ENVIRONMENT"])

@@ -21,7 +21,7 @@ COPY --from=build /edrak/.venv /edrak/.venv
 COPY server/pyproject.toml /edrak/server/
 COPY server/migrations /edrak/server/migrations
 COPY server/data/protected_brands.json /edrak/server/data/
-ENV PATH=/edrak/.venv/bin:$PATH PYTHONUNBUFFERED=1 EDRAK_NOTE_DIR=/var/lib/edrak/notes \
+ENV PATH=/edrak/.venv/bin:$PATH PYTHONUNBUFFERED=1 ORT_DISABLE_TELEMETRY=1 EDRAK_NOTE_DIR=/var/lib/edrak/notes \
     EDRAK_QUEUE_KEY_DIR=/var/lib/edrak/keys EDRAK_RELEASES_DIR=/var/lib/edrak/releases \
     EDRAK_BRANDS_FILE=/edrak/server/data/protected_brands.json
 WORKDIR /edrak/server

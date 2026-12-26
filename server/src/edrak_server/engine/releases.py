@@ -78,8 +78,9 @@ def cutoffs_of(given: Json) -> Cutoffs:
 class Releases:
     """All that this server can use."""
 
-    def __init__(self, folder: str) -> None:
+    def __init__(self, folder: str, *, only_real_text: bool = False) -> None:
         self._folder = Path(folder) if folder else None
+        self.only_real_text = only_real_text
 
     @cached_property
     def own(self) -> InUse:
@@ -92,7 +93,7 @@ class Releases:
     def find(self, release_id: str) -> InUse:
         """Compares its files, and loads it. This takes a while. Raises [BadRelease]."""
         if release_id == self.own.release_id:
-            return self.own
+            return self.allowed(self.own)
         if release_id not in self.folders():
             raise BadRelease(f"There is no release {release_id}.")
         release = folders.read(self._folder / release_id)
@@ -108,7 +109,16 @@ class Releases:
             raise
         except Exception as error:
             raise BadRelease(f"{release_id} cannot be loaded: {type(error).__name__}: {error}") from error
-        return InUse(release_id, named, slots, cutoffs, pack, release_id, release.speech)
+        return self.allowed(InUse(release_id, named, slots, cutoffs, pack, release_id, release.speech))
+
+    def allowed(self, one: InUse) -> InUse:
+        """A pilot does not check with a stand-in by accident."""
+        if self.only_real_text and one.slots.text.kind != "real":
+            raise BadRelease(
+                f"The text model of {one.release_id} is a stand-in. Choose a release with a real one, or set "
+                "EDRAK_STAND_IN_TEXT=allow."
+            )
+        return one
 
 
 async def active_id(sessions: async_sessionmaker[AsyncSession]) -> str | None:
@@ -116,12 +126,18 @@ async def active_id(sessions: async_sessionmaker[AsyncSession]) -> str | None:
         return await db.scalar(select(m.Release.release_id).where(m.Release.active))
 
 
-async def put_into_use(sessions: async_sessionmaker[AsyncSession], one: InUse, now: datetime) -> str | None:
-    """Makes it the active one. Gives back the id of the one before. Raises [BadRelease]."""
+_ANY = "any"
+
+
+async def put_into_use(
+    sessions: async_sessionmaker[AsyncSession], one: InUse, now: datetime, *, instead_of: str | None = _ANY
+) -> str | None:
+    """Makes it the active one. Gives back the id of the one before. Raises [BadRelease].
+    [instead_of]: only while this one is active. Another one is a newer choice of the team, and stays."""
     async with sessions.begin() as db:
         await db.execute(select(func.pg_advisory_xact_lock(_ONE_AT_A_TIME)))
         before = await db.scalar(select(m.Release.release_id).where(m.Release.active))
-        if before == one.release_id:
+        if before == one.release_id or instead_of not in (_ANY, before):
             return before
         checked = one.slots.learning.check_release({"release_id": one.release_id, "components": one.components})
         if checked.verdict == "fail":

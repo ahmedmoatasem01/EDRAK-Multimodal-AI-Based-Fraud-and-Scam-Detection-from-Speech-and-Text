@@ -53,9 +53,17 @@ echo "net.core.rmem_max=5000000" | sudo tee /etc/sysctl.d/90-edrak.conf && sudo 
 docker compose --env-file .env -f infra/docker-compose.pilot.yml up -d --build --wait
 ```
 
+Without a real text model the server does not start, and its log says why. There are two ways:
+
+- A release with a real model lies in `/var/lib/edrak/releases` ("Commands of the team", Releases). Choose it before the start, with
+  `docker compose --env-file .env -f infra/docker-compose.pilot.yml run --rm server python -m edrak_server.cli --member NAME release r-…`.
+- Or the team decides to begin with the stand-in, which knows a few words only: `EDRAK_STAND_IN_TEXT=allow` in `.env`. Every phone then
+  shows "Basic checks only".
+
 Then:
 
-1. Open `https://EDRAK_DOMAIN/v1/health` in a browser. It says `"status":"ok"`.
+1. Open `https://EDRAK_DOMAIN/v1/health` in a browser. It says `"status":"ok"`, which release decides, and for each AI slot `real` or
+   `stand-in`.
 2. Make invites (below) and sign up with a real address. The email must arrive, and not in spam.
 3. Write `https://EDRAK_DOMAIN` into `app/config/pilot.json` as `EDRAK_SERVER_URL`, and build the pilot app.
 4. Two phones on mobile data write to each other.

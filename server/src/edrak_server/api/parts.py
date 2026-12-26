@@ -11,7 +11,7 @@ from fastapi import Depends, Request
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from edrak_server.config import Settings
+from edrak_server.config import Settings, needs_a_real_model
 from edrak_server.db.session import make_engine, make_sessions
 from edrak_server.engine.links import BRANDS_FILE, load_brands
 from edrak_server.engine.releases import InUse, Releases
@@ -64,7 +64,7 @@ class Services:
         self.notes = Notes(self.sessions, settings, self.keys)
         self.queue = Queue(self.sessions, settings, self.keys)
         self.retention = Retention(self.sessions, self.queue, self.notes)
-        self.releases = Releases(settings.releases_dir)
+        self.releases = Releases(settings.releases_dir, only_real_text=needs_a_real_model(settings))
         self.rooms = Rooms(settings)
         self.listeners = Listeners(
             settings.note_wait_s,
