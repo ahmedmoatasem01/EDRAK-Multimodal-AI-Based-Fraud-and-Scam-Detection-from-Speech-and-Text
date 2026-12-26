@@ -252,6 +252,24 @@ python ../tools/check_pilot_build.py build/app/outputs/flutter-apk/app-release.a
 The second line looks into the finished app and must say "0 problems". The build is signed with the release key, so a phone with a dev build must
 delete that first, and its chats go with it.
 
+For an iPhone, on a Mac with Xcode. The workflow `ios` does the same without a signature, by hand, once a week, and when it changes:
+
+```
+flutter build ios --release --no-codesign --dart-define-from-file=config/pilot.json
+python3 ../tools/check_pilot_build.py build/ios/iphoneos/Runner.app
+```
+
+### What the owner of the Apple Developer account does first (task 3.7)
+
+1. Register the app id `com.edrakteam.edrak` with the rights Push Notifications and Time Sensitive Notifications.
+2. Make the app record in App Store Connect with that id.
+3. Make a push key (`.p8`) for the server, see below.
+4. Decide who may put the signing files into the CI secrets. After that the upload to TestFlight is written and tried.
+5. Answer Apple's question about encryption. The facts: TLS to the server, encrypted sound in calls (WebRTC), and an encrypted database on
+   the phone (ChaCha20). All three are published standards; the last two do not come from iOS. The answer is a legal statement, so the team
+   gives it and not this repository.
+6. Look through `app/ios/Runner/PrivacyInfo.xcprivacy` with the privacy owner. It is a draft of what Apple shows about the app.
+
 ## Signing and Firebase
 
 Without these files everything builds and runs; only push and Google sign-in are off.
