@@ -2,13 +2,17 @@ import 'package:edrak/app.dart';
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/fake/fake_backend.dart';
 import 'package:edrak/data/fake/scripts.dart';
+import 'package:edrak/data/local/on_phone.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/features/help/bank_number.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+import '../still_store.dart';
 
 /// The three sizes every page of phase 2 must work in: the phone of the pictures, a small one, and that with 200 % text.
 const sizes = [
@@ -30,6 +34,8 @@ class OpenApp {
     String at = '/chats',
     Size size = const Size(390, 844),
     double text = 1,
+    OnPhone? phone,
+    Future<bool> Function(String number)? dial,
   }) async {
     tester.view
       ..physicalSize = size
@@ -39,7 +45,11 @@ class OpenApp {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [clockProvider.overrideWithValue(tester.binding.clock.now)],
+        overrides: [
+          clockProvider.overrideWithValue(tester.binding.clock.now),
+          onPhoneProvider.overrideWithValue(phone ?? MemoryPhone()),
+          if (dial != null) diallerProvider.overrideWithValue(dial),
+        ],
         child: const EdrakApp(),
       ),
     );

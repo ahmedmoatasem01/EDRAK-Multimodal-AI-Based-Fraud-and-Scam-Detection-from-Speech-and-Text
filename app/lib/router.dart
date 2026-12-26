@@ -7,6 +7,7 @@ import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/gallery/dev_menu_screen.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/shield/shield_page.dart';
 import 'package:edrak/features/welcome/welcome_page.dart';
@@ -24,6 +25,7 @@ abstract final class Routes {
   static const call = '/call';
   static const record = '/record';
   static const details = '/details';
+  static const report = '/report';
   static const team = '/team';
 
   static String chat(String id) => '/chat/$id';
@@ -74,7 +76,11 @@ GoRouter edrakRouter() => GoRouter(
     GoRoute(path: Routes.call, builder: (_, _) => const CallScreen()),
     GoRoute(
       path: Routes.help(':id'),
-      builder: (_, _) => const LaterScreen('Help now', task: '2.10'),
+      builder: (_, state) => HelpScreen(state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.report,
+      builder: (_, _) => const LaterScreen('Report', task: '2.20'),
     ),
     GoRoute(
       path: Routes.details,

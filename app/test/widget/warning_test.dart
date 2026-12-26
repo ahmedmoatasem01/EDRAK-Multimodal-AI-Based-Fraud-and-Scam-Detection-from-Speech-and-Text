@@ -10,6 +10,7 @@ import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/protection/warning_place.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -68,15 +69,15 @@ void main() {
       expect(find.byType(EdrakWarningCard), findsOneWidget);
 
       await app.tap(find.text(Texts.shared));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(HelpScreen), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.close));
       await app.until(() => chat().level == Level.helpNow);
       await app.wait();
       expect(find.byType(EdrakWarningCard), findsNothing);
       expect(find.text('You shared your code'), findsOneWidget);
       await app.tap(find.text(Texts.show));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(HelpScreen), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.close));
 
       await app.toTheEnd();
       await app.close();

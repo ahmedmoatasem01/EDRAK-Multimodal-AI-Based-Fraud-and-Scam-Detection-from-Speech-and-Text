@@ -106,3 +106,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.9 | After "I shared it" the call page opens Help now, and the card says "Hang up" once more; closed, its bar opens Help now | As long as the call runs, hanging up is the most important step |
 | 2026-12-25 | 2.9 | The bar back to a call is orange after a warning in it | The same colour as every warning. To be approved at the stop after 2.11 |
 | 2026-12-25 | 2.9 | When a call is no longer checked after a warning, it says "Not checked", not "Flagged". The embers and the card stay | Rule R10: the moving bars beside "Flagged" say that EDRAK still listens |
+| 2026-12-25 | 2.10 | The ticks and the number of the bank are kept in the encrypted storage of the phone, not in the plain settings | Plain settings go into the backup of an Android phone. Both must stay on this phone |
+| 2026-12-25 | 2.10 | A tick holds for 48 hours and belongs to one thing: "Call your bank" about the PIN is not ticked for the card | After a new mistake no step may look done |
+| 2026-12-25 | 2.10 | How long Help now can be opened again comes from the server, which ends HELP NOW after 48 hours (L5). The phone does not count | One clock. If both counted, the warning and the page could disagree |
+| 2026-12-25 | 2.10 | "I shared it" opens the page at once, before the server has answered, also without a connection | These steps cannot wait |
+| 2026-12-25 | 2.10 | On a device that cannot call, "Call" also says "Use the number on your card" | There is no approved text for it, and this one helps |

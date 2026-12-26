@@ -1,10 +1,12 @@
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/design/widgets/footer.dart';
+import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/calls/calls_page.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
+import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:edrak/texts.dart';
@@ -146,6 +148,27 @@ final screenStates = <ScreenState>[
   ScreenState(
     'screen_call_warning_hidden',
     (_) => withData(warnedCall(hidden: true), const CallScreen()),
+  ),
+  ScreenState(
+    'screen_help_now',
+    (_) => withData(helpedChat(), const HelpScreen('chat-bank')),
+    approved: '06_help_now',
+  ),
+  ScreenState(
+    'screen_help_now_step_done',
+    (_) => withData(helpedChat(), const HelpScreen('chat-bank')),
+    approved: '06b_help_now_step_done',
+    act: (tester) => tester.tap(find.bySemanticsLabel(Texts.stepDone(1))),
+  ),
+  ScreenState(
+    'screen_help_now_two_things',
+    (_) => withData(
+      helpedChat(const [
+        HelpItem(action: null, objectType: ObjectType.pin),
+        HelpItem(action: null, objectType: ObjectType.card),
+      ]),
+      const HelpScreen('chat-bank'),
+    ),
   ),
   ScreenState(
     'screen_call_not_checked',

@@ -125,7 +125,7 @@ void main() {
   testWidgets('blocked at HELP NOW, the steps stay', (tester) async {
     final app = await warned(tester);
     await app.tap(find.text(Texts.shared));
-    await app.tap(find.text('Back'));
+    await app.tap(find.bySemanticsLabel(Texts.close));
     await app.until(() => app.data.chats[id]!.level == Level.helpNow);
     final accountId = app.data.chats[id]!.accountId!;
     app.container.read(storeProvider.notifier).block(accountId).ignore();

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/features/help/help_steps.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,6 +79,39 @@ void main() {
         expect(Ask.ofFacts(facts).helpTitle, title, reason: objects);
       }
     }
+  });
+
+  test('the steps of Help now are those of table E.4', () {
+    var before = '';
+    for (final [objects, _, cell] in table('## E.4')) {
+      final rows = cell == 'The same three rows' ? before : before = cell;
+      final asks = objects == 'ACCESS_ID, REMOTE_ACCESS'
+          ? [Ask.accessId, Ask.remoteAccess]
+          : [for (final facts in factsOf(objects)) Ask.ofFacts(facts)];
+      for (final ask in asks) {
+        expect(
+          [
+            for (final step in HelpStep.of(ask))
+              step.calls ? '${step.text} (C)' : step.text,
+          ],
+          rows.split('/').map((row) => row.trim()),
+          reason: objects,
+        );
+      }
+    }
+  });
+
+  test('two things give the steps of both, no row twice, never of a third', () {
+    List<String> texts(List<Ask> done) => [
+      for (final row in helpRows(done)) row.step.text,
+    ];
+    expect(texts([Ask.pin, Ask.card, Ask.otp]), [
+      'Call your bank',
+      'Block the card',
+      'Change the PIN',
+      'Check recent payments',
+    ]);
+    expect(helpRows([Ask.pin]).first, isNot(helpRows([Ask.card]).first));
   });
 
   test('the first fact that fits makes the reason line, table E.2', () {

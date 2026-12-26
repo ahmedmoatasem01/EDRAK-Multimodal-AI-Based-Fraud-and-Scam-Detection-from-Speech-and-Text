@@ -9,6 +9,7 @@ import 'package:edrak/features/call/call_screen.dart';
 import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
+import 'package:edrak/features/help/help_screen.dart';
 import 'package:edrak/features/protection/warning_texts.dart';
 import 'package:edrak/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,9 +73,9 @@ void main() {
       await app.tap(find.text('Back'));
 
       await app.tap(find.text(Texts.shared));
-      expect(find.byType(LaterScreen), findsOneWidget);
+      expect(find.byType(HelpScreen), findsOneWidget);
       await app.until(() => app.data.call!.warning!.level == Level.helpNow);
-      await app.tap(find.text('Back'));
+      await app.tap(find.bySemanticsLabel(Texts.close));
       // Handing it over is news, so the card is back until the person closes it.
       expect(find.byType(EdrakWarningCard), findsOneWidget);
       await app.tap(find.bySemanticsLabel(Texts.hideWarning));
@@ -83,8 +84,8 @@ void main() {
         findsOneWidget,
       );
       await app.tap(find.text(Texts.show));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
+      expect(find.byType(HelpScreen), findsOneWidget);
+      await app.tap(find.bySemanticsLabel(Texts.close));
 
       final end = find.descendant(
         of: find.byType(EdrakCallDock),

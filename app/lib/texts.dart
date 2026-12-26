@@ -104,6 +104,12 @@ abstract final class Texts {
   static String voiceNote({required bool marked}) => marked
       ? 'Voice note. EDRAK marked the part with the request.'
       : 'Voice note';
+  static const doTheseNow = 'Do these now.';
+  static String progress(int done, int of) => '$done of $of';
+  static String report(String name) => 'Report $name';
+  static const reportScam = 'Report a scam';
+  static const numberOnCard = 'Use the number on your card';
+  static const close = 'Close';
   static String stepDone(int number) => 'Mark step $number as done';
   static String stepNotDone(int number) => 'Mark step $number as not done';
 }
