@@ -5,7 +5,7 @@ import json
 from urllib.parse import quote
 
 import pytest
-from edrak_server.scan import by_shape, by_value, main, words_of
+from edrak_server.scan import by_shape, by_value, in_bytes, main, words_of
 
 
 @pytest.mark.parametrize(
@@ -42,6 +42,13 @@ def test_it_sees_every_kind(text, kind):
 )
 def test_it_leaves_the_rest_alone(text):
     assert not by_shape(text)
+
+
+def test_chance_in_something_encrypted_is_no_email():
+    assert not in_bytes(b"\x93\x01\xffa@b.cd\xfe\x00\x9c", by_shape)
+    # Something that was never encrypted is still seen, and so is every value that is looked for by itself.
+    assert in_bytes(b'\x00\xff{"text": "nour@mail.example"}\xfe', by_shape) == {"email": 1}
+    assert in_bytes(b"\x00\xff551802\xfe", by_value(["551802"])) == {"value 1": 1}
 
 
 VALUE = "Tr0ub4dor&3 أمي"
