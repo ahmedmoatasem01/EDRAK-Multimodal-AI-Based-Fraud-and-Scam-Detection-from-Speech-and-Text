@@ -43,6 +43,8 @@ sed '/^=== public ===$/,$d' $work/keys > $work/private.asc
 sed '1,/^=== public ===$/d' $work/keys > $work/public.asc
 export EDRAK_BACKUP_KEY=.check/public.asc EDRAK_BACKUP_DIR=.check/backups
 
+# When a step fails: what these two said. Every name and key here is made up.
+trap '"${compose[@]}" ps -a; "${compose[@]}" logs --tail 60 caddy livekit' ERR
 "${compose[@]}" up -d --build --wait
 # From inside the network of the machine, because on a laptop with Windows its ports are not reachable from outside.
 # It reads the packets, so it must be root there.
