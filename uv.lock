@@ -362,6 +362,7 @@ name = "edrak-ai"
 version = "0.1.0"
 source = { editable = "ai" }
 dependencies = [
+    { name = "jsonschema" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "tokenizers" },
@@ -369,6 +370,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "jsonschema", specifier = "==4.26.0" },
     { name = "numpy", specifier = "==2.5.5" },
     { name = "onnxruntime", specifier = "==1.32.0" },
     { name = "tokenizers", specifier = "==1.0.1" },

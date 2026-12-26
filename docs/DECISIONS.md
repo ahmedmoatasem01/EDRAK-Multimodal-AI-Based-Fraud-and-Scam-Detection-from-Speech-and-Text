@@ -363,3 +363,5 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 8.8 | The listener hears every microphone of a person, 3 at most. With more the call shows "Not checked" | The other phone plays all of them. Rule R10 |
 | 2026-12-26 | 8.8 | Open for the team, before Google sign-in goes on: whether an address outside Gmail and Workspace needs an email code too | Google itself says that it does not vouch for such an address. Rule R1 would change, and it needs a new text |
 | 2026-12-26 | 8.8 | Open for the team: whether the app hides its content in the list of open apps | It would also stop screenshots, which people need as proof of a scam |
+| 2026-12-26 | 9.1 | The shared test is a part of `edrak_ai`, not only of the tests | The same check runs when a release is put together and when the server takes it (9.4) |
+| 2026-12-26 | 9.1 | It also demands: no words in silence, no connection to another computer, the same answer for the same input, also with 4 readings at once | The server reads for several people at the same time. Words from nothing would warn about nothing |
