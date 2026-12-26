@@ -62,21 +62,57 @@ internal class Notes(
 
     fun clear() = manager.cancel(RING_ID)
 
+    /**
+     * A warning while EDRAK is not on the screen. On a locked phone it opens the page of the call over the lock, when
+     * [fill] and when the person allows that. Otherwise the line stands there. Android makes its sound a short one,
+     * because of the call.
+     */
+    @SuppressLint("MissingPermission")
+    fun warn(
+        callId: String,
+        title: String,
+        line: String,
+        fill: Boolean,
+    ) {
+        makeChannels()
+        // Android opens a page only for a new line, not for one that changes.
+        clearWarning()
+        val open = page(callId, false, warned = fill)
+        val note =
+            NotificationCompat
+                .Builder(context, MESSAGES)
+                .setSmallIcon(icon())
+                .setContentTitle(title)
+                .setContentText(line)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+        if (fill) note.setFullScreenIntent(open, true)
+        manager.notify(WARN_ID, note.build())
+    }
+
+    fun clearWarning() = manager.cancel(WARN_ID)
+
     private fun note(
         channel: String,
         callId: String,
     ) = NotificationCompat
         .Builder(context, channel)
-        .setSmallIcon(context.resources.getIdentifier("ic_notification", "drawable", context.packageName))
+        .setSmallIcon(icon())
         .setCategory(NotificationCompat.CATEGORY_CALL)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setContentIntent(page(callId, false))
         .setOngoing(true)
 
+    private fun icon() = context.resources.getIdentifier("ic_notification", "drawable", context.packageName)
+
     private fun page(
         callId: String,
         answer: Boolean,
+        warned: Boolean = false,
     ): PendingIntent {
         val open =
             context.packageManager
@@ -84,7 +120,10 @@ internal class Notes(
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(Page.CALL, callId)
                 .putExtra(Page.ANSWER, answer)
-        return PendingIntent.getActivity(context, if (answer) 1 else 0, open, FLAGS)
+                .putExtra(Page.WARNED, warned)
+        // Without a number of their own they would be one and the same for Android.
+        val number = if (answer) 1 else if (warned) 2 else 0
+        return PendingIntent.getActivity(context, number, open, FLAGS)
     }
 
     private fun service(
@@ -114,19 +153,28 @@ internal class Notes(
                 context.getString(R.string.edrak_running_call),
                 NotificationManager.IMPORTANCE_LOW,
             )
-        manager.createNotificationChannels(listOf(loud, quiet))
+        // The app makes the same one for its pushes.
+        val messages =
+            NotificationChannel(
+                MESSAGES,
+                context.getString(R.string.edrak_messages),
+                NotificationManager.IMPORTANCE_HIGH,
+            )
+        manager.createNotificationChannels(listOf(loud, quiet, messages))
     }
 
     companion object {
         const val RING_ID = 71
         const val OPEN_ID = 72
         const val TALK_ID = 73
+        const val WARN_ID = 74
 
         /** Like a phone: one second, one second of rest. */
         val PATTERN = longArrayOf(0, 1000, 1000)
 
         private const val LOUD = "calls"
         private const val QUIET = "running_calls"
+        private const val MESSAGES = "messages"
         private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         /** Before Android 14 every app may show a call on the whole screen. */

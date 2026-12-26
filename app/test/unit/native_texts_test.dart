@@ -18,6 +18,7 @@ void main() {
         'edrak_not_in_contacts': Texts.notInContacts,
         'edrak_calls': Texts.calls,
         'edrak_running_call': Texts.runningCall,
+        'edrak_messages': Texts.pushChannel,
       },
     );
   });

@@ -9,6 +9,8 @@ server goes on with the calls that it finds open.
 
 The listener goes in when the room opens and out when the call ends. The call never waits for it: without it the call
 goes on, and the phones show "Not checked" (rule R10).
+
+The engine hears when a call begins and when it ends, whatever ended it (rule L8).
 """
 
 import asyncio
@@ -32,6 +34,7 @@ from edrak_server.services.messages import know
 from edrak_server.services.push import RING_S, Push, Pushes
 from edrak_server.services.queue import Queue
 from edrak_server.services.tokens import Tokens
+from edrak_server.worker import LAST_WORDS_S, Worker
 
 Reason = Literal["hung_up", "declined", "notice_declined", "missed", "busy", "cancelled", "failed"]
 
@@ -59,6 +62,7 @@ class _Running:
     look_at: datetime
     # The person who is called has blocked the caller. Nothing may show it: the caller hears it ring.
     hidden: bool
+    conversation_id: uuid.UUID
     people: tuple[uuid.UUID, uuid.UUID]
     # Since when nobody checks what they say. Null while the listener hears both, and before they talk.
     unchecked_since: datetime | None = None
@@ -76,6 +80,7 @@ class Calls:
         pushes: Pushes,
         tokens: Tokens,
         listeners: Listeners,
+        worker: Worker | None,
         now: Callable[[], datetime],
     ) -> None:
         self._sessions = sessions
@@ -85,11 +90,14 @@ class Calls:
         self._pushes = pushes
         self._tokens = tokens
         self._listeners = listeners
+        self._worker = worker
         self._now = now
         self._running: dict[uuid.UUID, _Running] = {}
         # What waits for the phone of somebody who missed a call, until the end of the call is saved.
         self._missed: dict[uuid.UUID, uuid.UUID] = {}
         self._jobs: set[asyncio.Task[None]] = set()
+        # The last words of a call can come after its end.
+        self._just_over: dict[uuid.UUID, tuple[_Running, datetime]] = {}
 
     # --- What the phones ask for ---
 
@@ -145,7 +153,9 @@ class Calls:
         for one in ended:
             self._after(one)
         if call.state == "ringing":
-            self._running[call.call_id] = _Running("ringing", now, now + _RING_TIME, hidden, (me, other))
+            self._running[call.call_id] = _Running(
+                "ringing", now, now + _RING_TIME, hidden, conversation_id, (me, other)
+            )
             self._tell(call)
             if not hidden:
                 self._ring(call)
@@ -240,6 +250,11 @@ class Calls:
         if call.state == "connected":
             self._tell(call)
 
+    def chat_of(self, call_id: uuid.UUID, speaker: uuid.UUID) -> uuid.UUID | None:
+        """Where the words of this person belong. None: they are not in this call, or it is over."""
+        one = self._running.get(call_id) or self._just_over.get(call_id, (None,))[0]
+        return one.conversation_id if one and speaker in one.people and one.state in _ROOM_IS_OPEN else None
+
     def _count(self, call: m.Call, now: datetime) -> None:
         """The seconds in which nobody checked."""
         running = self._running.get(call.call_id)
@@ -284,7 +299,7 @@ class Calls:
                         rings = call.state == "ringing"
                         since = call.created_at if rings else now
                         people = (call.caller_id, call.callee_id)
-                        one = _Running(call.state, since, now, rings and hidden, people)
+                        one = _Running(call.state, since, now, rings and hidden, call.conversation_id, people)
                         one.unchecked_since = now if call.state == "connected" else None
                         self._running.setdefault(call.call_id, one)
                 return
@@ -294,6 +309,7 @@ class Calls:
 
     async def look_at_all(self) -> None:
         now = self._now()
+        self._just_over = {one: over for one, over in self._just_over.items() if over[1] > now}
         for call_id in [call_id for call_id, one in self._running.items() if one.look_at <= now]:
             try:
                 await self.look(call_id)
@@ -338,7 +354,7 @@ class Calls:
                         call.state, call.connected_at = "connected", now
                         self._count(call, now)
 
-                await self._change(None, call_id, connect)
+                await self._change(None, call_id, connect, begins=True)
         elif state == "connecting":
             seen.look_at = min(seen.look_at, seen.since + _CONNECT_TIME)
             if now >= seen.since + _CONNECT_TIME:
@@ -358,6 +374,7 @@ class Calls:
         call_id: uuid.UUID,
         change: Callable[[m.Call], Reason | None],
         at: datetime | None = None,
+        begins: bool = False,
     ) -> m.Call:
         """[change] moves an open call on, or gives back why it ends. A call that is over stays as it is."""
         async with self._sessions.begin() as db:
@@ -368,9 +385,31 @@ class Calls:
             why = change(call)
             if why is not None:
                 await self._end(db, call, why, at or self._now())
+            elif begins and call.state != before:
+                await self._tell_the_engine(db, call, "call_started", call.connected_at)
         if call.state != before:
             self._after(call)
         return call
+
+    async def _tell_the_engine(self, db: AsyncSession, call: m.Call, what: str, at: datetime) -> None:
+        mine = m.Conversation.conversation_id == call.conversation_id
+        chat = await db.scalar(select(m.Conversation).where(mine).with_for_update())
+        chat.last_seq += 1
+        now = self._now()
+        db.add(
+            m.Event(
+                event_id=uuid.uuid4(),
+                conversation_id=call.conversation_id,
+                seq=chat.last_seq,
+                channel=what,
+                sender_account_id=call.caller_id,
+                call_id=call.call_id,
+                occurred_at=at,
+                received_at=now,
+                analysed_at=None if self._worker else now,
+                dropped=False,
+            )
+        )
 
     async def _end(self, db: AsyncSession, call: m.Call, why: Reason, at: datetime) -> None:
         call.state, call.end_reason, call.ended_at = "ended", why, at
@@ -385,17 +424,26 @@ class Calls:
             "started_at": call.created_at.timestamp(),
             "duration_s": talked,
             "end_reason": why,
-            "warned": False,
         }
-        self._queue.put(db, call.caller_id, "call", content, self._now())
+
+        async def put(who: uuid.UUID) -> uuid.UUID:
+            # Only the person who was warned hears of it.
+            mine = content | {"warned": call.connected_at is not None and await _was_warned(db, call.call_id, who)}
+            return self._queue.put(db, who, "call", mine, self._now())
+
+        if call.connected_at is not None:
+            await self._tell_the_engine(db, call, "call_ended", at)
+        await put(call.caller_id)
         if not self._is_hidden(call):
-            item = self._queue.put(db, call.callee_id, "call", content, self._now())
+            item = await put(call.callee_id)
             if why in _MISSED:
                 self._missed[call.call_id] = item
 
     def _after(self, call: m.Call) -> None:
         """It is saved. Now the others hear of it."""
         self._tell(call)
+        if call.connected_at is not None and self._worker is not None:
+            self._worker.wake(call.conversation_id)
         if call.state != "ended":
             if running := self._running.get(call.call_id):
                 now = self._now()
@@ -408,7 +456,9 @@ class Calls:
             self._live.news_for(account_id)
         if item := self._missed.pop(call.call_id, None):
             self._pushes.missed_call(call.callee_id, call.conversation_id, item)
-        self._running.pop(call.call_id, None)
+        running = self._running.pop(call.call_id, None)
+        if running is not None:
+            self._just_over[call.call_id] = running, self._now() + timedelta(seconds=LAST_WORDS_S)
         if call.notice_callee_at is not None:
             self._later(self._listeners.leave_call(call.call_id))
             self._later(self._rooms.close(call.call_id))
@@ -465,6 +515,18 @@ def _in_call(account_id: uuid.UUID):
 def _talks(account_id: uuid.UUID):
     """Not when it only rings there."""
     return or_(m.Call.caller_id == account_id, and_(m.Call.callee_id == account_id, m.Call.state != "ringing"))
+
+
+async def _was_warned(db: AsyncSession, call_id: uuid.UUID, who: uuid.UUID) -> bool:
+    """During this call."""
+    seen = (
+        select(m.DecisionRow.card_id)
+        .join(m.Card, and_(m.Card.card_id == m.DecisionRow.card_id, m.Card.revision == m.DecisionRow.revision))
+        .join(m.Event, m.Event.event_id == m.Card.event_id)
+        .where(m.Event.call_id == call_id, m.Card.viewer_account_id == who, m.DecisionRow.level != "SAFE")
+        .where(m.DecisionRow.level != "CAUTION")
+    )
+    return bool(await db.scalar(select(seen.exists())))
 
 
 async def _mine(db: AsyncSession, me: uuid.UUID | None, call_id: uuid.UUID, *, lock: bool = False) -> m.Call:

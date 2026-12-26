@@ -31,8 +31,15 @@ class ShellScreen extends ConsumerWidget {
       ..listen(storeProvider.select((data) => data.call), (before, call) {
         final now = call?.warning;
         if (now == null || call!.over || call.hidden) return;
-        if (before?.warning != null && !before!.hidden) return;
         final here = GoRouter.of(context).state.matchedLocation;
+        final app = WidgetsBinding.instance.lifecycleState;
+        final away = app != null && app != AppLifecycleState.resumed;
+        if (away && now.ui.fullScreen && now != before?.warning) {
+          // The phone is about to show it over the lock, where only the page of a call may lie.
+          if (here != Routes.call) context.push(Routes.call);
+          return;
+        }
+        if (before?.warning != null && !before!.hidden) return;
         if (here == Routes.call ||
             here == Routes.chat(call.conversationId) ||
             here == Routes.help(call.conversationId)) {

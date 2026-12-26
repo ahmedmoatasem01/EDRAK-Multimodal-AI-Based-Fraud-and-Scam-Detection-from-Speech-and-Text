@@ -103,10 +103,10 @@ const _ui = DecisionUi(
   badges: [],
   showToOtherParty: false,
 );
-const _loud = DecisionUi(
+DecisionUi _loud({required bool fullScreen}) => DecisionUi(
   sound: true,
   vibrate: true,
-  fullScreen: false,
+  fullScreen: fullScreen,
   protectionNotice: false,
   badges: [],
   showToOtherParty: false,
@@ -119,11 +119,13 @@ DecisionItem decision(
   String object = 'OTP',
   bool? checked = true,
   bool loud = false,
+  bool fullScreen = false,
+  String chat = 'c',
   DateTime? at,
 }) => DecisionItem(
   itemId: 'd$seq',
   decision: Decision(
-    conversationId: 'c',
+    conversationId: chat,
     eventId: event,
     cardId: 'card-$event',
     revision: 0,
@@ -134,7 +136,7 @@ DecisionItem decision(
         ? null
         : Reason(template: 'warn:request', facts: {'object_type': object}),
     help: null,
-    ui: loud ? _loud : _ui,
+    ui: loud ? _loud(fullScreen: fullScreen) : _ui,
     slots: [
       Slot(
         slotId: object,

@@ -2,6 +2,10 @@
 
 What still has to be checked stands in the database (`events.analysed_at` is empty). So nothing is lost when the server
 stops: when it starts again, it goes on with the oldest one (rule L6). A message is delivered without waiting for this.
+
+What is said in a call is different: its words are in memory only, and come provisional before they are final (rule L9).
+Provisional words are tried on what is stored, and only the decision is kept, when it raises the level. The final words
+start from the same place again, so nothing of a word that was heard wrongly stays.
 """
 
 import asyncio
@@ -9,7 +13,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -22,8 +26,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from edrak_server.db import models as m
 from edrak_server.engine import phone_view
-from edrak_server.engine.card_builder import Contact, Said
-from edrak_server.engine.reference.edrak_floor import RECENT_LINK_S
+from edrak_server.engine.card_builder import Contact, Prepared, Said, card_id_of
+from edrak_server.engine.masking import Tail
+from edrak_server.engine.reference.edrak_floor import RANK, RECENT_LINK_S
 from edrak_server.engine.releases import put_into_use
 from edrak_server.engine.session import Engine, Outcome, Person
 from edrak_server.engine.state import VERSION, PersonState, UnknownState
@@ -74,6 +79,46 @@ class Done:
     questions: Sequence[Question] = ()
 
 
+@dataclass(frozen=True)
+class Spoken:
+    """What the listener heard of one stretch of speech so far. Raw, in memory only."""
+
+    call_id: uuid.UUID
+    speaker: uuid.UUID
+    segment_id: str
+    final: bool
+    transcript: Transcript = field(repr=False)
+    start_at: datetime
+    end_at: datetime
+
+
+@dataclass
+class _Growing:
+    """A stretch of speech whose final words are not here yet."""
+
+    event_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    # Null: nothing of it is stored.
+    seq: int | None = None
+    # The words that raised the level, and what each person was told because of them.
+    said: Said | None = field(default=None, repr=False)
+    decisions: dict[uuid.UUID, dict] = field(default_factory=dict)
+    loud: set[uuid.UUID] = field(default_factory=set)
+
+
+@dataclass
+class _InCall:
+    conversation_id: uuid.UUID
+    # The end of what each person said last: a number can go on in their next words.
+    tails: dict[uuid.UUID, Tail | None] = field(default_factory=dict, repr=False)
+    growing: dict[str, _Growing] = field(default_factory=dict)
+
+
+# The last words can come a little after the end of the call.
+LAST_WORDS_S = 10
+# More words than this waiting for the engine are too late to help. The oldest go.
+_MOST_SPEECH = 200
+
+
 class Worker:
     def __init__(
         self,
@@ -105,6 +150,9 @@ class Worker:
         self._chats: dict[uuid.UUID, asyncio.Task[None]] = {}
         self._more: set[uuid.UUID] = set()
         self._asking: set[asyncio.Task[None]] = set()
+        self._speech: dict[uuid.UUID, list[Spoken]] = {}
+        self._calls: dict[uuid.UUID, _InCall] = {}
+        self._ending: set[asyncio.Task[None]] = set()
 
     @property
     def works(self) -> bool:
@@ -122,7 +170,7 @@ class Worker:
 
     async def close(self) -> None:
         """Stops at once. What is not finished is done again after the next start."""
-        tasks = [*self._always, *self._chats.values(), *self._asking]
+        tasks = [*self._always, *self._chats.values(), *self._asking, *self._ending]
         for one in tasks:
             one.cancel()
         for one in tasks:
@@ -172,7 +220,14 @@ class Worker:
             del self._chats[conversation_id]
 
     async def _all(self, conversation_id: uuid.UUID) -> None:
-        while (oldest := await self._oldest(conversation_id)) is not None:
+        while True:
+            oldest = await self._oldest(conversation_id)
+            if oldest is None:
+                if spoken := self._speech.get(conversation_id):
+                    await self._speak(conversation_id, spoken)
+                    continue
+                self._speech.pop(conversation_id, None)
+                break
             # A sound is heard before the transaction, because that takes long.
             heard = None if oldest.note_id is None else await self._listen(oldest)
             done = await self._next(oldest, heard)
@@ -180,6 +235,8 @@ class Worker:
                 self._tell(one)
             await self._notes.remove(done.files)
             self._look_up(oldest.event_id, conversation_id, done.questions)
+            if oldest.channel == "call_ended" and oldest.call_id is not None:
+                self._ends(oldest.call_id)
         for one in await self._end(conversation_id):
             self._tell(one)
 
@@ -234,11 +291,13 @@ class Worker:
         chat = await db.get_one(m.Conversation, event.conversation_id)
         sender_id = event.sender_account_id
         other_id = chat.account_b_id if chat.account_a_id == sender_id else chat.account_a_id
-        content = None if event.dropped else await self._queue.content(db, event.event_id)
-        sender = await _person(db, event.conversation_id, sender_id, other_id)
-        # Without content it is dropped, or the other person blocked the sender in the meantime. Then only the sender
-        # gets a decision, as for any message of their own (rule R8).
-        other = await _person(db, event.conversation_id, other_id, sender_id) if content else None
+        content = await self._content(db, event)
+
+        async def other() -> Person | None:
+            # Without content it is dropped, or the other person blocked the sender in the meantime. Then only the
+            # sender gets a decision, as for any message of their own (rule R8).
+            return await _person(db, event.conversation_id, other_id, sender_id) if content else None
+
         said = Said(
             event_id=event.event_id,
             conversation_id=event.conversation_id,
@@ -247,22 +306,34 @@ class Worker:
             sender=sender_id,
             occurred_at=event.occurred_at,
             text=(content or {}).get("text", ""),
+            call_id=event.call_id,
             note_id=event.note_id,
             part=1 if event.note_id else None,
         )
         if event.note_id is not None:
             parts = [_part(said, n, one) for n, one in enumerate(heard, 1)] if heard else [said]
-            return await _run(self._engine.analyse_note, parts, sender, other, now=now), []
-        ready, outcomes = await _run(self._engine.analyse, said, sender, other, now=now)
+            sender = await _person(db, event.conversation_id, sender_id, other_id)
+            return await _run(self._engine.analyse_note, parts, sender, await other(), now=now), []
+
+        async def check(sender: Person) -> tuple[Prepared, list[Outcome]]:
+            return await _run(self._engine.analyse, said, sender, await other(), now=now)
+
+        ready, outcomes = await self._answering(db, event.conversation_id, sender_id, other_id, now, check)
         # Nobody asks about a link that never reaches anybody.
-        return outcomes, [Question.about(link) for link in ready.links] if other else []
+        return outcomes, [Question.about(link) for link in ready.links] if content else []
+
+    async def _content(self, db: AsyncSession, event: m.Event) -> dict | None:
+        """What waits for the other person. None: it reaches nobody. The start and the end of a call hold nothing."""
+        if event.dropped:
+            return None
+        return {"text": ""} if event.call_id else await self._queue.content(db, event.event_id)
 
     async def _not_checked(self, db: AsyncSession, event: m.Event, now: datetime) -> list[Outcome]:
         """The same people as in [_check], without a look at the message."""
         chat = await db.get_one(m.Conversation, event.conversation_id)
         me = event.sender_account_id
         other = chat.account_b_id if chat.account_a_id == me else chat.account_a_id
-        waits = None if event.dropped else await self._queue.content(db, event.event_id)
+        waits = await self._content(db, event)
         said = Said(
             event_id=event.event_id,
             conversation_id=event.conversation_id,
@@ -270,6 +341,7 @@ class Worker:
             channel=event.channel,
             sender=me,
             occurred_at=event.occurred_at,
+            call_id=event.call_id,
             note_id=event.note_id,
             part=1 if event.note_id else None,
         )
@@ -296,6 +368,208 @@ class Worker:
         if one.s1_output is not None:
             db.add(m.S1Output(**key, release_id=self._release_id, body=one.s1_output))
         await self._save_decision(db, whose, event.event_id, one, now)
+
+    # --- What is said in a call (rule L9) ---
+    def heard_in_call(self, conversation_id: uuid.UUID, spoken: Spoken) -> None:
+        """Only the newest words of each stretch count, so a slow engine does not fall behind."""
+        waiting = self._speech.setdefault(conversation_id, [])
+        place = next((n for n, one in enumerate(waiting) if one.segment_id == spoken.segment_id), None)
+        if place is None:
+            waiting.append(spoken)
+            del waiting[:-_MOST_SPEECH]
+        elif not waiting[place].final:
+            waiting[place] = spoken
+        self.wake(conversation_id)
+
+    async def _speak(self, conversation_id: uuid.UUID, waiting: list[Spoken]) -> None:
+        one = waiting.pop(0)
+        memory = self._calls.setdefault(one.call_id, _InCall(conversation_id))
+        grows = memory.growing.setdefault(one.segment_id, _Growing())
+        try:
+            try:
+                told = await self._try_speech(one, memory, grows)
+                self._count(broken=0)
+            except Exception as error:
+                if _comes_back(error):
+                    raise
+                ids = {"call_id": one.call_id, "conversation_id": conversation_id}
+                log("engine_broken", level=logging.ERROR, error=error.__cause__ or error, **ids)
+                self._count(broken=self._broken + 1)
+                # Something of it is stored already: then that stays.
+                told = await self._try_speech(one, memory, grows, broken=True) if one.final and not grows.seq else []
+        except Exception:
+            if not any(later.segment_id == one.segment_id for later in waiting):
+                waiting.insert(0, one)
+            raise
+        if one.final:
+            memory.growing.pop(one.segment_id, None)
+        for news in told:
+            self._tell(news)
+
+    async def _try_speech(self, one: Spoken, memory: _InCall, grows: _Growing, *, broken: bool = False) -> list[News]:
+        conversation_id = memory.conversation_id
+        async with self._sessions.begin() as db:
+            await _alone(db, conversation_id)
+            now = self._now()
+            call = await db.get_one(m.Call, one.call_id)
+            other_id = call.callee_id if call.caller_id == one.speaker else call.caller_id
+            chat = await db.get_one(m.Conversation, conversation_id)
+            said = Said(
+                event_id=grows.event_id,
+                conversation_id=conversation_id,
+                seq=grows.seq or chat.last_seq + 1,
+                channel="call_segment",
+                sender=one.speaker,
+                # By the clock of the listener. It can be a little wrong.
+                occurred_at=min(one.end_at, now),
+                call_id=one.call_id,
+                **_since_the_start(one, call.connected_at or one.start_at),
+            )
+            tail = None
+            if broken:
+                event = _event_of(said, now)
+                outcomes = await self._not_checked(db, event, now)
+            else:
+                how = {
+                    "now": now,
+                    "tail": memory.tails.get(one.speaker),
+                    "revisions": await _revisions(db, grows.event_id, (one.speaker, other_id)),
+                    "provisional": not one.final,
+                }
+
+                async def hear(sender: Person) -> tuple[Prepared, list[Outcome]]:
+                    other = await _person(db, conversation_id, other_id, one.speaker)
+                    return await _run(self._engine.hear, said, sender, other, **how)
+
+                prepared, outcomes = await self._answering(db, conversation_id, one.speaker, other_id, now, hear)
+                tail = prepared.masked.tail
+            if not one.final:
+                outcomes = [
+                    replace(it, state=None)
+                    for it in outcomes
+                    if _rises(it, await _last(db, conversation_id, it.viewer), grows)
+                ]
+            seq = grows.seq
+            if outcomes and seq is None:
+                seq = await self._store_event(db, said, outcomes, now)
+            for it in outcomes:
+                last = await _last(db, conversation_id, it.viewer) if it.viewer in grows.loud else None
+                if last is not None and RANK[it.decision["level"]] <= RANK[last.level]:
+                    # The warning about these words was heard already.
+                    it.decision["ui"] |= {"sound": False, "vibrate": False, "full_screen": False}
+                await self._save(db, _event_of(said, now), it, now)
+                if one.final and it.viewer in grows.decisions:
+                    await _forget_requests(db, it, grows.decisions[it.viewer], now)
+        # It is saved.
+        grows.seq = seq
+        if one.final:
+            memory.tails[one.speaker] = tail
+        elif outcomes:
+            grows.said = said
+        news = _news(conversation_id, grows.event_id, outcomes)
+        if not one.final:
+            grows.decisions |= {it.viewer: it.decision for it in outcomes}
+            grows.loud |= {it.account_id for it in news if it.loud}
+        return news
+
+    async def _store_event(self, db: AsyncSession, said: Said, outcomes: Sequence[Outcome], now: datetime) -> int:
+        """Only now it gets its number: of most provisional words nothing is kept."""
+        mine = m.Conversation.conversation_id == said.conversation_id
+        chat = await db.scalar(select(m.Conversation).where(mine).with_for_update().execution_options(**_FRESH))
+        chat.last_seq += 1
+        for one in outcomes:
+            one.card["seq"] = chat.last_seq
+        event = _event_of(said, now)
+        event.seq = chat.last_seq
+        db.add(event)
+        await db.flush()
+        return chat.last_seq
+
+    async def _answering(
+        self,
+        db: AsyncSession,
+        conversation_id: uuid.UUID,
+        me: uuid.UUID,
+        them: uuid.UUID,
+        now: datetime,
+        check: Callable[[Person], Awaitable[tuple[Prepared, list[Outcome]]]],
+    ) -> tuple[Prepared, list[Outcome]]:
+        """Checks what [me] says or writes. The other person can be in the middle of asking for a code, in words that
+        are not final yet. A number that answers them is hidden and counts, and with it their words stay."""
+        grows = self._holds(conversation_id, me)
+        if grows is not None:
+            memory = self._memory_of(grows)
+            person, _ = await self._with_the_words(db, memory, grows, me, now)
+            found = await check(person)
+            if found[0].masked.masks:
+                return found
+        return await check(await _person(db, conversation_id, me, them))
+
+    def _memory_of(self, grows: _Growing) -> _InCall:
+        return next(one for one in self._calls.values() if any(grows is it for it in one.growing.values()))
+
+    def _holds(self, conversation_id: uuid.UUID, viewer: uuid.UUID) -> _Growing | None:
+        """Words that are not final yet, and because of which this person sees a warning now."""
+        found = [
+            grows
+            for memory in self._calls.values()
+            if memory.conversation_id == conversation_id
+            for grows in memory.growing.values()
+            if viewer in grows.decisions
+        ]
+        return max(found, key=lambda grows: RANK[grows.decisions[viewer]["level"]], default=None)
+
+    def _ends(self, call_id: uuid.UUID) -> None:
+        async def later() -> None:
+            # The engine can still be at work on the last words.
+            await asyncio.sleep(LAST_WORDS_S + _ENGINE_S)
+            await self.settle(call_id)
+
+        task = asyncio.create_task(later())
+        self._ending.add(task)
+        task.add_done_callback(self._ending.discard)
+
+    async def settle(self, call_id: uuid.UUID) -> None:
+        """The call is over. A warning whose final words never came stays as it is: whoever saw it must not see it go
+        away because the connection broke."""
+        memory = self._calls.pop(call_id, None)
+        for grows in memory.growing.values() if memory else ():
+            if grows.said is not None:
+                await _until_it_works(lambda grows=grows: self._keep(memory, grows), call_id=call_id)
+
+    async def _keep(self, memory: _InCall, grows: _Growing) -> None:
+        try:
+            async with self._sessions.begin() as db:
+                await _alone(db, memory.conversation_id)
+                now = self._now()
+                for me in grows.decisions:
+                    _, outcome = await self._with_the_words(db, memory, grows, me, now)
+                    whose = {"conversation_id": memory.conversation_id, "viewer_account_id": me}
+                    await _save_state(db, whose, outcome)
+        except Exception as error:
+            if _comes_back(error):
+                raise
+            log("engine_broken", level=logging.ERROR, error=error.__cause__ or error)
+
+    async def _with_the_words(
+        self, db: AsyncSession, memory: _InCall, grows: _Growing, me: uuid.UUID, now: datetime
+    ) -> tuple[Person, Outcome]:
+        """This person as if the words that raised the level were final."""
+        them = grows.said.sender
+        person = await _person(db, memory.conversation_id, me, them)
+        _, outcomes = await _run(
+            self._engine.hear,
+            grows.said,
+            await _person(db, memory.conversation_id, them, me),
+            person,
+            now=now,
+            tail=memory.tails.get(them),
+            revisions=await _revisions(db, grows.event_id, (them, me)),
+            provisional=True,
+        )
+        outcome = next(one for one in outcomes if one.viewer == me)
+        person.state.previous = outcome.card
+        return person, outcome
 
     # --- What comes in later about its links (rule L4) ---
     def _look_up(self, event_id: uuid.UUID, conversation_id: uuid.UUID, questions: Sequence[Question]) -> None:
@@ -364,6 +638,12 @@ class Worker:
         self, db: AsyncSession, whose: dict, event_id: uuid.UUID, one: Outcome, now: datetime
     ) -> None:
         decision = one.decision
+        holds = self._holds(whose["conversation_id"], one.viewer)
+        if holds is not None and holds.event_id != event_id:
+            # Somebody is still speaking, and their words raised the level. Nothing else takes it back before they end.
+            before = holds.decisions[one.viewer]
+            if RANK[before["level"]] > RANK[decision["level"]]:
+                decision |= {name: before[name] for name in ("level", "slots", "reason", "help")}
         db.add(
             m.DecisionRow(
                 **whose,
@@ -447,7 +727,31 @@ class Worker:
         def did_it(person: Person, **when: Any) -> Outcome | None:
             return self._engine.already_did_it(person, slot_id, **when)
 
-        return await self._by_itself(db, conversation_id, me, now, did_it) is not None
+        if await self._by_itself(db, conversation_id, me, now, did_it) is not None:
+            return True
+        return await self._did_it_while_they_speak(db, conversation_id, me, slot_id, now)
+
+    async def _did_it_while_they_speak(
+        self, db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, slot_id: str | None, now: datetime
+    ) -> bool:
+        """The request stands only in words that are not final yet. Whoever says that they did it is sure of it."""
+        grows = self._holds(conversation_id, me)
+        shown = grows.decisions[me]["slots"] if grows else []
+        asked = next((one for one in shown if slot_id in (None, one["slot_id"])), None)
+        if asked is None:
+            return False
+        person, outcome = await self._with_the_words(db, self._memory_of(grows), grows, me, now)
+        what = asked["action"], asked["object_type"]
+        slot = next((one for one in person.state.tracker.slots if (one["action"], one["object_type"]) == what), None)
+        if slot is None:
+            return False
+        revision = await _next_revision(db, outcome.card["card_id"])
+        one = await _run(self._engine.already_did_it, person, slot["slot_id"], now=now, revision=revision)
+        if one is None:
+            return False
+        whose = {"conversation_id": conversation_id, "viewer_account_id": me}
+        await self._save_decision(db, whose, grows.event_id, one, now)
+        return True
 
     async def _by_itself(
         self,
@@ -503,6 +807,61 @@ class Worker:
             by_itself=row.checked is None,
             with_rules=self._with_rules,
         )
+
+
+# What another transaction changed in the meantime.
+_FRESH = {"populate_existing": True}
+
+
+def _event_of(said: Said, now: datetime) -> m.Event:
+    """The row of what was said in a call. The engine is finished with it when it is stored."""
+    return m.Event(
+        event_id=said.event_id,
+        conversation_id=said.conversation_id,
+        seq=said.seq,
+        channel=said.channel,
+        sender_account_id=said.sender,
+        call_id=said.call_id,
+        occurred_at=said.occurred_at,
+        received_at=now,
+        analysed_at=now,
+        dropped=False,
+    )
+
+
+def _since_the_start(one: Spoken, start: datetime) -> dict[str, Any]:
+    """The words with times that count from the start of the call."""
+    words = one.transcript.words
+    begin = max(0.0, (one.start_at - start).total_seconds())
+    move = begin - words[0].start_s if words else 0.0
+    moved = tuple(replace(w, start_s=max(0.0, w.start_s + move), end_s=max(0.0, w.end_s + move)) for w in words)
+    end = max(begin, (one.end_at - start).total_seconds())
+    return {"transcript": replace(one.transcript, words=moved), "segment": (begin, end)}
+
+
+async def _revisions(db: AsyncSession, event_id: uuid.UUID, people: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    return {one: await _next_revision(db, card_id_of(event_id, one)) for one in people}
+
+
+def _rises(one: Outcome, last: m.DecisionRow | None, grows: _Growing) -> bool:
+    """Whether provisional words tell this person something new: a higher level, or another request with a sound."""
+    level = one.decision["level"]
+    if RANK[level] > RANK[last.level if last else "SAFE"]:
+        return True
+    return one.decision["ui"]["sound"] and one.viewer not in grows.loud and RANK[level] >= RANK["WARN"]
+
+
+async def _forget_requests(db: AsyncSession, one: Outcome, before: dict, now: datetime) -> None:
+    """The final words do not ask for this any more: it was heard wrongly."""
+    there = {slot["slot_id"] for slot in one.state.tracker.slots} if one.state else set()
+    gone = {slot["slot_id"] for slot in before["slots"]} - there
+    if gone:
+        mine = (
+            m.Slot.conversation_id == uuid.UUID(one.card["conversation_id"]),
+            m.Slot.viewer_account_id == one.viewer,
+            m.Slot.slot_id.in_(gone),
+        )
+        await db.execute(update(m.Slot).where(*mine).values(status="dropped", level="SAFE", closed_at=now))
 
 
 def _news(conversation_id: uuid.UUID, event_id: uuid.UUID, outcomes: Sequence[Outcome]) -> list[News]:

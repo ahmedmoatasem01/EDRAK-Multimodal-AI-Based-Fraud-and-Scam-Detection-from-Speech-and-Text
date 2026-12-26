@@ -125,6 +125,34 @@ void main() {
     await app.close();
   });
 
+  testWidgets('with the app not on the screen, the page of the call waits', (
+    tester,
+  ) async {
+    final app = await inCall(tester);
+    await app.tap(find.bySemanticsLabel(Texts.backToChat));
+    expect(find.byType(ChatScreen), findsOneWidget);
+    void goes(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    goes([
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+    await app.until(() => app.data.call!.warning != null);
+    goes([
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    await app.wait();
+    // Also over the chat of this call: a chat must never lie over the lock of the phone.
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(find.byType(EdrakWarningCard), findsOneWidget);
+    await app.toTheEnd();
+    await app.callIsOver();
+    await app.close();
+  });
+
   testWidgets('in the chat of the call the chat shows its own card', (
     tester,
   ) async {

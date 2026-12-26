@@ -43,6 +43,7 @@ public final class CallPart: NSObject, FlutterPlugin {
 
   private let names = Names()
   private let notice = SpokenNotice()
+  private let warning = WarningSound()
   private let controller = CXCallController()
   private let registry = PKPushRegistry(queue: .main)
   private let provider: CXProvider = {
@@ -107,6 +108,11 @@ public final class CallPart: NSObject, FlutterPlugin {
       return
     case "hush":
       notice.stop()
+    case "warn":
+      warning.give(
+        title: said["title"] as? String ?? "", text: said["line"] as? String ?? "",
+        sound: said["sound"] as? Bool ?? false, vibrate: said["vibrate"] as? Bool ?? false,
+        urgent: said["fill"] as? Bool ?? false)
     case "end":
       if let id { end(id, call?.rings == true ? .unanswered : .remoteEnded) }
     case "showCall", "leaveCall", "hide":
@@ -381,7 +387,9 @@ extension CallPart: CXProviderDelegate {
 
   /// Apple switches the sound on itself, a moment later. It only has to know which kind.
   private func prepareSound() {
-    try? AVAudioSession.sharedInstance().setCategory(
-      .playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+    // Without it an iPhone does not vibrate while its microphone is on, and a warning must be felt (plan, rule R4).
+    try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
   }
 }

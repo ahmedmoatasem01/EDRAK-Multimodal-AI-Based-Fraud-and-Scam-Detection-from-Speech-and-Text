@@ -47,11 +47,24 @@ class EdrakCallsPlugin :
             "know" -> Names(context).write(call.argument<Map<String, Any>>("what")!!)
             "forget" -> {
                 Names(context).forget()
+                Notes(context).clearWarning()
                 Calls.end(context)
             }
             "ring" -> Calls.ring(context, Ringing(callId!!, null, name, call.argument<Boolean>("saved")!!))
             "talk" -> Calls.talk(context, Talking(callId!!, name, call.argument<Number>("since")?.toLong()))
             "end" -> Calls.end(context, callId)
+            "warn" -> {
+                fun has(what: String) = call.argument<Boolean>(what)!!
+                val warning =
+                    Warning(
+                        call.argument<String>("title")!!,
+                        call.argument<String>("line")!!,
+                        has("sound"),
+                        has("vibrate"),
+                        has("fill"),
+                    )
+                Calls.warn(context, callId!!, warning)
+            }
             "showCall" -> Calls.page?.showCall()
             "leaveCall" -> Calls.page?.leaveCall(call.argument<Boolean>("ask")!!)
             "hide" -> Calls.page?.activity?.moveTaskToBack(true)

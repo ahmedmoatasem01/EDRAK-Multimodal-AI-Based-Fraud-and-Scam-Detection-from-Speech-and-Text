@@ -93,6 +93,24 @@ abstract final class PhoneCalls {
   static Future<void> end(String callId) =>
       _channel.invokeMethod<void>('end', {'call_id': callId});
 
+  /// A warning while they talk (rule R4): a tone that is part of the sound of the call, a vibration, and a line on the
+  /// phone when the app is not on the screen. [fill]: Android may open the page of the call over the lock.
+  static Future<void> warn(
+    String callId, {
+    required String title,
+    required String line,
+    required bool sound,
+    required bool vibrate,
+    required bool fill,
+  }) => _channel.invokeMethod<void>('warn', {
+    'call_id': callId,
+    'title': title,
+    'line': line,
+    'sound': sound,
+    'vibrate': vibrate,
+    'fill': fill,
+  });
+
   /// Only on an iPhone, where Apple's page hides ours: reads the notice to the person who answered. False when they did
   /// not hear all of it, or when our page is there to ask.
   static Future<bool> speak(String callId, String text) async =>

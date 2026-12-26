@@ -70,7 +70,8 @@ void main() {
       final page = find.byType(CallScreen).evaluate().isNotEmpty;
       final now = call == null
           ? 'RING no call, page: $page'
-          : 'RING ${call.state.name}, page: $page, notice: ${call.noticeOpen}';
+          : 'RING ${call.state.name}, page: $page, '
+                'notice: ${call.noticeOpen}, warned: ${call.warning != null}';
       if (now != said) {
         said = now;
         // ignore: avoid_print
@@ -81,6 +82,11 @@ void main() {
               tester.getCenter(speaker.first) * tester.view.devicePixelRatio;
           // ignore: avoid_print
           print('RING speaker at ${at.dx.round()} ${at.dy.round()}');
+          final back =
+              tester.getCenter(find.bySemanticsLabel(Texts.backToChat).first) *
+              tester.view.devicePixelRatio;
+          // ignore: avoid_print
+          print('RING back at ${back.dx.round()} ${back.dy.round()}');
         }
       }
       if (call != null && call.incoming && call.noticeOpen && page) {

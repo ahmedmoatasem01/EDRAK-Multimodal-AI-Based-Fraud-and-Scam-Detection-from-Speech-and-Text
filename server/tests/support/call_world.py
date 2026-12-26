@@ -148,7 +148,15 @@ def restart(world: World) -> None:
     tools = server.tools
     old = tools.calls
     new = tools.calls = type(old)(
-        tools.sessions, world.rooms, tools.queue, tools.live, tools.pushes, tools.tokens, tools.listeners, tools.now
+        tools.sessions,
+        world.rooms,
+        tools.queue,
+        tools.live,
+        tools.pushes,
+        tools.tokens,
+        tools.listeners,
+        tools.worker,
+        tools.now,
     )
     old._running.clear()
     server.client.portal.call(new._again)
