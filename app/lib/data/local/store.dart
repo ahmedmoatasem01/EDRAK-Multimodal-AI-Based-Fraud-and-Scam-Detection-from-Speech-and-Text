@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/current_call.dart';
+import 'package:edrak/data/local/keeper.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
@@ -35,7 +36,7 @@ final storeProvider = NotifierProvider<Store, StoreData>(Store.new);
 /// The rules of Appendix C are here once, for the fake and for the real back end: an item is kept before its `ack`, a
 /// repeated item changes nothing, the highest `decision_seq` wins, unsent messages go out again after a break.
 ///
-/// It lives in the memory only. The encrypted database comes under it in task 5.2.
+/// It works in the memory. With the real back end a [Keeper] writes every change into the encrypted database.
 class Store extends Notifier<StoreData> {
   /// Without a decision for this long, a message says "Not checked" (rule R10).
   static const textWait = Duration(seconds: 10);
@@ -56,6 +57,7 @@ class Store extends Notifier<StoreData> {
   static const _uuid = Uuid();
 
   late Backend _backend;
+  Keeper? _keeper;
   final _known = <String>{};
   final _readSent = <String, int>{};
   final _feedback = <String, SendFeedback>{};
@@ -72,6 +74,7 @@ class Store extends Notifier<StoreData> {
   @override
   StoreData build() {
     final backend = _backend = ref.watch(backendProvider);
+    _keeper = null;
     _known.clear();
     _readSent.clear();
     _feedback.clear();
@@ -90,9 +93,49 @@ class Store extends Notifier<StoreData> {
       }
       _timers.clear();
     });
-    if (ref.watch(accountHereProvider)) backend.start();
+    if (ref.watch(accountHereProvider)) {
+      final keeper = _keeper = ref.watch(keeperProvider);
+      if (keeper == null) {
+        backend.start();
+      } else {
+        listenSelf((before, after) {
+          if (before != null) keeper.changed(before, after);
+        });
+        unawaited(_restore(keeper, backend));
+      }
+    }
     return const StoreData();
   }
+
+  /// First what the phone kept, then the connection. Otherwise something new could come before the old.
+  Future<void> _restore(Keeper keeper, Backend backend) async {
+    final kept = await keeper.load();
+    if (kept == null || !ref.mounted || !identical(backend, _backend)) return;
+    final (data, known) = kept;
+    _known.addAll(known);
+    final chats = data.chats.map((id, chat) => MapEntry(id, _asNow(chat)));
+    state = data.copyWith(chats: chats);
+    keeper.ready();
+    backend.start();
+  }
+
+  /// What was true only while the app ran.
+  static Chat _asNow(Chat chat) => chat.copyWith(
+    // Their decision did not come in time, or it comes again now.
+    late: {
+      for (final line in chat.lines)
+        if (line.eventId case final event?
+            when chat.facts[event]?.checked == null)
+          event,
+    },
+    lines: [
+      for (final line in chat.lines)
+        // The sound of a note is kept from task 5.6 on.
+        line.state == LineState.sending && line.note != null
+            ? line.inState(LineState.failed)
+            : line,
+    ],
+  );
 
   // --- What the person does ---
 
@@ -603,8 +646,13 @@ class Store extends Notifier<StoreData> {
   void _onMessage(ServerMessage message) {
     switch (message) {
       case ServerItem():
-        if (_known.add(message.itemId)) _onItem(message);
-        _backend.send(Ack(itemIds: [message.itemId]));
+        final id = message.itemId;
+        if (!_known.contains(id)) {
+          _onItem(message);
+          _known.add(id);
+          _keeper?.item(id);
+        }
+        unawaited(_acknowledge(id));
       case Accepted():
         _onAccepted(message);
       case Rejected(:final clientId):
@@ -641,6 +689,15 @@ class Store extends Notifier<StoreData> {
         _onCallUpdate(message);
       case Ready() || Pong() || ServerError():
         break;
+    }
+  }
+
+  /// Only after it is saved: then the server deletes its copy.
+  Future<void> _acknowledge(String itemId) async {
+    final backend = _backend;
+    if (_keeper case final keeper?) await keeper.saved();
+    if (ref.mounted && identical(backend, _backend)) {
+      backend.send(Ack(itemIds: [itemId]));
     }
   }
 
@@ -981,7 +1038,8 @@ class Store extends Notifier<StoreData> {
   }
 
   void _sendLine(String conversationId, ChatLine line) {
-    if (line.note != null) {
+    if (line.note case final note?) {
+      if (!hasNote(note.noteId)) return _fail(line.id);
       unawaited(_uploadNote(conversationId, line));
       return;
     }

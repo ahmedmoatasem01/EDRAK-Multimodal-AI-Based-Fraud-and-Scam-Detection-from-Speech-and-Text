@@ -1,6 +1,7 @@
 import 'package:edrak/app.dart';
 import 'package:edrak/config.dart';
 import 'package:edrak/data/local/on_phone.dart';
+import 'package:edrak/data/local/phone_files.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
@@ -30,6 +31,15 @@ class _Memory implements OnPhone {
 
   @override
   Future<String?> read(String key) async => _values[key];
+
+  @override
+  Future<String?> need(String key) async => _values[key];
+
+  @override
+  Future<void> keep(String key, String value) async => _values[key] = value;
+
+  @override
+  Future<void> clear() async => _values.clear();
 
   @override
   Future<void> write(String key, String? value) async =>
@@ -79,10 +89,15 @@ void main() {
     }
 
     // The app as `main` starts it, with what the phone remembers.
+    ProviderContainer? running;
     Future<void> openApp() async {
       await tester.pumpWidget(const SizedBox());
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+      if (running case final before?) {
+        final files = before.read(phoneFilesProvider);
+        before.dispose();
+        await files.close();
+      }
+      final container = running = ProviderContainer();
       final start = await firstPage(container.read(onPhoneProvider));
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -96,9 +111,8 @@ void main() {
 
     // Nothing of an earlier run.
     final clean = ProviderContainer();
-    for (final key in ['refresh_token', 'joined', 'permissions_seen']) {
-      await clean.read(onPhoneProvider).write(key, null);
-    }
+    await clean.read(onPhoneProvider).clear();
+    await clean.read(phoneFilesProvider).erase();
     clean.dispose();
 
     // Mona joins on her phone.
