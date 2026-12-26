@@ -5,14 +5,17 @@ import 'features/system/app_guard.dart';
 import 'router.dart';
 
 class EdrakApp extends StatefulWidget {
-  const EdrakApp({super.key});
+  const EdrakApp({this.start = Routes.welcome, super.key});
+
+  /// The first page.
+  final String start;
 
   @override
   State<EdrakApp> createState() => _EdrakAppState();
 }
 
 class _EdrakAppState extends State<EdrakApp> {
-  late final _router = edrakRouter();
+  late final _router = edrakRouter(start: widget.start);
 
   @override
   void dispose() {

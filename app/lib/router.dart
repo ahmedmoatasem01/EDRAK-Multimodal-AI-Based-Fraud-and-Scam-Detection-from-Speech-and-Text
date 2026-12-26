@@ -59,7 +59,9 @@ abstract final class Routes {
   static String testPayment(String chatId) => '/test-payment/$chatId';
 }
 
-GoRouter edrakRouter() => GoRouter(
+/// [start] is the first page.
+GoRouter edrakRouter({String start = Routes.welcome}) => GoRouter(
+  initialLocation: start,
   routes: [
     GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomePage()),
     GoRoute(

@@ -144,7 +144,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           _code.clear();
           _show(_Step.code, note: Texts.oldCode);
         default:
-          return false;
+          final page = closedAccountPage(error);
+          if (page == null) return false;
+          context.go(page);
       }
       return true;
     },
