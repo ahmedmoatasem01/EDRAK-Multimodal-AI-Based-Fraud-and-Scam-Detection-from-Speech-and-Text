@@ -123,6 +123,12 @@ class Queue:
             await db.execute(delete(m.QueueItem).where(*mine, or_(m.QueueItem.kind != "message", finished)))
             return [one for one in ticks if one is not None]
 
+    async def content(self, db: AsyncSession, event_id: uuid.UUID) -> dict | None:
+        """The message itself, for the engine. None when it waits no more, or cannot be opened."""
+        mine = (m.QueueItem.event_id == event_id, m.QueueItem.kind == "message")
+        item = await db.scalar(select(m.QueueItem).where(*mine))
+        return None if item is None else self._try(item)
+
     async def analysed(self, db: AsyncSession, event_id: uuid.UUID, now: datetime) -> None:
         """The engine is finished with this message. In the transaction in which its results are saved (rule L6).
 

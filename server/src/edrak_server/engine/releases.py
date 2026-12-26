@@ -85,7 +85,7 @@ async def put_into_use(sessions: async_sessionmaker[AsyncSession], slots: Slots,
         )
         # The program before the last one comes back: its row is there already.
         await db.execute(new.on_conflict_do_update(index_elements=["release_id"], set_={"active": True}))
-    log("release_in_use", release_id=release_id, parent=before)
+    log("release_in_use", release_id=release_id)
     return release_id
 
 

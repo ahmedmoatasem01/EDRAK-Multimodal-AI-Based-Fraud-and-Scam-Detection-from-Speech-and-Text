@@ -321,10 +321,20 @@ def logs() -> Iterator[io.StringIO]:
         one.setLevel(level)
 
 
+def _settings(database: str, folder: Path, **other: Any) -> Settings:
+    notes = str(folder / "notes")
+    return Settings(database_url=database, requests_at_once=10_000, sign_ins_at_once=10_000, note_dir=notes, **other)
+
+
 @pytest.fixture
 def server(database: str, tmp_path: Path) -> Iterator[Server]:
-    settings = Settings(
-        database_url=database, requests_at_once=10_000, sign_ins_at_once=10_000, note_dir=str(tmp_path / "notes")
-    )
-    with TestClient(create_app(settings)) as client:
+    """Without the engine: messages are only carried from phone to phone."""
+    with TestClient(create_app(_settings(database, tmp_path, checking="off"))) as client:
+        yield Server(client)
+
+
+@pytest.fixture
+def checking_server(database: str, tmp_path: Path) -> Iterator[Server]:
+    """The whole server. Everybody also gets decisions."""
+    with TestClient(create_app(_settings(database, tmp_path))) as client:
         yield Server(client)

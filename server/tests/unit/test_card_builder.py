@@ -103,22 +103,29 @@ def test_a_name_that_claims_a_company(name, brand):
 
 
 # --- One message, two cards -------------------------------------------------------------------------------------------
+def _as_dart(text: str, start: int, end: int) -> str:
+    """Dart counts an emoji as two."""
+    return text.encode("utf-16-le")[start * 2 : end * 2].decode("utf-16-le")
+
+
 def test_one_message_two_cards():
     builder = CardBuilder(ScriptLanguageDetector(), BRANDS)
-    said = Said("e", "c", 7, "chat", "sam", START, text="it is 551802, see https://horizonbank.shop/x?code=9 and a.com")
+    text = "it is 551802 \U0001f600, see https://horizonbank.shop/x?code=9 and a.com"
+    said = Said("e", "c", 7, "chat", "sam", START, text=text)
     ready = builder.prepare(said, masking.Asked.by("send the code"))
     mine = builder.card(ready, "sam", Contact("Mona", saved_name="Mona"), now=START)
     hers = builder.card(ready, "mona", Contact("Sam"), now=START)
     for card in (mine, hers):
         assert not golden.problems("card", card)
-        assert card["text"]["masked"] == "it is <OTP_1>, see <URL_1> and <URL_2>"
+        assert card["text"]["masked"] == "it is <OTP_1> \U0001f600, see <URL_1> and <URL_2>"
         assert "551802" not in json.dumps(card)
         assert "/x?" not in json.dumps(card)
     assert (mine["sender_role"], hers["sender_role"]) == ("U", "O")
     assert mine["card_id"] != hers["card_id"]
     assert mine["contact"] != hers["contact"]
     assert [link["registered_domain"] for link in hers["links"]] == ["horizonbank.shop", "a.com"]
-    assert [said.text[a:b] for a, b in ready.places["links"]] == ["https://horizonbank.shop/x?code=9", "a.com"]
+    shown = [_as_dart(text, a, b) for a, b in ready.places["links"]]
+    assert shown == ["https://horizonbank.shop/x?code=9", "a.com"]
     assert "551802" not in repr(ready)
 
 

@@ -3,7 +3,6 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from edrak_ai.registry import Slots
 from fastapi import FastAPI
 
 from edrak_server.api import auth, config, health, live, me, notes, people
@@ -24,14 +23,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
         cleaning = asyncio.create_task(_clean(services))
+        if services.worker is not None:
+            services.worker.start()
         yield
         cleaning.cancel()
+        if services.worker is not None:
+            await services.worker.close()
         await services.pushes.close()
         await services.engine.dispose()
 
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)
     app.state.services = services
-    app.state.slots = Slots()
+    app.state.slots = services.slots
     for part in (auth, config, health, live, me, notes, people):
         app.include_router(part.router, prefix="/v1")
     add_errors(app)

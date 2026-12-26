@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 Environment = Literal["dev", "pilot"]
+OnOff = Literal["on", "off"]
 MailSecurity = Literal["none", "starttls", "tls"]
 
 # The shortest key that the pilot takes. `openssl rand -hex 32` makes one.
@@ -62,6 +63,8 @@ class Settings:
     # For one account. Five minutes are more than a megabyte, and a full disk would stop everybody.
     notes_per_hour: int = 120
 
+    # Whether the server checks messages at all. Off is for tests of the rest: the phones then say so (rule R10).
+    checking: OnOff = "on"
     # The companies whose names scammers use. Empty: server/data/protected_brands.json of this repository.
     brands_file: str = ""
 
