@@ -1,10 +1,12 @@
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/design/widgets/footer.dart';
 import 'package:edrak/features/calls/calls_page.dart';
+import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/shell/shell_screen.dart';
 import 'package:edrak/features/welcome/welcome_screen.dart';
 import 'package:flutter/widgets.dart';
 
+import '../picture_data.dart';
 import '../still_store.dart';
 
 /// A whole page in one state. [approved] is its picture in `design/ui_handoff/screens`, if it has one.
@@ -43,6 +45,27 @@ final screenStates = <ScreenState>[
       onGoogle: _nothing,
       onEmail: _nothing,
       problem: 'No connection. Try again.',
+    ),
+  ),
+  ScreenState(
+    'screen_chats',
+    (_) => _inFrame(EdrakTab.chats, chatsOfThePicture, const ChatsPage()),
+    approved: '02_chats',
+  ),
+  ScreenState(
+    'screen_chats_empty',
+    (_) => _inFrame(
+      EdrakTab.chats,
+      const StoreData(loaded: true, online: true, me: me),
+      const ChatsPage(),
+    ),
+  ),
+  ScreenState(
+    'screen_chats_offline',
+    (_) => _inFrame(
+      EdrakTab.chats,
+      chatsOfThePicture.copyWith(online: false),
+      const ChatsPage(),
     ),
   ),
   ScreenState(

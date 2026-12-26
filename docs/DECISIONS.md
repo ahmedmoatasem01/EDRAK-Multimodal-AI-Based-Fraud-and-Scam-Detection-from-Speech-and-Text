@@ -76,3 +76,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.2 | My message says "Not sent. Try again" when the server refuses it, or when no answer comes for 30 seconds with a connection. Without a connection it waits and says "Sending" | "Messages wait here" is the approved offline text |
 | 2026-12-25 | 2.2 | Buttons whose page comes later open a page for the team that names the task: New chat and New call (2.14), Your profile (2.16) | No button leads nowhere, and nobody takes it for a finished page. None may be left after 2.22 |
 | 2026-12-25 | 2.2 | The line-by-line view of the scripts is gone: the dev menu now starts a script and opens Chats | The real screens show it from here on |
+| 2026-12-25 | 2.3 | "Flagged" shows chats at WARN or HELP NOW, the same ones that carry the "!" mark | The mark and the filter must mean the same. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.3 | The search looks at names and at the words of all messages on the phone, and shows the message it found. Arabic letters that people write in two ways count as the same | It stays on the phone; nothing is sent |
+| 2026-12-25 | 2.3 | New texts: "Nothing found.", the names of days and months, AM and PM (E.6), "{n} unread" (E.7, read aloud) | No approved picture shows them. To be approved at the stop after 2.11 |

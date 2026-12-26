@@ -25,6 +25,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 1.9 | Waits for the team | It needs two Android phones and a Firebase project. Phase 2 goes on meanwhile | 2026-12-25 |
 | 2.1 | Done | Beside `01_welcome.png` it looks the same; the words stand one point lower. The movement of the design runs once. Both buttons are pressed in tests, on screens of 390, 360 and 320 wide, with 100 % and 200 % text, and with all 10 scripts | 2026-12-25 |
 | 2.2 | Done | The frame beside `02c_calls.png` looks the same, apart from the call icon of the round button. Every button is pressed in tests, at 390 and 360 wide, with 100 % and 200 % text. The store reaches the end of all 10 scripts | 2026-12-25 |
+| 2.3 | Done | Beside `02_chats.png` it looks the same; the filters stand one point higher. All 10 scripts play to their end on the page; every button and filter is pressed at 390 and 360 wide, with 100 % and 200 % text | 2026-12-25 |
 
 ## Waiting for the team
 
