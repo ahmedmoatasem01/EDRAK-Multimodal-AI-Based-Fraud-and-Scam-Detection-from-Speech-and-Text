@@ -28,10 +28,62 @@ export EDRAK_LOG_DRIVER=json-file
 # Compose reads this path from the folder of its file.
 export EDRAK_ENV_FILE=.check/env
 compose=(docker compose -p edrak-check --env-file $work/env -f infra/docker-compose.pilot.yml)
-trap '"${compose[@]}" down -v >/dev/null 2>&1; rm -rf $work' EXIT
+backup() { "${compose[@]}" run --rm --no-deps -T backup "$@"; }
+# The files of the backups belong to root, so the container deletes them.
+trap '"${compose[@]}" run --rm --no-deps -T --entrypoint bash backup -c "rm -rf /backups/*" >/dev/null 2>&1
+  "${compose[@]}" down -v >/dev/null 2>&1; rm -rf $work' EXIT
+
+# The keys of the backups. The private one never lies on the real machine.
+mkdir -p $work/backups
+docker run --rm postgres:18 bash -c '
+  export GNUPGHOME=$(mktemp -d)
+  gpg --batch --quiet --passphrase "made up" --quick-gen-key backup@edrak.example rsa3072 encrypt never 2>/dev/null
+  gpg --batch --pinentry-mode loopback --passphrase "made up" --export-secret-keys --armor; echo "=== public ==="; gpg --export --armor' > $work/keys
+sed '/^=== public ===$/,$d' $work/keys > $work/private.asc
+sed '1,/^=== public ===$/d' $work/keys > $work/public.asc
+export EDRAK_BACKUP_KEY=.check/public.asc EDRAK_BACKUP_DIR=.check/backups
 
 "${compose[@]}" up -d --build --wait
 # From inside the network of the machine, because on a laptop with Windows its ports are not reachable from outside.
 docker run --rm -i --network host --entrypoint python edrak-server - < infra/check_pilot.py
 "${compose[@]}" exec -T server python -m edrak_server.cli --member Check invites 1 > /dev/null
+
+# --- A backup comes back (task 8.3) ---
+sql() { "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -qAtU edrak -d edrak "$@"; }
+is() { [[ $2 == "$3" ]] && echo "ok    $1" || { echo "WRONG $1: $2"; exit 1; }; }
+stays=11111111-1111-1111-1111-111111111111 goes=22222222-2222-2222-2222-222222222222
+sql -c "INSERT INTO accounts (account_id, email) VALUES ('$stays', 'stays@mail.example'), ('$goes', 'goes@mail.example')" \
+  -c "INSERT INTO delivery_queue (item_id, recipient_account_id, kind, payload, key_id, expires_at)
+      VALUES (gen_random_uuid(), '$stays', 'message', 'closed', 'a key', now() + interval '1 day')" \
+  -c "INSERT INTO email_codes (code_id, email, code_hash, expires_at) VALUES (gen_random_uuid(), 'stays@mail.example', 'x', now())"
+# One from the start is there already. This one has the two accounts.
+backup now
+file=$(ls $work/backups/edrak-*.dump.gpg)
+is "nobody can read the backup" "$(docker run --rm -i postgres:18 grep -c 'mail.example\|PGDMP' < <(backup raw "$(basename "$file")") || true)" 0
+# After the backup one account is deleted, and the other one gets a name.
+sql -c "UPDATE accounts SET status = 'deleting' WHERE account_id = '$goes'" -c "UPDATE accounts SET display_name = 'New' WHERE account_id = '$stays'"
+"${compose[@]}" exec -T server python - <<'PY'
+import asyncio
+from edrak_server.api.parts import Services
+from edrak_server.config import load_settings
+
+
+async def run() -> None:
+    services = Services(load_settings())
+    await services.deletion.run(services.now())
+    await services.close()
+
+
+asyncio.run(run())
+PY
+is "the account is deleted" "$(sql -c "SELECT count(*) FROM accounts")" 1
+echo "wrong" > $work/passphrase
+if EDRAK_COMPOSE="${compose[*]}" EDRAK_ASK=$work/passphrase bash infra/backup/restore.sh Check "$file" $work/private.asc 2> /dev/null; then exit 1; fi
+is "a wrong passphrase changes nothing" "$(sql -c "SELECT count(*) FROM accounts")" 1
+echo "made up" > $work/passphrase
+EDRAK_COMPOSE="${compose[*]}" EDRAK_ASK=$work/passphrase bash infra/backup/restore.sh Check "$file" $work/private.asc
+is "the backup is back, and the deleted account is deleted again" "$(sql -c "SELECT email, display_name FROM accounts")" "stays@mail.example|"
+is "it holds nothing that waited for a phone, and no code" \
+  "$(sql -c "SELECT (SELECT count(*) FROM delivery_queue) + (SELECT count(*) FROM email_codes)")" 0
+is "the server runs with it" "$(sql -c "SELECT command FROM admin_actions ORDER BY action_id DESC LIMIT 1")" after-restore
 echo "All good."

@@ -971,11 +971,10 @@ async def _last(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID) -> 
 
 
 async def _last_number(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, last: m.DecisionRow | None) -> int:
-    """After 90 quiet days the decisions are gone, and only their last number is left."""
-    if last is not None:
-        return last.decision_seq
-    member = await db.get(m.ConversationMember, (conversation_id, me), **_FRESH)
-    return member.decision_seq if member else 0
+    """After 90 quiet days the decisions are gone, and only their last number is left. After a backup was put back, this
+    number is far above the decisions that are there."""
+    member = await db.get_one(m.ConversationMember, (conversation_id, me), **_FRESH)
+    return max(member.decision_seq, last.decision_seq if last else 0)
 
 
 async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, other: uuid.UUID) -> Person:
@@ -984,8 +983,7 @@ async def _person(db: AsyncSession, conversation_id: uuid.UUID, me: uuid.UUID, o
     state = PersonState.from_json(saved.state, saved.version) if saved else PersonState()
     # A decision that was made while nobody could read the state counts too.
     last = await _last(db, conversation_id, me)
-    if saved is None or last is not None:
-        state.decision_seq = max(state.decision_seq, await _last_number(db, conversation_id, me, last))
+    state.decision_seq = max(state.decision_seq, await _last_number(db, conversation_id, me, last))
     return Person(me, state, await _contact(db, me, other))
 
 

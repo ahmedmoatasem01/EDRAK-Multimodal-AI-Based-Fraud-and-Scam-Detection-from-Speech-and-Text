@@ -94,6 +94,12 @@ def migrate() -> Callable[[str, str, str], None]:
 
 
 @pytest.fixture
+def admin() -> Callable[..., None]:
+    """Commands for the database server itself."""
+    return _admin
+
+
+@pytest.fixture
 def empty_database() -> Iterator[str]:
     _need_database()
     name = f"edrak_test_{uuid.uuid4().hex}"

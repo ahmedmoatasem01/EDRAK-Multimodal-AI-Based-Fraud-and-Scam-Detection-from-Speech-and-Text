@@ -226,7 +226,7 @@ class ConversationMember(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(_account(), primary_key=True)
     delivered_seq: Mapped[int] = mapped_column(BigInteger, server_default="0")
     read_seq: Mapped[int] = mapped_column(BigInteger, server_default="0")
-    # The number of the last decision that was cleaned up. The next one must be higher.
+    # The next decision gets a higher number. Written when old decisions are cleaned up, and after a backup came back.
     decision_seq: Mapped[int] = mapped_column(BigInteger, server_default="0")
 
 

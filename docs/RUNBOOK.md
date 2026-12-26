@@ -1,6 +1,6 @@
 # Running EDRAK
 
-For the team. How to set up a laptop stands in [README.md](../README.md). Back up and restore comes here with task 8.3.
+For the team. How to set up a laptop stands in [README.md](../README.md).
 
 ## The public machine
 
@@ -43,6 +43,9 @@ sudo systemctl restart systemd-journald
 
 A file of the log holds one day and goes as a whole, so no line gets older than 30 days.
 
+Make the key of the backups on your **own** computer, not on the machine (section "Back up and restore"), and put its public half
+into `/etc/edrak/backup-public-key.asc`. Without it the backups fail, and `edrak ps` shows `backup` as unhealthy.
+
 Fill in `.env`. Each key gets its own `openssl rand -hex 32`. Then let the machine take in sound without gaps, and start:
 
 ```
@@ -77,6 +80,45 @@ In these lines `edrak` stands for `docker compose --env-file .env -f infra/docke
 | What happened? | `edrak logs --since 1h server`. No text, email or address of a phone stands there |
 | Stop | `edrak down`. **Never with `-v`: that deletes the database** |
 | The commands below | `edrak exec server python -m edrak_server.cli --member NAME COMMAND` |
+
+## Back up and restore
+
+Every night after 01:00 UTC the container `backup` writes the whole database to `/var/backups/edrak`, one encrypted file a day, and
+deletes it after 30 days. Three things are left out: messages and voice notes that wait for a phone, and sign-in codes. Beside the
+backups lies `deleted-accounts.txt`, the hashes of the accounts that were deleted in the last 30 days, never more than 5 minutes old.
+
+**The key.** Two members of the team make it once, together, on a computer of their own, and choose a passphrase:
+
+```
+gpg --quick-gen-key "EDRAK backups" rsa3072 encrypt never
+gpg --armor --export "EDRAK backups" > backup-public-key.asc
+gpg --armor --export-secret-keys "EDRAK backups" > backup-private-key.asc
+```
+
+Only the public half goes to the machine. The private half and the passphrase stay with two people, in two places. **Without them
+no backup can ever be read.** Whoever breaks into the machine cannot read the backups either.
+
+**A copy elsewhere.** When the disk of the machine dies, the backups on it are gone too. So another computer of the team fetches the
+folder every day. `--delete` matters: without it the copies would live longer than 30 days.
+
+```
+rsync -a --delete root@EDRAK_DOMAIN:/var/backups/edrak/ ~/edrak-backups/
+```
+
+**Every month: try it.** On a laptop, with Docker: `bash infra/check_pilot.sh` makes a backup and brings it back. And look at the
+newest real file: `edrak logs backup` says when it was written and how large it is.
+
+**Bringing one back.** Everything that happened after that night is lost: names, blocks, new accounts, messages that waited. The chats
+on the phones stay. Everybody may have to sign in again. Keep the old `.env`: with another `EDRAK_HASH_KEY` nobody can sign in,
+and deleted accounts would come back.
+
+1. Copy the private key to the machine, into `/root`.
+2. `bash infra/backup/restore.sh NAME /var/backups/edrak/edrak-2026-12-26.dump.gpg /root/backup-private-key.asc`, with your own name.
+   It reads the backup into a second database first, so a wrong key or a broken file changes nothing. Then it deletes again the
+   accounts that were deleted after that night, and lets the numbers of messages and warnings go on above those that the phones know.
+   On a new machine, put `deleted-accounts.txt` from the copy into the folder of the backups before.
+3. `shred -u /root/backup-private-key.asc`.
+4. Open the app on two phones and send a message.
 
 ## Commands of the team
 
