@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Literal, get_args
+from urllib.parse import urlsplit
 
 Environment = Literal["dev", "pilot"]
 OnOff = Literal["on", "off"]
@@ -31,9 +32,10 @@ class Settings:
     note_timeout_s: int = 180
 
     # The simple limit for one address. A whole room of testers can share one, so it is only against floods; the limits
-    # for sign-in and for the search by email are their own (tasks 4.3 and 4.7).
-    requests_per_minute: int = 600
-    requests_at_once: int = 100
+    # for sign-in and for the search by email are their own (tasks 4.3 and 4.7). Measured with tools/load_test.py:
+    # opening the app takes 7 requests, and an iPhone that rings asks every 2 seconds. So 40 phones can do both.
+    requests_per_minute: int = 1200
+    requests_at_once: int = 400
     sign_ins_per_minute: int = 20
     sign_ins_at_once: int = 60
     # Searches for a person by email. More would let somebody go through a list of addresses.
@@ -113,6 +115,12 @@ class Settings:
     mail_from: str = "EDRAK <codes@edrak.example>"
 
 
+def _stays_private(url: str) -> bool:
+    """With TLS, or inside this computer."""
+    parts = urlsplit(url)
+    return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in ("127.0.0.1", "localhost", "::1"))
+
+
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     environ = os.environ if environ is None else environ
     values: dict[str, object] = {}
@@ -144,6 +152,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
                 raise SettingsError(f"EDRAK_{one.name.upper()} must have {_KEY_LENGTH} characters or more")
         if not settings.livekit_url.startswith("wss://"):
             raise SettingsError("Outside development EDRAK_LIVEKIT_URL must be set and start with wss://")
+        for name in ("livekit_api_url", "apns_url"):
+            if not _stays_private(getattr(settings, name)):
+                raise SettingsError(f"Outside development EDRAK_{name.upper()} must start with https://")
         if settings.mail_security == "none":
             raise SettingsError("Outside development EDRAK_MAIL_SECURITY must be starttls or tls")
     return settings

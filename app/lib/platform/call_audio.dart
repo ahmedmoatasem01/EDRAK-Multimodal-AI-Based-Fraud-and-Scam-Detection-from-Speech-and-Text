@@ -159,6 +159,9 @@ class LiveKitCall implements CallAudio {
       ..on<RoomReconnectedEvent>((_) => tell(CallSound.flows))
       ..on<RoomDisconnectedEvent>((_) => tell(CallSound.lost));
     try {
+      if (Config.needsTls && !Config.hasTls(access.livekitUrl)) {
+        throw const NoSound();
+      }
       if (_turn case final turn?) await _waitForTurn(turn);
       // First the ear, so that nothing private comes out of the loudspeaker for a moment.
       await _speaker(on: speaker);

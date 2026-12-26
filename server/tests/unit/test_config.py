@@ -68,3 +68,12 @@ def test_a_secret_is_not_shown():
     ]
     assert len(secrets) == 7
     assert not [value for value in secrets if value in shown]
+
+
+@pytest.mark.parametrize("name", ["EDRAK_LIVEKIT_API_URL", "EDRAK_APNS_URL"])
+def test_the_pilot_talks_to_nobody_outside_without_tls(name):
+    for url in ("http://calls.example", "http://127.0.0.1.calls.example", "calls.example"):
+        with pytest.raises(SettingsError, match=f"{name} must start with https://"):
+            load_settings(PILOT | {name: url})
+    assert load_settings(PILOT | {name: "https://calls.example"})
+    assert load_settings(PILOT | {name: "http://127.0.0.1:7880"})
