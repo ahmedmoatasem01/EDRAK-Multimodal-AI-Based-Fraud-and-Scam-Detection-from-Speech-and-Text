@@ -33,3 +33,10 @@ Future<String> codeFor(String email, {String? old}) async {
   }
   throw StateError('no email came');
 }
+
+/// What `tools/other_phone.py` left for this test. The first word is an invite.
+List<String> get given =>
+    File('/data/data/com.edrakteam.edrak/files/test')
+        .readAsStringSync()
+        .trim()
+        .split(' ');

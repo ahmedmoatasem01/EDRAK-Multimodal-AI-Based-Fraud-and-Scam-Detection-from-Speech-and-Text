@@ -16,7 +16,7 @@ import 'package:edrak/data/repositories/backend.dart';
 import 'package:edrak/data/repositories/live_connection.dart';
 
 /// The real server (Appendix C). Signing in, the profile and people work since task 4.9, the live connection since 5.1.
-/// Messages came with tasks 5.3 to 5.6, warnings with 6.12, and calls come with phase 7.
+/// Messages came with tasks 5.3 to 5.6, warnings with 6.12, and calls with phase 7.
 class ServerBackend implements Backend {
   /// [adapter] and [socket] are for tests.
   ServerBackend({
@@ -102,6 +102,12 @@ class ServerBackend implements Backend {
   Timer? _letGo;
   Timer? _patience;
 
+  /// The app is behind another one, or the phone is locked. During a call it does not [rest].
+  bool _away = false;
+
+  /// The call of this phone, from its first ring to its end. Also after a request: the message can be later.
+  String? _call;
+
   /// Messages of this phone that the server has not answered yet.
   final _unanswered = <String>{};
 
@@ -126,6 +132,7 @@ class ServerBackend implements Backend {
 
   /// The app is in front again, or the network may be back: does not wait for the next try.
   void wake() {
+    _away = false;
     _letGo?.cancel();
     if (_resting) {
       _resting = false;
@@ -146,8 +153,11 @@ class ServerBackend implements Backend {
   /// connected, and nobody sees what comes in now. What was just sent still gets its answer.
   ///
   /// [online] stays as it is: when the app is back in a moment, nobody reads "No connection" for nothing.
+  ///
+  /// During a call it stays: a warning must reach the person at once, also with another app open (rule R4).
   void rest() {
-    if (_resting) return;
+    _away = true;
+    if (_resting || _call != null) return;
     _resting = true;
     _patience?.cancel();
     if (_unanswered.isEmpty) return _hangUp();
@@ -161,6 +171,15 @@ class ServerBackend implements Backend {
     _shaky = false;
     _connection?.close();
     _connection = null;
+  }
+
+  void _callIs(String id, CallState state) {
+    if (state != CallState.ended) {
+      _call = id;
+    } else if (_call == id) {
+      _call = null;
+      if (_away) rest();
+    }
   }
 
   void _answered(String? clientId) {
@@ -231,6 +250,9 @@ class ServerBackend implements Backend {
         // Nobody would see it. Without an answer the server sends it again, and a push.
         if (_resting && message is ServerItem) return;
         if (!_closed) _messages.add(message);
+        if (message case CallUpdate(:final callId, :final state)) {
+          _callIs(callId, state);
+        }
         if (message case Accepted(:final clientId)) _answered(clientId);
         if (message case Rejected(:final clientId)) _answered(clientId);
       },
@@ -269,6 +291,7 @@ class ServerBackend implements Backend {
     _letGo?.cancel();
     _patience?.cancel();
     _unanswered.clear();
+    _call = null;
     _shaky = false;
     _tries = 0;
     if (!_closed) _online.value = false;
@@ -660,25 +683,54 @@ class ServerBackend implements Backend {
         final answer => Decision.fromJson(_map(answer)),
       };
 
-  // --- Later phases ---
+  // --- Calls ---
 
   @override
-  Future<StartedCall> startCall(NewCall call) => _notYet();
+  Future<StartedCall> startCall(NewCall call) async {
+    final started = StartedCall.fromJson(
+      _map(await _ask('POST', '/calls', call)),
+    );
+    _callIs(started.callId, started.state);
+    return started;
+  }
+
+  Future<CallState> _tell(String callId, String what, [Object? body]) async {
+    final answer = CallStateAnswer.fromJson(
+      _map(await _ask('POST', '/calls/$callId/$what', body)),
+    );
+    _callIs(callId, answer.state);
+    return answer.state;
+  }
+
   @override
-  Future<CallState> answerCall(String callId) => _notYet();
+  Future<CallState> answerCall(String callId) => _tell(callId, 'answer');
+
   @override
-  Future<CallState> declineCall(String callId) => _notYet();
+  Future<CallState> declineCall(String callId) => _tell(callId, 'decline');
+
   @override
-  Future<CallState> cancelCall(String callId) => _notYet();
+  Future<CallState> cancelCall(String callId) => _tell(callId, 'cancel');
+
   @override
-  Future<CallState> endCall(String callId) => _notYet();
+  Future<CallState> endCall(String callId) => _tell(callId, 'end');
+
   @override
   Future<CallState> acceptNotice(String callId, {required bool accept}) =>
-      _notYet();
+      _tell(callId, 'notice', CallNotice(accept: accept));
+
   @override
-  Future<CallAccess> joinCall(String callId) => _notYet();
+  Future<CallAccess> joinCall(String callId) async =>
+      CallAccess.fromJson(_map(await _ask('POST', '/calls/$callId/join')));
+
   @override
-  Future<CallInfo> callInfo(String callId) => _notYet();
+  Future<CallInfo> callInfo(String callId) async {
+    final info = CallInfo.fromJson(_map(await _ask('GET', '/calls/$callId')));
+    _callIs(callId, info.state);
+    return info;
+  }
+
+  // --- Later phases ---
+
   @override
   Future<void> report(Report report) => _notYet();
   @override

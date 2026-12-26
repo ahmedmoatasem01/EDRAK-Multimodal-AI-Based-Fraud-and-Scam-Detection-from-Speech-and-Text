@@ -16,6 +16,7 @@ import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
+import 'package:edrak/platform/call_audio.dart';
 import 'package:edrak/platform/note_microphone.dart';
 import 'package:edrak/platform/warning_signal.dart';
 
@@ -57,6 +58,12 @@ class Store extends Notifier<StoreData> {
   /// "Call ended" stays on the page for this long.
   static const callEndTime = Duration(seconds: 2);
 
+  /// The reason is a whole sentence.
+  static const deafEndTime = Duration(seconds: 6);
+
+  /// Between two tries to get into the sound of a call.
+  static const joinWait = Duration(seconds: 2);
+
   /// So long the notice shows after a break.
   static const noticeTime = Duration(seconds: 5);
 
@@ -82,12 +89,18 @@ class Store extends Notifier<StoreData> {
   final _callsToEnd = <String>{};
   int _callNumber = 0;
 
+  /// The call whose sound this phone wants.
+  String? _joined;
+  late CallAudio _audio;
+
   /// How far the clock of the server is ahead of this phone (rule R6).
   Duration _ahead = Duration.zero;
 
   @override
   StoreData build() {
     final backend = _backend = ref.watch(backendProvider);
+    _audio = ref.watch(callAudioProvider);
+    _joined = null;
     _keeper = null;
     _known.clear();
     _toAcknowledge.clear();
@@ -108,6 +121,7 @@ class Store extends Notifier<StoreData> {
     ref.onDispose(() {
       backend.online.removeListener(online);
       unawaited(messages.cancel());
+      unawaited(_audio.leave());
       for (final timer in _timers.values) {
         timer.cancel();
       }
@@ -484,6 +498,10 @@ class Store extends Notifier<StoreData> {
     _changeCall((call) => call.copyWith(noticeOk: true));
     if (starts) return _place(state.call!);
     final backend = _backend;
+    if (!await _mayListen(call, backend)) {
+      if (_isNow(call, backend)) endCall(deaf: true);
+      return;
+    }
     try {
       await _answering;
       await backend.acceptNotice(call.callId!, accept: true);
@@ -529,6 +547,15 @@ class Store extends Notifier<StoreData> {
       state.call?.number == call.number &&
       !state.call!.over;
 
+  /// Asked before anybody waits for this phone.
+  Future<bool> _mayListen(CurrentCall call, Backend backend) async {
+    try {
+      return await _audio.mayListen() && _isNow(call, backend);
+    } on Exception {
+      return false;
+    }
+  }
+
   Future<void> _place(CurrentCall call) async {
     final backend = _backend;
     CurrentCall? mine() {
@@ -537,6 +564,10 @@ class Store extends Notifier<StoreData> {
       return now?.number == call.number ? now : null;
     }
 
+    if (!await _mayListen(call, backend)) {
+      if (_isNow(call, backend)) endCall(deaf: true);
+      return;
+    }
     try {
       final started = await backend.startCall(
         NewCall(
@@ -553,10 +584,15 @@ class Store extends Notifier<StoreData> {
         await _tellEnd(started.callId, ringing: true, incoming: false);
       } else if (now.callId == null) {
         state = state.copyWith(
-          call: () =>
-              now.copyWith(callId: started.callId, state: started.state),
+          call: () => now.copyWith(callId: started.callId),
         );
-        if (started.state == CallState.ended) _callOver();
+        // Busy, for example. The message with the reason can come later than this answer, or never.
+        if (started.state == CallState.ended) {
+          final info = await backend.callInfo(started.callId);
+          if (mine() case final now? when !now.over) {
+            _callOver(now.copyWith(endReason: info.endReason));
+          }
+        }
       }
     } on OfflineException {
       if (mine() case final now? when !now.over) {
@@ -567,7 +603,8 @@ class Store extends Notifier<StoreData> {
     }
   }
 
-  void endCall() {
+  /// [deaf]: the phone does not let EDRAK use the microphone.
+  void endCall({bool deaf = false}) {
     final call = state.call;
     if (call == null || call.over) return;
     if (call.notStarted) return declineNotice();
@@ -581,18 +618,35 @@ class Store extends Notifier<StoreData> {
         ),
       );
     }
-    _callOver(call.copyWith(endReason: EndReason.hungUp));
+    _callOver(call.copyWith(endReason: EndReason.hungUp, deaf: deaf));
   }
 
-  /// The sound follows with the calls of phase 3.
-  void switchSpeaker() =>
-      _changeCall((call) => call.copyWith(speaker: !call.speaker));
+  void switchSpeaker() {
+    _changeCall((call) => call.copyWith(speaker: !call.speaker));
+    if (state.call case final call?) {
+      unawaited(_quietly(_audio.speaker(on: call.speaker)));
+    }
+  }
 
   void hideCallWarning() => _changeCall((call) => call.copyWith(hidden: true));
 
   void showCallWarning() => _changeCall((call) => call.copyWith(hidden: false));
 
-  void switchMute() => _changeCall((call) => call.copyWith(muted: !call.muted));
+  void switchMute() {
+    _changeCall((call) => call.copyWith(muted: !call.muted));
+    if (state.call case final call?) {
+      unawaited(_quietly(_audio.mute(on: call.muted)));
+    }
+  }
+
+  /// The call goes on, also when the phone refuses this.
+  static Future<void> _quietly(Future<void> work) async {
+    try {
+      await work;
+    } on Object {
+      // Its sound says so itself when it is lost.
+    }
+  }
 
   void _changeCall(CurrentCall Function(CurrentCall call) change) {
     final call = state.call;
@@ -606,7 +660,9 @@ class Store extends Notifier<StoreData> {
       checked: false,
     );
     state = state.copyWith(call: () => call);
-    _start('call end', callEndTime, () {
+    _joined = null;
+    unawaited(_quietly(_audio.leave()));
+    _start('call end', call.deaf ? deafEndTime : callEndTime, () {
       if (state.call?.number == call.number) {
         state = state.copyWith(call: () => null);
       }
@@ -717,15 +773,10 @@ class Store extends Notifier<StoreData> {
           .where((key) => key.startsWith('send '))
           .toList()
           .forEach(_stop);
-      if (state.call?.state == CallState.connected) {
-        _changeCall((call) => call.copyWith(reconnecting: true));
-      }
+      if (!_audio.tellsBreaks) _callBreaks();
       return;
     }
-    if (state.call?.reconnecting ?? false) {
-      _changeCall((call) => call.copyWith(reconnecting: false));
-      _noticeAgain();
-    }
+    if (!_audio.tellsBreaks) _callFlows();
     unawaited(_load(all: true));
     for (final chat in state.chats.values) {
       for (final line in chat.lines) {
@@ -1000,7 +1051,10 @@ class Store extends Notifier<StoreData> {
             call.callId == null &&
                 call.conversationId == update.conversationId);
     if (!mine) {
-      if (update.state == CallState.ended || call != null && !call.over) return;
+      // Only what rings is new here. The app was closed in the middle of any other one, and the server ends it.
+      if (update.state != CallState.ringing || call != null && !call.over) {
+        return;
+      }
       _stop('call end');
       _answering = null;
       call = CurrentCall(
@@ -1011,7 +1065,6 @@ class Store extends Notifier<StoreData> {
       final chat = state.chats[update.conversationId];
       if (chat == null || state.personOf(chat) == null) unawaited(_load());
     }
-    final before = call.callId == null ? null : call.state;
     final now = call.copyWith(
       callId: update.callId,
       state: update.state,
@@ -1028,22 +1081,75 @@ class Store extends Notifier<StoreData> {
       return;
     }
     state = state.copyWith(call: () => now);
-    if (update.state == CallState.connecting &&
-        before != CallState.connecting) {
-      unawaited(_join(update.callId));
+    // `connecting` itself can get lost in a break of the connection.
+    final open =
+        update.state == CallState.connecting ||
+        update.state == CallState.connected;
+    if (open && _joined != update.callId) unawaited(_join(update.callId));
+  }
+
+  /// Gets into the sound, again after it was lost, for as long as the server lets the call go on.
+  Future<void> _join(String callId) async {
+    final backend = _backend;
+    final audio = _audio;
+    _joined = callId;
+    bool here() =>
+        ref.mounted && identical(backend, _backend) && _joined == callId;
+
+    while (here()) {
+      try {
+        final access = await backend.joinCall(callId);
+        if (!here()) return;
+        final call = state.call!;
+        await audio.join(
+          access,
+          muted: call.muted,
+          speaker: call.speaker,
+          onChange: (sound) {
+            if (here()) _onSound(callId, sound);
+          },
+        );
+        if (!here()) return await _quietly(audio.leave());
+        // Pressed while it joined.
+        if (state.call case final now?) {
+          if (now.muted != call.muted) await audio.mute(on: now.muted);
+          if (now.speaker != call.speaker) await audio.speaker(on: now.speaker);
+        }
+        return _callFlows();
+      } on BackendException {
+        // The server knows no such call any more.
+        if (here()) endCall();
+        return;
+      } on Exception {
+        await Future<void>.delayed(joinWait);
+      }
     }
   }
 
-  Future<void> _join(String callId) async {
-    final backend = _backend;
-    try {
-      // The way into the audio is used from task 3.4 on.
-      await backend.joinCall(callId);
-    } on Exception catch (error) {
-      if (error is! OfflineException && error is! BackendException) rethrow;
-      if (!ref.mounted || !identical(backend, _backend)) return;
-      if (state.call?.callId == callId) endCall();
+  void _onSound(String callId, CallSound sound) {
+    switch (sound) {
+      case CallSound.flows:
+        _callFlows();
+      case CallSound.breaks:
+        _callBreaks();
+      case CallSound.lost:
+        // When the server closed the room, its message comes too.
+        _callBreaks();
+        _start('call join', joinWait, () {
+          if (_joined == callId) unawaited(_join(callId));
+        });
     }
+  }
+
+  void _callBreaks() {
+    if (state.call?.state != CallState.connected) return;
+    _changeCall((call) => call.copyWith(reconnecting: true));
+  }
+
+  void _callFlows() {
+    if (!(state.call?.reconnecting ?? false)) return;
+    _changeCall((call) => call.copyWith(reconnecting: false));
+    _noticeAgain();
   }
 
   /// Rule R3: after a break the text shows again, and no tap is needed.
