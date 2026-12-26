@@ -356,3 +356,5 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-26 | 8.5 | Only somebody in the own contacts or chats can be reported. For everybody else the answer is `not_found` | The same answer as for an account that does not exist, as in 4.7 |
 | 2026-12-26 | 8.5 | The team does not see who reported, and `suspend` closes the open reports about that account | The team does not need it to decide, and a name could be passed on |
 | 2026-12-26 | 8.5 | Feedback about a decision that the server does not know is answered with `rejected` and its `client_id` | The answer `error` names no message, so the phone sent it again after every break. The contract has `rejected` already |
+| 2026-12-26 | 8.6 | PostgreSQL writes no failed statement into its log any more | It would repeat the values of the statement. The server writes the kind of the error and where it happened |
+| 2026-12-26 | 8.6 | The scan does not use the rules of the masking, and it looks at every new column by itself | A mistake in the masking must not hide itself. Only the seven columns with a person's own data are left out |

@@ -25,6 +25,9 @@ services:
   postgres:
     <<: *service
     image: postgres:18
+    # Its own log would hold the values of a statement that failed. The server writes the kind of the error (task 8.6).
+    command: >-
+      postgres -c log_min_messages=fatal -c log_min_error_statement=panic -c log_error_verbosity=terse
     environment:
       POSTGRES_USER: edrak
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}

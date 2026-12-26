@@ -120,6 +120,24 @@ and deleted accounts would come back.
 3. `shred -u /root/backup-private-key.asc`.
 4. Open the app on two phones and send a message.
 
+## Looking for private values
+
+No card, code, password, ID, phone number or email may stand in the database, a log or a file, except the account's own email and the
+names (SEC-01). Two checks look for them:
+
+- **In CI**, `infra/check_pilot.sh` says made-up private values to the whole public setup, in the chat and in the wrong places, and then
+  looks for them in every table, every log, the voice notes and a backup that it opens. The tests of the server and the listener do the
+  same with a voice note and a call.
+- **On the machine**, once a week and after every update: `bash infra/scan.sh`. It looks for everything with the shape of a private
+  value and takes about a minute. The last line of each part must say `0 found`.
+
+On the computer of the listener, with the file or folder where its output goes:
+`uv run python -m edrak_server.scan files listener.log`. The listener itself writes no file.
+
+**When it finds something,** it says the table or the line and the kind, never the value. Then: stop the server when new ones keep
+coming, find the rule of the masking that missed it (`server/src/edrak_server/engine/masking.py`) and mend it with a test, and delete the
+rows. The backups hold the value for up to 30 days, so delete those that were written since, or keep the fact in the incident notes.
+
 ## Commands of the team
 
 They work on the database of the settings (`EDRAK_DATABASE_URL`), so on a laptop without settings they work on the
