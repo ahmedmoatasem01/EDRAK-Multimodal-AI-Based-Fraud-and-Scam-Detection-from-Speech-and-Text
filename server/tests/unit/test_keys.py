@@ -78,6 +78,15 @@ def test_many_programs_at_once_make_one_key(tmp_path):
     assert len(list(tmp_path.iterdir())) == 1
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Windows does not delete a file that is open")
+def test_many_programs_at_once_destroy_one_key(tmp_path):
+    QueueKeys(tmp_path, START)
+    QueueKeys(tmp_path, after(days=31))
+    with ThreadPoolExecutor(8) as many:
+        found = list(many.map(lambda _: QueueKeys(tmp_path, after(days=60)).known, range(16)))
+    assert {len(one) for one in found} == {1}
+
+
 def test_a_damaged_key_is_no_key(tmp_path):
     QueueKeys(tmp_path, START)
     [first] = tmp_path.iterdir()
