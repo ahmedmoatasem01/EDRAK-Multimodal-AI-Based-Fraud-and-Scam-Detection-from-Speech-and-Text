@@ -25,6 +25,8 @@ from edrak_server.services import crypto
 
 ACCESS_TIME = timedelta(minutes=15)
 REFRESH_TIME = timedelta(days=30)
+# A call rings for 45 seconds. After that the phone still asks how it ended.
+RING_TIME = timedelta(minutes=2)
 LOST_ANSWER_TIME = timedelta(seconds=60)
 _METHOD = "HS256"
 
@@ -131,6 +133,25 @@ class Tokens:
         if use != "access" or ends <= now.timestamp():
             raise ApiError(401, "signed_out")
         return await self._open_session(session_id)
+
+    def ring_token(self, account_id: uuid.UUID, call_id: uuid.UUID, now: datetime) -> str:
+        """For a call push: a closed phone may have no access token ready. It can only read this call and decline it."""
+        claims = {"use": "ring", "sub": str(account_id), "call": str(call_id), "exp": now + RING_TIME}
+        return jwt.encode(claims, self._settings.token_key, algorithm=_METHOD)
+
+    def rings_for(self, token: str, call_id: uuid.UUID, now: datetime) -> uuid.UUID | None:
+        """Whose phone rings with this token. None when it is no such token, too old, or for another call."""
+        try:
+            claims = jwt.decode(
+                token,
+                self._settings.token_key,
+                algorithms=[_METHOD],
+                options={"require": ["sub", "call", "use", "exp"], "verify_exp": False},
+            )
+            fits = claims["use"] == "ring" and claims["call"] == str(call_id) and int(claims["exp"]) > now.timestamp()
+            return uuid.UUID(claims["sub"]) if fits else None
+        except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
+            return None
 
     async def still_in(self, who: Who) -> None:
         """For a live connection, which outlives its access token. Raises the reason when the sign-in has ended."""

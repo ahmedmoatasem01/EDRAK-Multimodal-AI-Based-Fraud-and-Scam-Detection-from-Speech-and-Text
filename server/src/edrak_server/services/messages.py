@@ -112,9 +112,9 @@ class Messages:
             )
             db.add(event)
             await db.flush()
-            await _know(db, me.account_id, other, now)
+            await know(db, me.account_id, other, now)
             if not blocked:
-                await _know(db, other, me.account_id, now)
+                await know(db, other, me.account_id, now)
                 content = {
                     "event_id": str(event.event_id),
                     "conversation_id": str(conversation_id),
@@ -160,7 +160,7 @@ def _check(states: dict[uuid.UUID, str], me: uuid.UUID, other: uuid.UUID) -> Non
         raise Refused("account_gone")
 
 
-async def _know(db: AsyncSession, owner: uuid.UUID, other: uuid.UUID, now: datetime) -> None:
+async def know(db: AsyncSession, owner: uuid.UUID, other: uuid.UUID, now: datetime) -> None:
     """From the first message on they are in each other's list, not saved. It also says since when they write."""
     new = insert(m.Contact).values(
         contact_id=uuid.uuid4(), owner_account_id=owner, contact_account_id=other, first_message_at=now

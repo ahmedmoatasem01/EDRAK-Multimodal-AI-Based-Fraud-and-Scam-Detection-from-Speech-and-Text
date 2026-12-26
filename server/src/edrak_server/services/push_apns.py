@@ -37,8 +37,7 @@ class Apple:
         body = {"aps": {"alert": {"title": push.line}, "sound": "default"}} | push.ids()
         headers = self._headers | {
             "authorization": f"bearer {self._proof()}",
-            # One line on the screen for each chat.
-            "apns-collapse-id": str(push.conversation_id),
+            "apns-collapse-id": push.place(),
         }
         try:
             answer = await self._http.post(f"/3/device/{address}", json=body, headers=headers)

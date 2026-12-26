@@ -22,11 +22,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
-        cleaning = asyncio.create_task(_clean(services))
+        jobs = [asyncio.create_task(_clean(services)), asyncio.create_task(services.calls.run())]
         if services.worker is not None:
             services.worker.start()
         yield
-        cleaning.cancel()
+        for job in jobs:
+            job.cancel()
         if services.worker is not None:
             await services.worker.close()
         await services.sites.close()
