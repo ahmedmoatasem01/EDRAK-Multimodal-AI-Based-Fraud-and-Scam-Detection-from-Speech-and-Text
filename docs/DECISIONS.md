@@ -85,3 +85,8 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 2.4 | The picture has no **+** in the app, so the text field is wider than in the picture | Plan, section 5: no photos and files in version 1 |
 | 2026-12-25 | 2.4 | Pages keep their distance from the edge of the phone itself (camera, gesture line, the three buttons of Android) instead of the fixed 47 of the pictures | The pictures show one iPhone; other phones have other edges |
 | 2026-12-25 | 2.4 | New text "OK" beside "No connection. Try again.", when a voice note cannot be fetched | The message must be closable. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.5 | At HELP NOW the chat shows the orange pill, "You shared your code / Show", and it opens Help now. It cannot be hidden | The pictures show no chat at this level, and the steps must stay one tap away. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.5 | A closed card opens again when the level rises, when a new request at WARN appears, or when the rules ask for a sound. This replaces the row of 2.2 | That is the rule of `docs/reference/PHONE_API_poc.md`, section 3 |
+| 2026-12-25 | 2.5 | The same caution is shown once, not under every message | The server sends it again with every message while it lasts |
+| 2026-12-25 | 2.5 | With large text and an open keyboard the warning card scrolls inside the place that is left | Otherwise its buttons would be outside a small screen |
+| 2026-12-25 | 2.5 | New text: "The site is 1 day old." | "1 days old" is wrong English. To be approved at the stop after 2.11 |

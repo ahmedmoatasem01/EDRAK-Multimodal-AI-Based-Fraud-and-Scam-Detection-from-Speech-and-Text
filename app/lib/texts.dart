@@ -8,9 +8,19 @@ abstract final class Texts {
   static const continueWithGoogle = 'Continue with Google';
   static const useEmail = 'Use email';
 
+  // E.1, used more than once. The rest is in features/protection/warning_texts.dart.
+  static const shared = 'I shared it';
+  static const askOtp = 'your code';
+  static const askPin = 'your PIN';
+  static const askPassword = 'your password';
+  static const askLogin = 'your login';
+  static const askCard = 'your card details';
+  static const askControl = 'control of your phone';
+
   // E.5
   static const search = 'Search';
   static const undo = 'Undo';
+  static const block = 'Block';
   static const show = 'Show';
   static const typing = 'typing';
   static const looksLikeCode = 'Looks like a code. Hold to send.';

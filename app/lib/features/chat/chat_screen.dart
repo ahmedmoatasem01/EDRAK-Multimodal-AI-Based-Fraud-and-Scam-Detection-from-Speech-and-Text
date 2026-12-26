@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/design/motion.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
@@ -21,6 +23,7 @@ import 'package:edrak/features/chat/chat_entries.dart';
 import 'package:edrak/features/chat/chat_header.dart';
 import 'package:edrak/features/chat/chat_line_view.dart';
 import 'package:edrak/features/chat/note_player.dart';
+import 'package:edrak/features/protection/warning_place.dart';
 import 'package:edrak/features/shell/edges.dart';
 import 'package:edrak/features/shell/offline_line.dart';
 import 'package:edrak/features/shell/times.dart';
@@ -122,25 +125,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         child: Column(
           children: [
             Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(child: _list(chat, entries, data)),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: ChatHeader(
-                      person: person,
-                      chat: chat,
-                      onBack: () => context.canPop()
-                          ? context.pop()
-                          : context.go(Routes.chats),
-                      onPerson: _later,
-                      onCall: gone ? null : () => context.push(Routes.call),
-                      onMore: _later,
-                    ),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, box) => Column(
+                  children: [
+                    Expanded(child: _messages(chat, person, data, gone: gone)),
+                    _warning(chat, box.maxHeight),
+                  ],
+                ),
               ),
             ),
             if (data.loaded && !data.online) const OfflineLine(),
@@ -160,16 +151,63 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
-  Widget _list(Chat chat, List<ChatEntry> entries, StoreData data) {
+  Widget _messages(
+    Chat chat,
+    Contact? person,
+    StoreData data, {
+    required bool gone,
+  }) => Stack(
+    children: [
+      Positioned.fill(child: _list(chat, entriesOf(chat))),
+      Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        child: ChatHeader(
+          person: person,
+          chat: chat,
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go(Routes.chats),
+          onPerson: _later,
+          onCall: gone ? null : () => context.push(Routes.call),
+          onMore: _later,
+        ),
+      ),
+    ],
+  );
+
+  /// With large text and an open keyboard the card can be higher than the place that is left. Then it scrolls.
+  Widget _warning(Chat chat, double place) {
+    final most = max(0.0, place - ChatHeader.heightOf(context));
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: most),
+      child: SingleChildScrollView(
+        // The shadow of the card is larger than the card.
+        clipBehavior: most > 400 ? Clip.none : Clip.hardEdge,
+        child: WarningPlace(
+          chat: chat,
+          onBlock: () => context.push(Routes.block),
+          onHelp: () => context.push(Routes.help(_id)),
+          onDetails: () => context.push(Routes.details),
+        ),
+      ),
+    );
+  }
+
+  Widget _list(Chat chat, List<ChatEntry> entries) {
     final now = ref.watch(clockProvider)();
     final count = entries.length;
-    final header = topEdge(context) + 53;
     return ListView.builder(
       controller: _scroll,
       // The newest is number 0, so a chat of 5,000 messages opens at its end at once.
       reverse: true,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(12, header + 8, 12, 10),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        ChatHeader.heightOf(context) + 8,
+        12,
+        10,
+      ),
       itemCount: count,
       findChildIndexCallback: (key) {
         final index = entries.lastIndexWhere(
@@ -194,6 +232,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 child: Center(child: EdrakDayChip(dayName(day, now))),
               ),
               LineEntry(:final line) => ChatLineView(chat: chat, line: line),
+              CautionEntry(:final text) => Center(
+                child: EdrakCautionPill(text),
+              ),
               TypingEntry() => const _TypingBubble(),
             },
           ),

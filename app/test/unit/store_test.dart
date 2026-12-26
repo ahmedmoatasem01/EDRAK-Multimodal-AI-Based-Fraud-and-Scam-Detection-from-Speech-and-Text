@@ -83,7 +83,15 @@ DecisionItem decision(
         : Reason(template: 'warn:request', facts: {'object_type': object}),
     help: null,
     ui: loud ? _loud : _ui,
-    slots: const [],
+    slots: [
+      Slot(
+        slotId: object,
+        action: null,
+        objectType: null,
+        status: 'pending',
+        level: level,
+      ),
+    ],
     text: '',
     checked: checked,
   ),

@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/design/widgets/bubble.dart';
 import 'package:edrak/design/widgets/voice_bubble.dart';
 import 'package:edrak/features/chat/note_player.dart';
@@ -34,6 +37,7 @@ class ChatLineView extends ConsumerWidget {
     void again() =>
         ref.read(storeProvider.notifier).sendAgain(chat.id, line.id);
 
+    final marks = chat.marksOf(line);
     final note = line.note;
     if (note == null) {
       return EdrakBubble(
@@ -41,6 +45,11 @@ class ChatLineView extends ConsumerWidget {
         time: clockTime(context, line.at),
         mine: line.mine,
         state: state,
+        marks: [
+          for (final mark in marks)
+            if (mark case Mark(:final start?, :final end?))
+              TextRange(start: start, end: end),
+        ],
         notChecked: notChecked,
         onRetry: again,
       );
@@ -54,6 +63,7 @@ class ChatLineView extends ConsumerWidget {
     return EdrakVoiceBubble(
       bars: [for (final bar in _bars) bar / 26],
       duration: lengthOf(note.durationS - seconds),
+      marked: markedBars(marks, note.durationS),
       mine: line.mine,
       state: state,
       notChecked: notChecked,
@@ -63,4 +73,26 @@ class ChatLineView extends ConsumerWidget {
       onRetry: again,
     );
   }
+}
+
+/// From the first to the last marked second, at least one bar.
+(int, int)? markedBars(List<Mark> marks, double length) {
+  double? from;
+  double? to;
+  for (final mark in marks) {
+    if (mark case Mark(:final fromS?, :final toS?)) {
+      from = min(from ?? fromS, fromS);
+      to = max(to ?? toS, toS);
+    }
+  }
+  if (from == null || to == null || length <= 0) return null;
+  final first = (from / length * _bars.length).floor().clamp(
+    0,
+    _bars.length - 1,
+  );
+  final end = (to / length * _bars.length).ceil().clamp(
+    first + 1,
+    _bars.length,
+  );
+  return (first, end);
 }

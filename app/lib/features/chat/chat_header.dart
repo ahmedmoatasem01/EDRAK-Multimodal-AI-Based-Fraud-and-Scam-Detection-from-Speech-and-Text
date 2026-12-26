@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,13 @@ class ChatHeader extends StatelessWidget {
   /// Null when this person cannot be called.
   final VoidCallback? onCall;
   final VoidCallback onMore;
+
+  /// How much of the page it covers. Large text makes it higher.
+  static double heightOf(BuildContext context) {
+    final text = MediaQuery.textScalerOf(context);
+    final lines = text.scale(16) * 22 / 16 + text.scale(12) * 16 / 12;
+    return topEdge(context) + 2 + max(51, lines);
+  }
 
   @override
   Widget build(BuildContext context) {

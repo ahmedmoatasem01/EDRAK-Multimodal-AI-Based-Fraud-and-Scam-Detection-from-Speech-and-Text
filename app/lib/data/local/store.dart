@@ -279,11 +279,16 @@ class Store extends Notifier<StoreData> {
     }
   }
 
-  /// A closed card opens again for a stronger warning, for another request, and when the rules ask for a sound.
-  static bool _isNews(Decision before, Decision now) =>
-      now.level.index > before.level.index ||
-      now.ui.sound ||
-      (now.level != Level.safe && !_sameWarning(before, now));
+  /// A closed card opens again when the level rises, when a request at WARN appears that was not there before, and when
+  /// the rules ask for a sound (`docs/reference/PHONE_API_poc.md`, section 3).
+  static bool _isNews(Decision before, Decision now) {
+    if (now.level.index > before.level.index || now.ui.sound) return true;
+    Set<String> open(Decision decision) => {
+      for (final slot in decision.slots)
+        if (slot.level.index >= Level.warn.index) slot.slotId,
+    };
+    return open(now).difference(open(before)).isNotEmpty;
+  }
 
   static bool _sameWarning(Decision a, Decision b) =>
       a.level == b.level &&

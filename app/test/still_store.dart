@@ -1,6 +1,7 @@
 import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store.dart';
 import 'package:edrak/data/local/store_data.dart';
+import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:flutter/widgets.dart';
@@ -23,8 +24,15 @@ class StillStore extends Store {
 
   final StoreData data;
 
+  /// What the page told the server about its warnings.
+  final feedbacks = <(FeedbackKind, String?)>[];
+
   @override
   StoreData build() => data;
+
+  @override
+  void feedback(Decision decision, FeedbackKind kind, {String? slotId}) =>
+      feedbacks.add((kind, slotId));
 }
 
 /// [child] with [data] in the store.
