@@ -433,6 +433,7 @@ final screenStates = <ScreenState>[
     (_) => ProviderScope(
       overrides: [
         pilotProvider.overrideWithValue(true),
+        clockProvider.overrideWithValue(() => pictureTime),
         storeProvider.overrideWith(() => StillStore(chatOfThePicture())),
       ],
       child: const ChatScreen('chat-bank'),
