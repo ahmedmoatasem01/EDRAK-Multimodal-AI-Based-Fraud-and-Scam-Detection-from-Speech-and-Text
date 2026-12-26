@@ -233,3 +233,32 @@ StoreData warnedChat({bool hidden = false, bool blocked = false}) {
     },
   );
 }
+
+CallItem call(
+  String id,
+  DateTime at, {
+  bool incoming = true,
+  int minutes = 0,
+  bool warned = false,
+  EndReason end = EndReason.hungUp,
+}) => CallItem(
+  itemId: 'call-$id',
+  callId: 'call-$id-${at.minute}',
+  conversationId: 'chat-$id',
+  from: incoming ? id : me.accountId,
+  startedAt: at,
+  durationS: minutes * 60,
+  endReason: end,
+  warned: warned,
+);
+
+/// The calls of `02c_calls.png`.
+final StoreData callsOfThePicture = chatsOfThePicture.copyWith(
+  calls: [
+    call('bank', ago(minute: 44), minutes: 2, warned: true),
+    call('b', ago(minute: 20), incoming: false, minutes: 12),
+    call('e', ago(hour: 8, minute: 10), end: EndReason.missed),
+    call('a', ago(hour: 8), minutes: 3),
+    call('j', ago(hour: 7), incoming: false, minutes: 1),
+  ],
+);

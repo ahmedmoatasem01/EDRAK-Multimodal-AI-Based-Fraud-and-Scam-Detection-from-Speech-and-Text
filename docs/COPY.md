@@ -143,6 +143,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Empty Chats | No chats yet. Start one. |
 | Search or filter without a result | Nothing found. |
 | Days and times | Today / Mon to Sun / 12 Dec / 9:41, or 9:41 AM when the phone is set so |
+| Calls list, a call without a talk | Declined, {time} / Busy, {time} / No answer, {time} |
 | Empty Calls | No calls yet. |
 | Empty Shield | No warnings. Good. |
 | Offline | No connection. Messages wait here. |
@@ -182,4 +183,5 @@ Phones read these texts to people who cannot see the screen. They are not visibl
 | My picture at the top | Your profile |
 | Bar over a chat | Back / Call / More |
 | Chat list, the number | {n} unread |
+| Calls list, a row | Call {name} |
 | Call | Speaker / Mute / End call |
