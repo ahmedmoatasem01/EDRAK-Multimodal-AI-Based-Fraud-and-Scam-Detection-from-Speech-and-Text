@@ -6,6 +6,7 @@ import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/avatar.dart';
+import 'package:edrak/design/widgets/one_line.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/design/widgets/typing_dots.dart';
 import 'package:edrak/features/shell/times.dart';
@@ -104,14 +105,7 @@ class PersonName extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Flexible(
-        child: Text(
-          person.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: style,
-        ),
-      ),
+      Flexible(child: EdrakOneLine(person.name, style: style)),
       if (person.verifiedBusiness) ...[
         const SizedBox(width: EdrakSpace.s6),
         const EdrakSeal(),
@@ -142,13 +136,11 @@ class _Preview extends StatelessWidget {
           const SizedBox(width: EdrakSpace.s6),
         ],
         Flexible(
-          child: Text(
+          child: EdrakOneLine(
             // A new line would hide the rest of the message.
             note == null
                 ? line.text!.replaceAll(RegExp(r'\s+'), ' ')
                 : lengthOf(note.durationS),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: EdrakType.note400.copyWith(color: ink),
           ),
         ),

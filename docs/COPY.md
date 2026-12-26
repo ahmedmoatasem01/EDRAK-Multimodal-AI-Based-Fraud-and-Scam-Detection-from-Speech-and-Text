@@ -179,6 +179,7 @@ They are approved together with their screens at the stop after task 2.22.
 | Menu of a message | Copy / Report a scam |
 | Menu of a chat | Report a scam / Report {name} / Block / Unblock |
 | Test payment, only in the pilot | Test payment / This is only a test. No money moves, and nothing you type is kept. / Amount / Pay / Test code / Send / Thanks. Saved. / OK |
+| A person whose name is empty | No name |
 | A list that takes long to come | This takes longer than usual. |
 | System pages | Update EDRAK to go on / You signed in on another phone / Not you? Sign in here again. That signs the other phone out. / This account is suspended / Your account was deleted / Please sign in again / OK |
 | Push | New message / Check this chat before you reply / Missed call / EDRAK call |

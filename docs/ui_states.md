@@ -67,3 +67,14 @@ Pictures of pages that show no state of this list, but a content:
 `screen_person_unknown`, `screen_privacy`, `screen_profile`, `screen_profile_delete`, `screen_shield`, `screen_shield_some_off`,
 `screen_signed_out_deleted`, `screen_signed_out_expired`, `screen_signed_out_otherPhone`, `screen_signed_out_suspended`, `screen_update`,
 `screen_welcome`.
+
+## The longest and strangest content
+
+Task 3.2: names of 80 letters, one word of 80 letters, no name, one letter, Arabic, and Arabic with English. The tests
+`small_phone_test.dart` and `worst_content_test.dart` show every page on a phone of 320 by 568 points, with messages of 4,000 letters.
+
+`screen_worst_chats`, `screen_worst_calls`, `screen_worst_chat_long`, `screen_worst_chat_unbroken`, `screen_worst_chat_none`,
+`screen_worst_chat_letter`, `screen_worst_chat_arabic`, `screen_worst_chat_mixed`, `screen_worst_call_long`, `screen_worst_call_unbroken`,
+`screen_worst_call_none`, `screen_worst_call_letter`, `screen_worst_call_arabic`, `screen_worst_call_mixed`, `screen_worst_person_long`,
+`screen_worst_person_unbroken`, `screen_worst_person_none`, `screen_worst_person_letter`, `screen_worst_person_arabic`,
+`screen_worst_person_mixed`.

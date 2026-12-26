@@ -4,6 +4,7 @@ import 'package:edrak/data/models/parts.dart';
 import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
+import 'package:edrak/texts.dart';
 
 enum LineState { sending, failed, sent }
 
@@ -245,9 +246,22 @@ class StoreData {
   );
 }
 
+final _turning = RegExp('[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]');
+final _spaces = RegExp(r'[\s\p{Cc}]+', unicode: true);
+final _blank = RegExp(
+  r'[\p{Cc}\p{Cf}\p{Z}\u115F\u1160\u2800\u3164\uFFA0]',
+  unicode: true,
+);
+
+/// A name as it is shown. Signs that nobody sees could turn it around or make it look like nothing.
+String shownName(String name) {
+  final seen = name.replaceAll(_turning, '').replaceAll(_spaces, ' ').trim();
+  return seen.replaceAll(_blank, '').isEmpty ? Texts.noName : seen;
+}
+
 extension ContactName on Contact {
   /// My own name for the person comes first.
-  String get name => savedName ?? displayName;
+  String get name => shownName(savedName ?? displayName);
   bool get saved => savedName != null;
 
   /// Which of the five greys the picture has. The same person always gets the same one.

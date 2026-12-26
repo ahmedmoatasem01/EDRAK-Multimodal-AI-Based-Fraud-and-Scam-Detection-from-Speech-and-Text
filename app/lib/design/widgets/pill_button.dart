@@ -112,6 +112,9 @@ class EdrakPillButton extends StatelessWidget {
                   child: Text(
                     text,
                     textAlign: TextAlign.center,
+                    // A long name in it would run over the round ends.
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: style.copyWith(color: ink),
                   ),
                 ),

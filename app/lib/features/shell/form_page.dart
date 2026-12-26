@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:edrak/design/icons.dart';
 import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
+import 'package:edrak/design/widgets/marked_text.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/design/widgets/snackbar.dart';
 import 'package:edrak/features/shell/edges.dart';
@@ -133,13 +134,30 @@ class PageHead extends StatelessWidget {
         child: seal
             ? Row(
                 children: [
-                  Flexible(child: Text(title, style: EdrakType.titleScreen600)),
+                  Flexible(child: _Title(title)),
                   const SizedBox(width: EdrakSpace.s8),
                   const EdrakSeal(size: 20),
                 ],
               )
-            : Text(title, style: EdrakType.titleScreen600),
+            : _Title(title),
       ),
     ],
+  );
+}
+
+/// The title may be a name. A very long one must not push the page away.
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textDirection: directionOf(text),
+    textAlign: TextAlign.left,
+    maxLines: 3,
+    overflow: TextOverflow.ellipsis,
+    style: EdrakType.titleScreen600,
   );
 }

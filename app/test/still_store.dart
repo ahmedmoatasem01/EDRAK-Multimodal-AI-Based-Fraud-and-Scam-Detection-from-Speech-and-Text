@@ -20,9 +20,12 @@ const me = Profile(
 /// The moment of the approved pictures: a Friday, 9:41.
 final pictureTime = DateTime(2026, 12, 25, 9, 41);
 
+/// Puts other content in every picture, for the tests with the longest and strangest content.
+StoreData Function(StoreData data) contentOfPictures = (data) => data;
+
 /// A store that holds still, for pictures and for tests of one page.
 class StillStore extends Store {
-  StillStore(this.data);
+  StillStore(StoreData data) : data = contentOfPictures(data);
 
   final StoreData data;
 
