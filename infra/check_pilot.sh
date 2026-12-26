@@ -54,6 +54,13 @@ said=$("${compose[@]}" run --rm --no-deps -T server python -c "import edrak_ai.m
 [[ $said != *elemetry* ]] || { echo "WRONG ONNX Runtime wants to send something"; exit 1; }
 echo "ok    ONNX Runtime sends nothing to its maker"
 echo "EDRAK_STAND_IN_TEXT=allow" >> $work/env
+# Some of GitHub's machines have a service of their own on 127.0.0.2:443, and Caddy wants the port on every address.
+# There it takes only 127.0.0.1, which is all that this check asks.
+if docker run --rm --network host postgres:18 cat /proc/net/tcp /proc/net/tcp6 | grep -E ':01BB [0-9A-F]+:[0-9A-F]+ 0A ' > /dev/null; then
+  sed "s/^\tadmin off/&\n\tdefault_bind 127.0.0.1/; s/servers :443/servers 127.0.0.1:443/" infra/caddy/Caddyfile > $work/Caddyfile
+  export EDRAK_CADDYFILE=.check/Caddyfile
+  echo "note  something else has port 443 here, so Caddy listens on 127.0.0.1 only"
+fi
 # When a step fails: what these two said. Every name and key here is made up.
 trap '"${compose[@]}" ps -a; "${compose[@]}" logs --tail 60 caddy livekit' ERR
 "${compose[@]}" up -d --wait
