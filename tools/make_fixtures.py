@@ -1,4 +1,5 @@
-"""Makes the example messages in contracts/fixtures/ from the golden set (task 1.7).
+"""Makes the example messages in contracts/fixtures/ (task 1.7) and the conversations of the app's fake back end
+(task 1.8) from the golden set.
 
 People, texts, times and decisions come from the golden conversations: the copied reference rules decide, and their
 `render` writes the text. Only what the golden set does not hold is added here: ids, tokens and addresses, all invented.
@@ -7,6 +8,7 @@ Usage, from anywhere:  uv run python tools/make_fixtures.py          writes the 
                        uv run python tools/make_fixtures.py --check  only compares them
 """
 
+import copy
 import json
 import sys
 import uuid
@@ -55,22 +57,73 @@ def place(text: str, part: str) -> dict:
     return {"start": start, "end": start + utf16(part)}
 
 
-def decisions(conversation: str) -> dict[int, tuple[dict, dict]]:
-    """Card and decision of every event, as in `main` of the reference."""
+def play(conversation: str, unheard: bool = False) -> list[dict]:
+    """Every event with its card and decision, as in `main` of the reference, late facts included.
+
+    `unheard`: no speech model runs, so nobody knows what is said in a voice note.
+    """
     conv = CONVERSATIONS[conversation]
     brands = floor.parse_brands(GOLDEN["conventions"])
     registry, tracker, policy = {}, floor.Tracker(), floor.Policy()
-    last_text, out = {"U": "", "O": ""}, {}
+    last_text, revisions, missed, out = {"U": "", "O": ""}, {}, set(), []
     for ev in conv["events"]:
+        seq = ev.get("revision_of") or ev["seq"]
+        revisions[seq] = revisions.get(seq, -1) + 1
         other = "U" if ev["from"] == "O" else "O"
         cue = floor.cue_context(last_text[other], tracker, ev["from"])
-        card, _ = floor.build_card(conv, ev, brands, cue, f"{conversation}-{ev['seq']:02d}", 0)
-        if ev.get("text"):
+        card, _ = floor.build_card(conv, ev, brands, cue, f"{conversation}-{seq:02d}", revisions[seq])
+        if ev.get("text") and not ev.get("revision_of"):
             last_text[ev["from"]] = ev["text"]
-        read, refs = floor.oracle_s1(card, ev, registry)
+        lost = unheard and ev["channel"] == "voice_note"
+        labels = ev["labels"]
+        if lost:
+            missed |= {request["id"] for request in labels["requests"]}
+            labels = {}
+        elif missed:
+            labels = labels | {"requests": [r for r in labels.get("requests", []) if r["id"] not in missed]}
+        read, refs = floor.oracle_s1(card, ev | {"labels": labels}, registry)
+        if lost:
+            read["read"] = False
         decision, _ = policy.decide(card, read, tracker, tracker.step(card, read, refs))
-        out[ev["seq"]] = (card, json.loads(json.dumps(decision)))
+        out.append(
+            {
+                "seq": seq,
+                "event": ev,
+                "card": card,
+                "decision": as_json(decision),
+                "done": if_done(tracker, policy, card),
+            }
+        )
     return out
+
+
+def as_json(value: dict) -> dict:
+    return json.loads(json.dumps(value))
+
+
+def if_done(tracker: floor.Tracker, policy: floor.Policy, card: dict) -> dict[str, dict]:
+    """What the rules decide when the person now says "I already did it", for each open request.
+
+    The rules get an empty event from the other person, as in rule L5.
+    """
+    out = {}
+    for slot in tracker.slots:
+        if slot["status"] != "pending" or slot["level"] == "SAFE":
+            continue
+        its_tracker, its_policy = copy.deepcopy(tracker), copy.deepcopy(policy)
+        done = next(s for s in its_tracker.slots if s["slot_id"] == slot["slot_id"])
+        done["status"], done["status_at"] = "done", card["occurred_at"]
+        empty = card | {"channel": "chat", "sender_role": "O", "links": [], "masks": [], "speech": None}
+        empty["card_id"] = f"{card['card_id']}-done"
+        empty["text"] = {"masked": "", "language": {"tag": "und", "supported": False}, "source": "none"}
+        read = {"read": False, "tactics": {}, "mentions": [], "marketing": 0.0}
+        out[slot["slot_id"]] = as_json(its_policy.decide(empty, read, its_tracker, [])[0])
+    return out
+
+
+def decisions(conversation: str) -> dict[int, tuple[dict, dict]]:
+    """Card and decision of every message, without the late facts."""
+    return {s["seq"]: (s["card"], s["decision"]) for s in play(conversation) if not s["event"].get("revision_of")}
 
 
 def decision_body(conversation: str, seq: int, marked: tuple[str, ...] = (), voice: dict | None = None) -> dict:
@@ -476,13 +529,92 @@ def listener() -> dict[str, dict]:
     }
 
 
+# --- The scripts of the fake back end (task 1.8) ---
+
+SCRIPTS = ROOT / "app/lib/data/fake/golden_conversations.dart"
+IN_SCRIPTS = ("G01", "G02", "G04", "G05", "G06", "G07", "G10", "G12", "G15", "G18", "G26")
+MARKED = {
+    ("G01", 3): "6-digit code",
+    ("G01", 5): "the code",
+    ("G02", 8): "confirm your card",
+    ("G06", 1): "national ID",
+    ("G07", 3): "code",
+    ("G15", 4): "national ID",
+    ("G18", 1): "3,000 EGP",
+}
+WHAT = ("level", "reason", "help", "ui", "slots")
+
+
+def script(conversation: str) -> str:
+    """One golden conversation with the decisions of the rules, one step on each line."""
+    person = contact(conversation, None)
+    if CONVERSATIONS[conversation]["setup"]["O"]["in_contacts"]:
+        person["saved_name"] = person["display_name"]
+    lines = []
+    for step in play(conversation, unheard=conversation == "G15"):
+        ev, seq, decision, card = step["event"], step["seq"], step["decision"], step["card"]
+        this = event_id(conversation, seq)
+        source = event(conversation, seq)
+        chat, voice = source["channel"] == "chat", source["channel"] == "voice_note"
+        line = {
+            "t_s": float(ev["t_s"]),
+            "mine": ev["from"] == "U",
+            "channel": ev["channel"],
+            "event_id": this,
+            "late": bool(ev.get("revision_of")),
+        }
+        if chat:
+            line["text"] = source["text"]
+        if voice:
+            line["note"] = {"note_id": uid(f"{conversation}-n{seq:02d}"), "duration_s": float(source["duration_s"])}
+        marked = MARKED.get((conversation, seq))
+        marks = [{"event_id": this, **place(source["text"], marked)}] if marked else []
+        line["decision"] = {
+            "card_id": decision["card_id"],
+            "revision": decision["revision"],
+            "checked": decision["checked"],
+            **{key: decision[key] for key in WHAT},
+            "text": floor.render(decision),
+            "links": [
+                {
+                    "event_id": this,
+                    **place(source["text"], source["world"]["url"]),
+                    "site": link["registered_domain"],
+                    "risk": link["risk"],
+                }
+                for link in (card["links"] if chat else [])
+            ],
+            "marks": marks,
+        }
+        line["done"] = {
+            slot: {**{key: done[key] for key in WHAT}, "text": floor.render(done)}
+            for slot, done in step["done"].items()
+        }
+        lines.append(json.dumps(line, ensure_ascii=False))
+    head = json.dumps({"conversation_id": uid(conversation), "person": person}, ensure_ascii=False)
+    return head[:-1] + ', "steps": [\n' + ",\n".join(lines) + "\n]}"
+
+
+def scripts() -> str:
+    body = ",\n".join(f'"{conversation}": {script(conversation)}' for conversation in IN_SCRIPTS)
+    if "'''" in body:
+        raise ValueError("a text would end the Dart string")
+    return (
+        "// Made by tools/make_fixtures.py from the golden set. Do not edit.\n"
+        "// All people, companies and sites are invented.\n\n"
+        "const myAccountId = '" + uid("U") + "';\n\n"
+        "const goldenConversations = r'''\n{\n" + body + "\n}\n''';\n"
+    )
+
+
 def files() -> dict[Path, str]:
     made = {"phone": phone(), "rest": rest(), "listener": listener()}
-    return {
+    out = {
         FIXTURES / folder / f"{name}.json": json.dumps(example, ensure_ascii=False, indent=1) + "\n"
         for folder in FOLDERS
         for name, example in made[folder].items()
     }
+    return out | {SCRIPTS: scripts()}
 
 
 def main() -> int:

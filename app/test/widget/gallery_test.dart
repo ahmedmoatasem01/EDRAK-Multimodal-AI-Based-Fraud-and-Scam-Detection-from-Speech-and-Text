@@ -2,6 +2,7 @@ import 'package:edrak/app.dart';
 import 'package:edrak/design/logo.dart';
 import 'package:edrak/design/theme.dart';
 import 'package:edrak/features/gallery/gallery_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,23 +43,27 @@ void main() {
     });
   }
 
-  testWidgets('in the dev build a tap on the logo opens the gallery', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const EdrakApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(EdrakLogo));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(GalleryScreen), findsOneWidget);
-    expect(find.text(gallerySections.first.name), findsOneWidget);
-    // Down to the end, so that every part is built with its movements.
-    await tester.scrollUntilVisible(
-      find.text(gallerySections.last.items.last.name),
-      600,
-      maxScrolls: 200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'in the dev build the logo opens the menu, and the menu the gallery',
+    (tester) async {
+      await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(EdrakLogo));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Gallery'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(GalleryScreen), findsOneWidget);
+      expect(find.text(gallerySections.first.name), findsOneWidget);
+      // Down to the end, so that every part is built with its movements.
+      await tester.scrollUntilVisible(
+        find.text(gallerySections.last.items.last.name),
+        600,
+        maxScrolls: 200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
