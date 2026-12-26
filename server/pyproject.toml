@@ -34,3 +34,8 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "edrak_server"
+
+[tool.alembic]
+script_location = "%(here)s/migrations"
+# The number first, so that the files stand in their order.
+file_template = "%%(rev)s_%%(slug)s"
