@@ -23,6 +23,7 @@ from collections.abc import Callable
 import uvicorn
 from call_test import Voice
 from edrak_server.db import models as m
+from edrak_server.guard import RateLimit
 from edrak_server.main import create_app
 from edrak_server.services.push import Push
 from other_phone import APP, ROOT, SERVER, Person, Phone
@@ -76,6 +77,8 @@ class Server:
         app = create_app()
         self.tools = app.state.services
         self.tools.pushes.senders["android"] = google
+        # One person calls here more often than the server allows anybody.
+        self.tools.call_limit = RateLimit(60, 100)
         self._web = uvicorn.Server(uvicorn.Config(app, port=8000, log_level="error"))
         self._thread = threading.Thread(target=self._loop.run_until_complete, args=(self._web.serve(),), daemon=True)
         self._thread.start()
@@ -108,6 +111,10 @@ class Listener:
         """The number of this person in the last call."""
         found = re.findall(rf"In the call: (\d+) is {person.account_id}", self._file.read_text("utf-8"))
         return found[-1] if found else None
+
+    def times(self, person: Person) -> int:
+        """In how many calls it heard this person."""
+        return self._file.read_text("utf-8").count(f"is {person.account_id}")
 
     def says(self, person: Person, text: str, *, final: bool = False) -> None:
         self._program.stdin.write(f"{self.hears(person)}{'' if final else '?'} {text}\n".encode())
@@ -567,6 +574,55 @@ class Test:
             self._warned(phone.lock, after)
         finally:
             phone.adb("shell", "appops", "set", APP, "USE_FULL_SCREEN_INTENT", "allow")
+
+    def twenty_calls(self) -> None:
+        """Task 7.10. Ten on the Wi-Fi and ten on the mobile network, with the listener in each of them."""
+        phone, listener = self.phone, Listener()
+        good = 0
+        try:
+            for number in range(20):
+                if number in (0, 10):
+                    phone.adb("shell", "svc", "wifi", "enable" if number == 0 else "disable")
+                    time.sleep(8)
+                where = ("in front", "closed", "closed and locked")[number % 3]
+                before = len(self.failed)
+                print(f"  {number + 1}. {'Wi-Fi' if number < 10 else 'mobile'}, {where}", flush=True)
+                self._one_of_twenty(where, listener)
+                good += len(self.failed) == before
+        finally:
+            listener.stop()
+            phone.adb("shell", "svc", "wifi", "enable")
+        self.check(f"{good} of 20 calls without a failure", good == 20)
+
+    def _one_of_twenty(self, where: str, listener: Listener) -> None:
+        phone = self.phone
+        phone.unlock()
+        phone.adb("logcat", "-c")
+        phone.close_app()
+        if where == "in front":
+            phone.start()
+            phone.wait_for("RING chats", 40)
+        elif where == "closed and locked":
+            phone.lock()
+        times, began = listener.times(self.omar), time.monotonic()
+        call_id = self.call()
+        self.check("it rings", soon(phone.rings, 8))
+        rang = time.monotonic() - began
+        if where != "closed":
+            self.check("the page of the call", soon(lambda: "page: true" in last(phone), 40))
+            time.sleep(1.2)
+        phone.press("Answer", in_shade=where == "closed")
+        self.check("both said yes", soon(lambda: self.state(call_id)[0] in ("connecting", "connected"), 40))
+
+        def meanwhile() -> None:
+            self.check("they talk", self.state(call_id)[0] == "connected")
+            self.check("the listener hears Omar", soon(lambda: listener.times(self.omar) > times, 8))
+            self.omar.ask("POST", f"/calls/{call_id}/end")
+
+        self.talk(call_id, 8, meanwhile)
+        print(f"       it rang after {rang:.1f} s", flush=True)
+        self.check("nothing of EDRAK stays", soon(lambda: not phone.service() and not phone.lines(), 8))
+        phone.adb("shell", "cmd", "statusbar", "collapse")
 
     def in_front(self) -> None:
         phone = self.phone
