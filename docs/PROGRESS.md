@@ -39,6 +39,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 2.12 | Done | Email, code, invite, consent, "Not now" and name. Every button is pressed at 390 and 360 wide, with 100 % and 200 % text; a new account joins on all ten scripts; wrong, old and too many codes; Google with and without an invite. No approved picture exists | 2026-12-25 |
 | 2.13 | Done | Notifications, microphone, full-screen calls, "Test ring", the help for six makers. Every button is pressed at 390 and 360 wide, with 100 % and 200 % text. On the Android 16 emulator: the phone's two questions, a "no" to the microphone, and a ring of 10 seconds. Not checked: a real phone, an iPhone, the menus of the six makers | 2026-12-25 |
 | 2.14 | Done | "New chat", "New call" and "Add by email". Every button is pressed at 390 and 360 wide, with 100 % and 200 % text, on all ten scripts, also an unknown email and no connection. No approved picture exists | 2026-12-25 |
+| 2.15 | Done | The page of a person: save, rename and remove the name, message, call, block, unblock, report, the seal and the official sites, a deleted account. Every button is pressed at 390 and 360 wide, with 100 % and 200 % text; it opens on every script with a conversation. "Report" still leads to the page of task 2.20. No approved picture exists | 2026-12-25 |
 
 ## Waiting for the team
 

@@ -78,7 +78,7 @@ void main() {
         text: text,
       );
       await app.toTheEnd();
-      for (final label in [Texts.more, Texts.recordVoiceNote]) {
+      for (final label in [Texts.recordVoiceNote]) {
         await app.tap(find.bySemanticsLabel(label));
         expect(find.byType(LaterScreen), findsOneWidget, reason: label);
         await app.tap(find.text('Back'));

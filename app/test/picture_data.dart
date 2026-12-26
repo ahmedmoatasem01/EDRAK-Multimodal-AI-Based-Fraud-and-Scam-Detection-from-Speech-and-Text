@@ -25,6 +25,16 @@ Contact person(
   conversationId: 'chat-$id',
 );
 
+const businessWithSites = Contact(
+  accountId: 'bank',
+  displayName: 'Horizon Bank',
+  savedName: 'My bank',
+  verifiedBusiness: true,
+  officialDomains: ['horizonbank.example', 'horizon.example'],
+  blocked: false,
+  conversationId: 'chat-bank',
+);
+
 Decision warning({
   int seq = 1,
   Level level = Level.warn,

@@ -7,6 +7,7 @@ import 'package:edrak/features/chat/chat_screen.dart';
 import 'package:edrak/features/chats/chats_page.dart';
 import 'package:edrak/features/contacts/add_person_page.dart';
 import 'package:edrak/features/contacts/people_page.dart';
+import 'package:edrak/features/contacts/person_page.dart';
 import 'package:edrak/features/gallery/dev_menu_screen.dart';
 import 'package:edrak/features/gallery/later_screen.dart';
 import 'package:edrak/features/help/help_screen.dart';
@@ -31,7 +32,6 @@ abstract final class Routes {
   static const newCall = '/new-call';
   static const addPerson = '/add-person';
   static const me = '/me';
-  static const chatMenu = '/chat-menu';
   static const call = '/call';
   static const record = '/record';
   static const details = '/details';
@@ -39,6 +39,7 @@ abstract final class Routes {
   static const team = '/team';
 
   static String chat(String id) => '/chat/$id';
+  static String person(String id) => '/person/$id';
   static String help(String id) => '/help/$id';
 }
 
@@ -96,8 +97,8 @@ GoRouter edrakRouter() => GoRouter(
       ),
     ),
     GoRoute(
-      path: Routes.chatMenu,
-      builder: (_, _) => const LaterScreen('The person', task: '2.15'),
+      path: Routes.person(':id'),
+      builder: (_, state) => PersonPage(state.pathParameters['id']!),
     ),
     GoRoute(path: Routes.call, builder: (_, _) => const CallScreen()),
     GoRoute(
