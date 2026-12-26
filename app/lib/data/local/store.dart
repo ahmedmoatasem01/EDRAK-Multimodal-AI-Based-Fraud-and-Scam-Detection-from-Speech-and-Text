@@ -59,6 +59,8 @@ class Store extends Notifier<StoreData> {
   late Backend _backend;
   Keeper? _keeper;
   final _known = <String>{};
+  final _toAcknowledge = <String>[];
+  bool _acknowledging = false;
   final _readSent = <String, int>{};
   final _feedback = <String, SendFeedback>{};
   final _saved = <String, Completer<void>>{};
@@ -76,6 +78,8 @@ class Store extends Notifier<StoreData> {
     final backend = _backend = ref.watch(backendProvider);
     _keeper = null;
     _known.clear();
+    _toAcknowledge.clear();
+    _acknowledging = false;
     _readSent.clear();
     _feedback.clear();
     _ownNotes.clear();
@@ -692,13 +696,23 @@ class Store extends Notifier<StoreData> {
     }
   }
 
-  /// Only after it is saved: then the server deletes its copy.
+  /// Only after it is saved: then the server deletes its copy. After a long break many come together, and they are
+  /// acknowledged together.
   Future<void> _acknowledge(String itemId) async {
+    _toAcknowledge.add(itemId);
+    if (_acknowledging) return;
+    _acknowledging = true;
     final backend = _backend;
-    if (_keeper case final keeper?) await keeper.saved();
-    if (ref.mounted && identical(backend, _backend)) {
-      backend.send(Ack(itemIds: [itemId]));
+    while (_toAcknowledge.isNotEmpty) {
+      // What comes while these are being saved is not saved yet, and waits for the next turn.
+      final ids = [..._toAcknowledge];
+      _toAcknowledge.clear();
+      await _keeper?.saved();
+      if (!ref.mounted || !identical(backend, _backend)) return;
+      // Without a connection they come again, and then they are known.
+      backend.send(Ack(itemIds: ids));
     }
+    _acknowledging = false;
   }
 
   void _onItem(ServerItem item) {

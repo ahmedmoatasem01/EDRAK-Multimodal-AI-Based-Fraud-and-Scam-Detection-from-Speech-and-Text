@@ -141,6 +141,12 @@ class Live:
         self.send({"type": "ping"})
         return self.next()
 
+    def answer(self) -> dict:
+        """The next message that is not an item of the queue."""
+        while (message := self.next())["type"] == "item":
+            pass
+        return message
+
     def closed(self) -> int:
         """The number with which the server closed it. Nothing else may come before."""
         end = self.socket.receive()

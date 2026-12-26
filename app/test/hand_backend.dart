@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 class HandBackend implements Backend {
   final _messages = StreamController<ServerMessage>.broadcast(sync: true);
   final sent = <PhoneMessage>[];
+  void Function(PhoneMessage message)? onSend;
 
   @override
   final ValueNotifier<bool> online = ValueNotifier(true);
@@ -31,7 +32,10 @@ class HandBackend implements Backend {
 
   @override
   bool send(PhoneMessage message) {
-    if (online.value) sent.add(message);
+    if (online.value) {
+      sent.add(message);
+      onSend?.call(message);
+    }
     return online.value;
   }
 

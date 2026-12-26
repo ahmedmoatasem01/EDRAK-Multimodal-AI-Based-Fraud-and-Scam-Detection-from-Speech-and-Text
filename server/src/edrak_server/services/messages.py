@@ -31,12 +31,16 @@ class Accepted:
     event_id: uuid.UUID
     seq: int
     at: datetime
+    # Whose phone gets it now. Nobody, when it was sent before or when it is dropped.
+    to: uuid.UUID | None = None
 
 
 class Messages:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], queue: Queue) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], queue: Queue, *, checked: bool) -> None:
+        """[checked]: an engine looks at every message and calls [Queue.analysed]. Without it nothing waits for that."""
         self._sessions = sessions
         self._queue = queue
+        self._checked = checked
 
     async def send(
         self, me: Who, client_id: uuid.UUID, conversation_id: uuid.UUID, text: str, now: datetime
@@ -79,6 +83,7 @@ class Messages:
                 client_id=client_id,
                 occurred_at=now,
                 received_at=now,
+                analysed_at=None if self._checked else now,
                 dropped=blocked,
             )
             db.add(event)
@@ -96,7 +101,7 @@ class Messages:
                     "sent_at": now.timestamp(),
                 }
                 self._queue.put(db, other, "message", content, now, event.event_id)
-            return Accepted(event.event_id, event.seq, now)
+            return Accepted(event.event_id, event.seq, now, to=None if blocked else other)
 
 
 def plain_text(text: str) -> str:

@@ -76,6 +76,7 @@ class People:
                 .values(blocker_id=me.account_id, blocked_id=other, created_at=now)
                 .on_conflict_do_nothing()
             )
+            await _drop_what_waits(db, me, other)
             if card is not None:
                 await _remember_the_warning(db, me, other, card, now)
 
@@ -171,6 +172,21 @@ def _chats_of(me: Who) -> Select:
         )
         .where(m.Contact.owner_account_id == me.account_id)
         .order_by(m.Conversation.created_at)
+    )
+
+
+async def _drop_what_waits(db: AsyncSession, me: Who, blocked: uuid.UUID) -> None:
+    """Rule R8. Whoever sends in this moment waits for the lock, and then finds the block."""
+    first, second = sorted((me.account_id, blocked))
+    pair = (m.Conversation.account_a_id == first, m.Conversation.account_b_id == second)
+    await db.execute(select(m.Conversation.conversation_id).where(*pair).with_for_update())
+    theirs = select(m.Event.event_id).where(m.Event.sender_account_id == blocked)
+    await db.execute(
+        delete(m.QueueItem).where(
+            m.QueueItem.recipient_account_id == me.account_id,
+            m.QueueItem.kind == "message",
+            m.QueueItem.event_id.in_(theirs),
+        )
     )
 
 

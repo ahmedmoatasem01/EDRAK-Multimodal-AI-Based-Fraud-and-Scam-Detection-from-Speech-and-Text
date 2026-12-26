@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,7 +11,9 @@ from edrak_server.api.parts import Services
 from edrak_server.config import Settings, load_settings
 from edrak_server.errors import add_errors
 from edrak_server.guard import Guard
-from edrak_server.logging import set_up_logs
+from edrak_server.logging import log, set_up_logs
+
+_CLEAN_EVERY_S = 60 * 60
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,7 +23,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
+        cleaning = asyncio.create_task(_clean(services))
         yield
+        cleaning.cancel()
         await services.engine.dispose()
 
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)
@@ -30,6 +36,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     add_errors(app)
     app.add_middleware(Guard, settings=settings)
     return app
+
+
+async def _clean(services: Services) -> None:
+    """Takes away what is too old, every hour. The other tables follow with task 8.1."""
+    while True:
+        await asyncio.sleep(_CLEAN_EVERY_S)
+        try:
+            log("queue_cleaned", count=await services.queue.forget_old(services.now()))
+        except Exception as error:
+            # The database is away. In an hour it is tried again.
+            log("cleaning_failed", level=logging.ERROR, error=error)
 
 
 def __getattr__(name: str) -> FastAPI:

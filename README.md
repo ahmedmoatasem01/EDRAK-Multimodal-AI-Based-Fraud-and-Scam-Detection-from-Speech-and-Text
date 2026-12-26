@@ -57,8 +57,8 @@ uv run uvicorn edrak_server.main:app --reload
 
 ### The app with the real server
 
-`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts and the
-live connection work; messages come with phase 5 and calls with phase 7, so until then the app says "Not sent".
+`config/server.json` instead of `config/dev.json`, from `app/`, while the server runs. Signing in, the profile, contacts and
+messages work. Voice notes come with task 5.6, warnings with phase 6 and calls with phase 7.
 
 ```
 flutter run --dart-define-from-file=config/server.json
@@ -87,6 +87,14 @@ The test of the storage (task 5.2) kills the app, copies its files and installs 
 ```
 flutter build apk --debug --target-platform android-x64 -t integration_test/storage_test.dart --dart-define-from-file=config/server.json
 uv run python tools/storage_test.py emulator-5554
+```
+
+The test of the delivery (task 5.4) kills the app again and again while messages come in. It needs the running server, an emulator, and
+two new invites: one goes into the app, the other to the program. It takes about two minutes after the build:
+
+```
+flutter build apk --debug --target-platform android-x64 -t integration_test/delivery_test.dart --dart-define-from-file=config/server.json --dart-define=EDRAK_TEST_INVITES=FIRST
+uv run python tools/delivery_test.py emulator-5554 SECOND
 ```
 
 ### With the PostgreSQL 18 that is already installed
