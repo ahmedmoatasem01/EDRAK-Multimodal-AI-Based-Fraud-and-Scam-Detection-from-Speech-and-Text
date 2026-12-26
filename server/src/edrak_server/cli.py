@@ -5,10 +5,11 @@ uv run python -m edrak_server.cli --member NAME invites 5
 
 import argparse
 import asyncio
+import json
 import re
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 
 from edrak_ai.releases import BadRelease
 from sqlalchemy import select
@@ -20,6 +21,7 @@ from edrak_server.config import Settings, SettingsError, load_settings, needs_a_
 from edrak_server.db.models import AccountRow, Release
 from edrak_server.db.session import make_engine, make_sessions
 from edrak_server.engine.releases import Releases, active_id, put_into_use
+from edrak_server.services.pilot import as_text, report
 from edrak_server.services.restored import after_restore, read_list
 from edrak_server.services.team import Refused, Reported, Team
 
@@ -67,6 +69,11 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("reports", help="the open reports, for each account together")
     commands.add_parser("after-restore", help="only for infra/backup/restore.sh")
     commands.add_parser("releases", help="the releases that are there, and which one is in use")
+    pilot = commands.add_parser("pilot-report", help="the numbers of the pilot for O1, O4 and O5, without any text")
+    pilot.add_argument(
+        "--since", type=date.fromisoformat, default=date(2026, 1, 1), help="the first day, as 2027-03-01"
+    )
+    pilot.add_argument("--json", action="store_true", help="for a program")
     release = commands.add_parser("release", help="use another release. The server takes it while it runs")
     release.add_argument("release_id", help="its id, `back` for the one before, or `own` for the stand-ins")
     for name, text in _WITH_ACCOUNT.items():
@@ -112,6 +119,10 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
         if given.command == "releases":
             await team.write_down("releases", now)
             return await _releases(settings, make_sessions(engine))
+        if given.command == "pilot-report":
+            await team.write_down("pilot-report", now)
+            found = await report(make_sessions(engine), datetime.combine(given.since, time(), UTC))
+            return json.dumps(found, indent=2) if given.json else as_text(found)
         if given.command == "release":
             return await _release(settings, make_sessions(engine), team, given.release_id, now)
         if given.command == "after-restore":

@@ -167,7 +167,7 @@ def test_no_command_works_without_being_written_down(server, team, monkeypatch):
     account = server.person("Nour")["account_id"]
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
     more = {"invites": ("1",), "verify": (account, "--sites", "bank.example"), "reports": (), "after-restore": ()}
-    more |= {"releases": (), "release": ("own",)}
+    more |= {"releases": (), "release": ("own",), "pilot-report": ()}
 
     async def report(db) -> None:
         mona = uuid.UUID(mine["account_id"])
