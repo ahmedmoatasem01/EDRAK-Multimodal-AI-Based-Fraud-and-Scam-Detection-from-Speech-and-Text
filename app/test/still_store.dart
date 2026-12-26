@@ -33,6 +33,22 @@ class StillStore extends Store {
   @override
   void feedback(Decision decision, FeedbackKind kind, {String? slotId}) =>
       feedbacks.add((kind, slotId));
+
+  @override
+  void typing(String conversationId, {required bool on}) {}
+
+  @override
+  Future<bool> block(String accountId, {Decision? from}) =>
+      _blocked(accountId, true);
+
+  @override
+  Future<bool> unblock(String accountId) => _blocked(accountId, false);
+
+  Future<bool> _blocked(String accountId, bool blocked) async {
+    final person = state.people[accountId]!.copyWith(blocked: blocked);
+    state = state.copyWith(people: {...state.people, accountId: person});
+    return true;
+  }
 }
 
 /// [child] with [data] in the store.

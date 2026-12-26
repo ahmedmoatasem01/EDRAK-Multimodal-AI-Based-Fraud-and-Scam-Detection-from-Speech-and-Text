@@ -239,6 +239,16 @@ class Contact {
   final bool blocked;
   final String? conversationId;
 
+  Contact copyWith({bool? blocked}) => Contact(
+    accountId: accountId,
+    displayName: displayName,
+    savedName: savedName,
+    verifiedBusiness: verifiedBusiness,
+    officialDomains: officialDomains,
+    blocked: blocked ?? this.blocked,
+    conversationId: conversationId,
+  );
+
   Map<String, dynamic> toJson() => _$ContactToJson(this);
 }
 

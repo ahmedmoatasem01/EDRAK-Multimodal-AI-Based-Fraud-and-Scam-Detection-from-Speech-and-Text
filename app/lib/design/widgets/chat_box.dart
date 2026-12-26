@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../texts.dart';
@@ -17,7 +18,7 @@ class EdrakMessageController extends TextEditingController {
   List<TextRange> _marks = const [];
   List<TextRange> get marks => _marks;
   set marks(List<TextRange> value) {
-    if (value == _marks) return;
+    if (listEquals(value, _marks)) return;
     _marks = value;
     notifyListeners();
   }

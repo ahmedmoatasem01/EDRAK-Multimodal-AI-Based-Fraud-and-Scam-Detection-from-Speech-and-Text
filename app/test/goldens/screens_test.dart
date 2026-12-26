@@ -27,8 +27,12 @@ void main() {
     ),
   );
 
-  Future<void> load(WidgetTester tester) async {
-    for (var i = 0; i < 4; i++) {
+  Future<void> load(WidgetTester tester, ScreenState state) async {
+    for (var i = 0; i < 8; i++) {
+      if (i == 4) {
+        if (state.act == null) return;
+        await state.act!(tester);
+      }
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
@@ -43,7 +47,7 @@ void main() {
       fileName: state.name,
       skip: !Platform.isLinux,
       constraints: BoxConstraints.tight(_phone),
-      pumpBeforeTest: load,
+      pumpBeforeTest: (tester) => load(tester, state),
       builder: () => still(Builder(builder: state.builder)),
     );
 
@@ -68,7 +72,7 @@ void main() {
             ),
           ),
         );
-        await load(tester);
+        await load(tester, state);
         final box =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         await tester.runAsync(() async {

@@ -7,6 +7,7 @@ import 'package:edrak/data/backend_provider.dart';
 import 'package:edrak/data/local/store_data.dart';
 import 'package:edrak/data/models/decision.dart';
 import 'package:edrak/data/models/phone_message.dart';
+import 'package:edrak/data/models/rest.dart';
 import 'package:edrak/data/models/server_message.dart';
 import 'package:edrak/data/models/values.dart';
 import 'package:edrak/data/repositories/backend.dart';
@@ -106,6 +107,53 @@ class Store extends Notifier<StoreData> {
 
   void showWarning(String conversationId) =>
       _change(conversationId, (chat) => chat.copyWith(hidden: false));
+
+  /// Blocks at once on the screen, and takes it back when the server cannot be reached. Then the answer is false.
+  /// [from] is the warning that led to it.
+  Future<bool> block(String accountId, {Decision? from}) => _setBlocked(
+    accountId,
+    blocked: true,
+    ask: () => _backend.block(
+      accountId,
+      Block(cardId: from?.cardId, revision: from?.revision),
+    ),
+  );
+
+  Future<bool> unblock(String accountId) => _setBlocked(
+    accountId,
+    blocked: false,
+    ask: () => _backend.unblock(accountId),
+  );
+
+  Future<bool> _setBlocked(
+    String accountId, {
+    required bool blocked,
+    required Future<void> Function() ask,
+  }) async {
+    final backend = _backend;
+    _showBlocked(accountId, blocked: blocked);
+    try {
+      await ask();
+      return true;
+    } on Exception catch (error) {
+      if (error is! OfflineException && error is! BackendException) rethrow;
+      if (ref.mounted && identical(backend, _backend)) {
+        _showBlocked(accountId, blocked: !blocked);
+      }
+      return false;
+    }
+  }
+
+  void _showBlocked(String accountId, {required bool blocked}) {
+    final person = state.people[accountId];
+    if (person == null) return;
+    state = state.copyWith(
+      people: {
+        ...state.people,
+        accountId: person.copyWith(blocked: blocked),
+      },
+    );
+  }
 
   void seeAlerts() {
     if (state.alerts.every((alert) => alert.seen)) return;

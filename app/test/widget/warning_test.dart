@@ -57,9 +57,6 @@ void main() {
       tester.view.resetViewInsets();
       await app.wait();
 
-      await app.tap(find.text(Texts.block));
-      expect(find.byType(LaterScreen), findsOneWidget);
-      await app.tap(find.text('Back'));
       await app.tap(find.text("Don't share the code"));
       expect(find.byType(LaterScreen), findsOneWidget);
       await app.tap(find.text('Back'));
