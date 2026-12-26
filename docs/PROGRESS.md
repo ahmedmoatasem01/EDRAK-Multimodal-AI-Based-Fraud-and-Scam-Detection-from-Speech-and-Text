@@ -4,7 +4,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 
 | Task | State | Result | Date |
 |---|---|---|---|
-| 0.1 | Finished, with less free disk than planned | `flutter doctor` shows no error for Android; uv 0.14.0 answers. Flutter 3.50.4, JDK 21.0.13.1, Developer Mode and long paths are set. The plan asks for 30 GB free; only about 7 GB are free after phase 0 | 2026-12-24 |
+| 0.1 | Finished, with less free disk than planned | `flutter doctor` shows no error for Android; uv 0.14.0 answers. Flutter 3.50.4, JDK 21.0.13.1, Developer Mode and long paths are set. The plan asks for 30 GB free; about 21 GB are free after a clean-up | 2026-12-25 |
 | 0.2 | Finished | `tools/check_tree.py`: 27 folders, 0 problems. It fails when a folder is missing | 2026-12-24 |
 | 0.3 | Finished | `tools/check_copies.py`: 56 files, 0 problems. It fails when one letter in a copy is changed | 2026-12-24 |
 | 0.4 | Finished | All files exist, and every path named in `CLAUDE.md` exists, except `.env` | 2026-12-24 |
@@ -14,6 +14,7 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | 0.8 | Finished | One command starts PostgreSQL, LiveKit and Mailpit, all healthy. A phone on the Wi-Fi opened the health page after `infra/open_dev_ports.ps1` opened the firewall ports. Not tried: LiveKit's Windows program, and the PostgreSQL that is already installed | 2026-12-25 |
 | 0.9 | Finished, except Firebase | The app builds and runs without any secret. With `key.properties` both shared keys are used. The keys are CI secrets. There is no `google-services.json` yet. The fake back end itself comes in task 1.8 | 2026-12-24 |
 | 0.10 | Finished | The rule is in `README.md`. `main` is not protected on GitHub yet: the owner said "not now" | 2026-12-24 |
+| 1.1 | Finished | `flutter test`: 231 tests pass. All 213 colour names, 13 text styles, the space, radii, touch size and 25 movements equal `tokens.json`. The checks fail when a value changes or when a colour is written outside `lib/design`. Readex Pro and its licence are bundled | 2026-12-25 |
 
 ## Waiting for the team
 
@@ -24,4 +25,4 @@ One line per task of `docs/PLAN.md`. A task is finished when its "Done when" che
 | Yes or no: a message of one or two words in Arabic letters is "Not checked" (`docs/DECISIONS.md`) | 6.1 |
 | A free Firebase project | 1.9 |
 | Two Android phones | 1.5 and 1.9 |
-| A second person reviews the pull request of phase 0 | Before phase 1 |
+| A second person looks at phase 0, which was merged without a review | As soon as possible |

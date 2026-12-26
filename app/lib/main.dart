@@ -1,5 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'design/typography.dart';
 
-void main() => runApp(const EdrakApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicence();
+  runApp(const EdrakApp());
+}

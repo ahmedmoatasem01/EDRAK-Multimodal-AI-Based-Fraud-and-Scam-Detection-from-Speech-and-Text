@@ -56,4 +56,9 @@ hooks:
 flutter:
   uses-material-design: true
   assets:
+    - assets/fonts/OFL.txt
     - assets/icons/
+  fonts:
+    - family: Readex Pro
+      fonts:
+        - asset: assets/fonts/ReadexPro-Variable.ttf
