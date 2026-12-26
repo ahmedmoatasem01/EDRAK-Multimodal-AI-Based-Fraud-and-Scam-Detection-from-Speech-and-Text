@@ -16,7 +16,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const ProviderScope(child: EdrakApp()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(EdrakLogo));
+    await tester.tap(find.byType(EdrakLogoIntro));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     for (final script in Script.values) {

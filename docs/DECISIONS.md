@@ -67,3 +67,6 @@ What was decided, when, and why. New decisions go at the bottom of the second ta
 | 2026-12-25 | 1.8 | In the script "a part not checking" nobody knows what the voice note says, so later decisions do not use it. In the golden set the note is heard | Rule R10 |
 | 2026-12-25 | 1.8 | After a break an item can arrive a second time, when the connection was lost before the `ack`. The app drops it by its `item_id` | This is how the real queue works too (5.4) |
 | 2026-12-25 | 1.8 | The logo in the dev build opens a menu for the team: the gallery and the scripts. A script is shown line by line until the screens of phase 2 exist | The texts of this menu are not in `docs/COPY.md`, because no user sees them |
+| 2026-12-25 | 2.1 | On the iPhone, where only email is offered, "Use email" is the white button | A page needs one main button. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.1 | New text "No connection. Try again." when the sign-in fails without a connection | The approved offline text says that messages wait, and here there are none. To be approved at the stop after 2.11 |
+| 2026-12-25 | 2.1 | Until the pages of 2.3 and 2.12 exist, both buttons of Welcome sign in at the fake back end and show the script line by line | No button leads nowhere |
