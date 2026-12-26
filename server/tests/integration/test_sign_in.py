@@ -220,7 +220,8 @@ def test_too_many_phones_behind_one_address(server):
 @pytest.fixture
 def mailbox():
     try:
-        httpx.get(f"{MAILBOX}/info", timeout=2).raise_for_status()
+        # Not /info: for that one Mailpit asks the internet for its newest version.
+        httpx.get(f"{MAILBOX}/messages", params={"limit": 1}, timeout=5).raise_for_status()
     except httpx.HTTPError:
         assert not os.environ.get("CI"), "CI must run Mailpit"
         pytest.skip("Mailpit does not run")
