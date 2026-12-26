@@ -38,6 +38,10 @@ class Team:
             self._write_down(db, "invites", None, now)
         return invites
 
+    async def write_down(self, command: str, now: datetime) -> None:
+        async with self._sessions.begin() as db:
+            self._write_down(db, command, None, now)
+
     async def show(self, who: str, now: datetime) -> m.AccountRow:
         async with self._sessions.begin() as db:
             return await self._account(db, "show", who, now)

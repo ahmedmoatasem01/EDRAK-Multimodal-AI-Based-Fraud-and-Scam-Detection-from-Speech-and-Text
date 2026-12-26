@@ -100,6 +100,14 @@ class Services:
         # A whole room can join at once behind one address, and then slowly.
         self.sign_in_limit = RateLimit(settings.sign_ins_per_minute, settings.sign_ins_at_once)
 
+    async def close(self) -> None:
+        if self.worker is not None:
+            await self.worker.close()
+        await self.sites.close()
+        await self.pushes.close()
+        await self.rooms.aclose()
+        await self.engine.dispose()
+
     def _worker(self) -> Worker:
         settings = self.settings
         brands = load_brands(Path(settings.brands_file) if settings.brands_file else BRANDS_FILE)

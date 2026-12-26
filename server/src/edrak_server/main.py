@@ -27,12 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         for job in jobs:
             job.cancel()
-        if services.worker is not None:
-            await services.worker.close()
-        await services.sites.close()
-        await services.pushes.close()
-        await services.rooms.aclose()
-        await services.engine.dispose()
+        await services.close()
 
     app = FastAPI(title="EDRAK server", openapi_url="/openapi.json" if in_dev else None, lifespan=life)
     app.state.services = services

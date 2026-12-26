@@ -299,3 +299,20 @@ def test_one_that_fails_does_not_stop_the_others(server, logs):
     assert ids(server, m.AccountRow.account_id) == {first["account_id"]}
     assert ids(server, m.Session.account_id) == {first["account_id"]}
     assert "account_not_deleted" in logs.getvalue()
+
+
+def test_the_engine_and_the_deletion_do_not_wait_for_each_other(checking_server, logs):
+    """The end of the call is new work for the engine in the same chat, at the same moment."""
+    world = World(checking_server)
+    for one, other in ((world.sara, world.omar), (world.omar, world.mona)):
+        call_id = world.call(one, other)["call_id"]
+        world.ask(other, call_id, "answer")
+        world.ask(other, call_id, "notice", {"accept": True})
+        world.rooms.people[uuid.UUID(call_id)] = 2
+        world.look(call_id)
+        delete(world.server, one)
+        run(world.server)
+        assert ids(world.server, m.AccountRow.account_id, m.AccountRow.status == "deleting") == set()
+    written = logs.getvalue()
+    assert "account_not_deleted" not in written
+    assert "engine_failed" not in written

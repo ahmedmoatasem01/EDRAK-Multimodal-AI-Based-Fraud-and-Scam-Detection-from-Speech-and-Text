@@ -74,9 +74,6 @@ class Deletion:
 
     async def _everything_of(self, db: AsyncSession, me: uuid.UUID) -> tuple[list[str], list[uuid.UUID]] | None:
         """In the order of rule R9. Gives back the files of voice notes, and whose phones should hear of it."""
-        account = await db.scalar(select(m.AccountRow).where(m.AccountRow.account_id == me).with_for_update())
-        if account is None or account.status != "deleting":
-            return None
         mine = or_(m.Conversation.account_a_id == me, m.Conversation.account_b_id == me)
         chats = list(
             await db.scalars(
@@ -87,6 +84,10 @@ class Deletion:
             # The engine may be at work in it.
             await alone_in(db, chat)
         await db.execute(select(m.Conversation.conversation_id).where(mine).with_for_update())
+        # The account last, as everybody else does. Otherwise this and the engine could wait for each other for ever.
+        account = await db.scalar(select(m.AccountRow).where(m.AccountRow.account_id == me).with_for_update())
+        if account is None or account.status != "deleting":
+            return None
 
         others = await _who_knows(db, me, chats)
 

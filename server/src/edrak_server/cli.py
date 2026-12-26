@@ -12,9 +12,11 @@ from datetime import UTC, datetime
 
 from sqlalchemy.exc import DBAPIError
 
+from edrak_server.api.parts import Services
 from edrak_server.config import Settings, SettingsError, load_settings
 from edrak_server.db.models import AccountRow
 from edrak_server.db.session import make_engine, make_sessions
+from edrak_server.services.restored import after_restore, read_list
 from edrak_server.services.team import Refused, Team
 
 _WITH_ACCOUNT = {
@@ -57,6 +59,7 @@ def _parser() -> argparse.ArgumentParser:
     invites = commands.add_parser("invites", help="make invites for new accounts")
     invites.add_argument("count", type=_number(100))
     invites.add_argument("--days", type=_number(90), default=14, help="how long they work (14)")
+    commands.add_parser("after-restore", help="only for infra/backup/restore.sh")
     for name, text in _WITH_ACCOUNT.items():
         one = commands.add_parser(name, help=text)
         one.add_argument("account", type=_account_id, nargs="?", help="its id. Without it the email is asked for")
@@ -82,6 +85,8 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
         team = Team(make_sessions(engine), settings, given.member)
         if given.command == "invites":
             return "\n".join(await team.make_invites(given.count, given.days, now))
+        if given.command == "after-restore":
+            return await _after_restore(settings, team, now)
         who = given.account or ask("Email of the account: ")
         if given.command == "verify":
             return _describe(await team.verify(who, given.sites, now))
@@ -92,6 +97,20 @@ async def _run(settings: Settings, given: argparse.Namespace, ask) -> str:
         return _describe(await getattr(team, given.command)(who, now))
     finally:
         await engine.dispose()
+
+
+async def _after_restore(settings: Settings, team: Team, now: datetime) -> str:
+    try:
+        deleted = read_list(sys.stdin)
+    except ValueError:
+        raise Refused("The list of deleted accounts cannot be read. Nothing was changed.") from None
+    services = Services(settings)
+    try:
+        again = await after_restore(services.sessions, settings, services.deletion, deleted, now)
+    finally:
+        await services.close()
+    await team.write_down("after-restore", now)
+    return f"Deleted again: {again} accounts, of {len(deleted)} in the list."
 
 
 def main(arguments: list[str] | None = None, *, settings: Settings | None = None, ask=input) -> int:
