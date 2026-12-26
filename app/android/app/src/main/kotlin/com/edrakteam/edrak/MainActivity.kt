@@ -21,6 +21,13 @@ class MainActivity : FlutterActivity() {
     /** Kept, because a sound that nobody holds can end in the middle. */
     private var sound: Ringtone? = null
 
+    // Every app on the phone can open this page and send something along. None of it says where EDRAK begins.
+    override fun getInitialRoute(): String = "/"
+
+    override fun getDartEntrypointFunctionName(): String = "main"
+
+    override fun shouldHandleDeeplinking(): Boolean = false
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // What no package tells the app. The other side is lib/platform/phone_access.dart.

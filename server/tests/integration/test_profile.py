@@ -106,6 +106,16 @@ def test_push_addresses_belong_to_the_active_phone(server):
     assert me["account_id"] == new["account_id"]
 
 
+@pytest.mark.parametrize("address", ["", "../../other", "a?b=c", "a b", "a\n", "\u0627", "a" * 4097])
+def test_a_push_address_leads_nowhere_else(server, address):
+    """It becomes a part of an address at Apple (task 8.8)."""
+    me = server.join(NOUR)
+    good = {"push_token": "aB1:_-", "voip_token": None, "full_screen_ok": True}
+    assert server.ask(me, "PUT", "/v1/me/device", good).status_code == 204
+    for name in ("push_token", "voip_token"):
+        assert error(server.ask(me, "PUT", "/v1/me/device", good | {name: address})) == (422, "bad_request")
+
+
 def test_one_phone_two_accounts(server):
     """Somebody signs out and gives the phone to somebody else. The pushes of the first must not come any more."""
     phone = uuid.uuid4()

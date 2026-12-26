@@ -18,7 +18,7 @@ from edrak_server.db.session import make_engine, make_sessions
 from edrak_server.engine.links import BRANDS_FILE, load_brands
 from edrak_server.engine.session import Engine
 from edrak_server.errors import ApiError
-from edrak_server.guard import RateLimit
+from edrak_server.guard import RateLimit, one_place
 from edrak_server.services.accounts import Accounts
 from edrak_server.services.calls import Calls
 from edrak_server.services.deletion import Deletion
@@ -180,7 +180,7 @@ Tools = Annotated[Services, Depends(_services)]
 
 
 def sign_in_limit(request: Request, tools: Tools) -> None:
-    wait = tools.sign_in_limit.wait_for(request.client.host if request.client else "")
+    wait = tools.sign_in_limit.wait_for(one_place(request.client.host if request.client else ""))
     if wait:
         raise ApiError(429, "slow_down", retry_after_s=wait)
 
