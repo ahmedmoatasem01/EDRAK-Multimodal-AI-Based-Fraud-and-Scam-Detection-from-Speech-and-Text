@@ -1,6 +1,5 @@
 """Task 4.1: private values are sent everywhere, and nothing of them is found in the logs or in an answer."""
 
-import io
 import json
 import logging
 import os
@@ -15,7 +14,7 @@ import uuid
 import httpx
 import pytest
 from edrak_server.config import Settings
-from edrak_server.logging import log, set_up_logs
+from edrak_server.logging import log
 from edrak_server.main import create_app
 from fastapi import WebSocket
 from fastapi.testclient import TestClient
@@ -45,20 +44,6 @@ def found_in(text: str) -> list[str]:
         for form in {value, urllib.parse.quote(value, safe=""), json.dumps(value)[1:-1]}
         if form.lower() in text
     ]
-
-
-@pytest.fixture
-def logs():
-    """The real logs of the server, in memory. The logs of the other tests come back afterwards."""
-    root = logging.getLogger()
-    names = [root, *(logging.getLogger(name) for name in list(logging.root.manager.loggerDict))]
-    before = [(one, one.handlers[:], one.level, one.propagate, one.disabled) for one in names]
-    stream = io.StringIO()
-    set_up_logs(stream)
-    yield stream
-    for one, handlers, level, propagate, disabled in before:
-        one.handlers[:], one.propagate, one.disabled = handlers, propagate, disabled
-        one.setLevel(level)
 
 
 class Everything(BaseModel, extra="forbid"):

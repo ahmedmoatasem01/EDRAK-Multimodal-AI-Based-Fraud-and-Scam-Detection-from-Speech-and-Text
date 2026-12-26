@@ -2,18 +2,38 @@
 afterwards, so the data of a laptop stays as it is. Without that variable these tests are skipped, but never in CI."""
 
 import asyncio
+import io
+import json
+import logging
 import os
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from edrak_server.config import Settings
+from edrak_server.db import models as m
+from edrak_server.logging import set_up_logs
+from edrak_server.main import create_app
+from edrak_server.services.crypto import new_invite
+from fastapi.testclient import TestClient
+from httpx import Response
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import best_match
+from referencing import Registry, Resource
 from sqlalchemy import make_url, text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 SERVER = Path(__file__).resolve().parent.parent
+_CONTRACTS = [json.loads(path.read_text("utf-8")) for path in (SERVER.parent / "contracts").glob("*.schema.json")]
+_REGISTRY = Registry().with_resources((one["$id"], Resource.from_contents(one)) for one in _CONTRACTS)
+_PHONE = next(one["$id"] for one in _CONTRACTS if "rest_exchange" in one["$defs"])
+_EXCHANGE = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/rest_exchange"}, registry=_REGISTRY)
+_ERROR = Draft202012Validator({"$ref": f"{_PHONE}#/$defs/error"}, registry=_REGISTRY)
 URL = os.environ.get("EDRAK_TEST_DATABASE_URL")
 
 
@@ -87,3 +107,104 @@ def database(_pattern: str) -> Iterator[str]:
     _admin(f"CREATE DATABASE {name} TEMPLATE {_pattern}")
     yield _address(name)
     _admin(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+class Server:
+    """The server with a database of its own, a clock that the test moves, and a mailbox in memory."""
+
+    def __init__(self, client: TestClient) -> None:
+        self.client = client
+        client.event_hooks["response"].append(_fits_the_contract)
+        self.tools = client.app.state.services
+        self.time = datetime(2026, 12, 25, 9, 41, tzinfo=UTC)
+        self.mails: list[tuple[str, str]] = []
+        self.tools.now = lambda: self.time
+        self.tools.mailer = self
+
+    async def send_code(self, email: str, code: str) -> None:
+        self.mails.append((email, code))
+
+    def later(self, **time: float) -> None:
+        self.time += timedelta(**time)
+
+    def db(self, work: Callable[[AsyncSession], Awaitable[Any]]) -> Any:
+        """Does something in the database, in the loop of the server."""
+
+        async def run() -> Any:
+            async with self.tools.sessions.begin() as db:
+                return await work(db)
+
+        return self.client.portal.call(run)
+
+    def invite(self, **values: Any) -> str:
+        code = new_invite()
+
+        async def save(db: AsyncSession) -> None:
+            valid = {"expires_at": self.time + timedelta(days=7)} | values
+            db.add(m.Invite(code_hash=self.tools.accounts.hash_invite(code), **valid))
+
+        self.db(save)
+        return code
+
+    def code(self, email: str) -> str:
+        answer = self.client.post("/v1/auth/email/start", json={"email": email})
+        assert (answer.status_code, answer.content) == (204, b"")
+        return self.mails[-1][1]
+
+    def verify(self, email: str, code: str, invite: str | None = None, device: uuid.UUID | None = None) -> Response:
+        body = {"email": email, "code": code, "device": phone(device)}
+        if invite is not None:
+            body["invite"] = invite
+        return self.client.post("/v1/auth/email/verify", json=body)
+
+    def join(self, email: str) -> dict:
+        """A new account, signed in."""
+        answer = self.verify(email, self.code(email), self.invite())
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    def sign_in(self, email: str, device: uuid.UUID | None = None) -> dict:
+        answer = self.verify(email, self.code(email), device=device)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+
+def _fits_the_contract(answer: Response) -> None:
+    """Every answer in these tests has the shape that the app expects (contracts/phone_protocol.schema.json)."""
+    answer.read()
+    body = answer.json() if answer.content else None
+    if answer.is_success:
+        asked = answer.request.read()
+        body = {
+            "method": answer.request.method,
+            "path": answer.request.url.path,
+            "request": json.loads(asked) if asked else None,
+            "answer": body,
+        }
+    problem = best_match((_EXCHANGE if answer.is_success else _ERROR).iter_errors(body))
+    assert problem is None, f"{answer.request.method} {answer.request.url.path}: {problem.message}"
+
+
+def phone(device: uuid.UUID | None = None) -> dict:
+    return {"device_id": str(device or uuid.uuid4()), "platform": "android", "app_version": "0.1.0"}
+
+
+@pytest.fixture
+def logs() -> Iterator[io.StringIO]:
+    """The real logs of the server, in memory. The logs of the other tests come back afterwards."""
+    root = logging.getLogger()
+    names = [root, *(logging.getLogger(name) for name in list(logging.root.manager.loggerDict))]
+    before = [(one, one.handlers[:], one.level, one.propagate, one.disabled) for one in names]
+    stream = io.StringIO()
+    set_up_logs(stream)
+    yield stream
+    for one, handlers, level, propagate, disabled in before:
+        one.handlers[:], one.propagate, one.disabled = handlers, propagate, disabled
+        one.setLevel(level)
+
+
+@pytest.fixture
+def server(database: str) -> Iterator[Server]:
+    settings = Settings(database_url=database, requests_at_once=10_000, sign_ins_at_once=10_000)
+    with TestClient(create_app(settings)) as client:
+        yield Server(client)

@@ -28,6 +28,9 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U edrak -d edrak -h 127.0.0.1"
           --health-interval 3s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.35.1
+        ports: ["1025:1025", "8025:8025"]
     env:
       EDRAK_TEST_DATABASE_URL: postgresql+asyncpg://edrak:edrak_dev@127.0.0.1:5433/edrak
     steps:
