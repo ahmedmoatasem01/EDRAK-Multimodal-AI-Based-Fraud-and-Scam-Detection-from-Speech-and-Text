@@ -9,6 +9,7 @@ import 'package:edrak/design/tokens.dart';
 import 'package:edrak/design/typography.dart';
 import 'package:edrak/design/widgets/press.dart';
 import 'package:edrak/features/contacts/person_row.dart';
+import 'package:edrak/features/join/signed_in.dart';
 import 'package:edrak/features/shell/form_page.dart';
 import 'package:edrak/features/shell/loading.dart';
 import 'package:edrak/router.dart';
@@ -27,10 +28,11 @@ class _BlockedPageState extends ConsumerState<BlockedPage> {
 
   Future<void> _unblock(Contact person) async {
     setState(() => _note = null);
-    final done = await ref
-        .read(storeProvider.notifier)
-        .unblock(person.accountId);
-    if (!done && mounted) setState(() => _note = Texts.noConnection);
+    try {
+      await ref.read(storeProvider.notifier).unblock(person.accountId);
+    } on Exception catch (error) {
+      if (mounted) setState(() => _note = problemText(error));
+    }
   }
 
   @override

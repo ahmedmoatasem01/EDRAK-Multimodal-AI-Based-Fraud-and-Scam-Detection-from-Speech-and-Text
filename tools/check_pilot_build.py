@@ -1,6 +1,7 @@
 """Looks into a built pilot app: nothing of the fake back end or of the dev pages may be in it (task 5.9).
 
 python tools/check_pilot_build.py app/build/app/outputs/flutter-apk/app-release.apk
+python tools/check_pilot_build.py app/build/ios/iphoneos/Runner.app
 
 It takes the texts and the class names of the code that is not for the pilot, and searches for them in the compiled
 app.
@@ -53,12 +54,22 @@ def holds(program: bytes, text: str) -> bool:
     return text.encode("utf-16-le") in program
 
 
-def look(apk: Path, server: str) -> list[str]:
-    with zipfile.ZipFile(apk) as parts:
-        programs = {name: parts.read(name) for name in parts.namelist() if name.endswith("/libapp.so")}
+def compiled(app: Path) -> dict[str, bytes]:
+    """The Dart code of an Android app (one file) or of an iPhone app (a folder)."""
+    if app.is_dir():
+        name = "Frameworks/App.framework/App"
+        return {name: (app / name).read_bytes()} if (app / name).exists() else {}
+    with zipfile.ZipFile(app) as parts:
+        return {name: parts.read(name) for name in parts.namelist() if name.endswith("/libapp.so")}
+
+
+def look(app: Path, server: str) -> list[str]:
+    programs = compiled(app)
     if not programs:
         return ["no compiled Dart code in it. Is it a release build?"]
     found = []
+    if app.is_dir() and not (app / "PrivacyInfo.xcprivacy").exists():
+        found.append("Apple's privacy file is not in it")
     for name, program in programs.items():
         if not holds(program, ALWAYS_THERE):
             found.append(f"{name}: the search does not work, even '{ALWAYS_THERE}' is not found")
@@ -72,13 +83,13 @@ def look(apk: Path, server: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("apk", type=Path)
+    parser.add_argument("app", type=Path)
     pilot = json.loads((ROOT / "app/config/pilot.json").read_text("utf-8"))
     parser.add_argument("--server", default=pilot["EDRAK_SERVER_URL"], help="another address than in pilot.json")
     given = parser.parse_args()
     # The texts of the scripts are Arabic, and a Windows terminal cannot write them.
     sys.stdout.reconfigure(errors="replace")
-    found = look(given.apk, given.server)
+    found = look(given.app, given.server)
     for one in found:
         print("ERROR", one)
     print(f"pilot build: {len(forbidden())} marks searched, {len(found)} problems")

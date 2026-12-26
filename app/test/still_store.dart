@@ -64,16 +64,15 @@ class StillStore extends Store {
   Future<void> lookAt(String conversationId) async {}
 
   @override
-  Future<bool> block(String accountId, {Decision? from}) =>
+  Future<void> block(String accountId, {Decision? from}) =>
       _blocked(accountId, true);
 
   @override
-  Future<bool> unblock(String accountId) => _blocked(accountId, false);
+  Future<void> unblock(String accountId) => _blocked(accountId, false);
 
-  Future<bool> _blocked(String accountId, bool blocked) async {
+  Future<void> _blocked(String accountId, bool blocked) async {
     final person = state.people[accountId]!.copyWith(blocked: blocked);
     state = state.copyWith(people: {...state.people, accountId: person});
-    return true;
   }
 }
 

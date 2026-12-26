@@ -26,6 +26,13 @@ abstract final class ApplePush {
 
   /// Takes the lines of EDRAK off the screen.
   static Future<void> clear() => _channel.invokeMethod<void>('clear');
+
+  /// The app itself shows a line, in the place of a push about this chat. A tap on it goes the same way.
+  static Future<void> show(String conversationId, String line) =>
+      _channel.invokeMethod<void>('show', {
+        'conversation_id': conversationId,
+        'line': line,
+      });
 }
 
 /// The sound and the vibration of a warning on an iPhone. The other side is `WarningPart.swift`.

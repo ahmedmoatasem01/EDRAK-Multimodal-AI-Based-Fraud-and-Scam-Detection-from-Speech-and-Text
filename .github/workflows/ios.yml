@@ -54,3 +54,27 @@ jobs:
           path: ${{ runner.temp }}/edrak-iphone.png
       - name: The encrypted database opens on the simulator
         run: flutter test integration_test/start_test.dart -d "$SIMULATOR" --dart-define-from-file=config/dev.json
+
+  # What a tester gets, without the signature: that needs the Apple Developer account (task 3.7).
+  release:
+    name: Build for a real iPhone, unsigned
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.4
+          cache: true
+      - run: xcodebuild -version
+      - name: Give it the address of a server that does not exist
+        run: |
+          sed -i '' 's|"EDRAK_SERVER_URL": ""|"EDRAK_SERVER_URL": "https://edrak.example"|' config/pilot.json
+          grep edrak.example config/pilot.json
+      # It gets the packages itself, without those for tests. So no `--no-pub`.
+      - run: flutter build ios --release --no-codesign --dart-define-from-file=config/pilot.json
+      - run: python3 ../tools/check_pilot_build.py build/ios/iphoneos/Runner.app
+      - run: du -sh build/ios/iphoneos/Runner.app

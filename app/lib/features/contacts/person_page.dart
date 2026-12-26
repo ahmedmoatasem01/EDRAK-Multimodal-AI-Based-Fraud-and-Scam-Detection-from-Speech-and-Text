@@ -83,12 +83,12 @@ class _PersonPageState extends ConsumerState<PersonPage> {
     () => goToPerson(context, ref, person, forCall: forCall),
   );
 
-  Future<void> _block(Contact person) => _ask(Texts.block, () async {
-    final done = person.blocked
-        ? await _store.unblock(person.accountId)
-        : await _store.block(person.accountId);
-    if (!done) throw const OfflineException();
-  });
+  Future<void> _block(Contact person) => _ask(
+    Texts.block,
+    () => person.blocked
+        ? _store.unblock(person.accountId)
+        : _store.block(person.accountId),
+  );
 
   @override
   Widget build(BuildContext context) {
